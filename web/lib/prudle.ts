@@ -2,9 +2,9 @@ import type { ColorKey } from "@/interfaces/schedule";
 
 // Prudle: guess the night's exact set of colors. A guess is a whole set; it
 // wins only when it is the answer, no more and no fewer. Every color comes
-// back on, close (same family, see CLOSE) or off, and the guess's size comes
-// back against the night's count (fewer, more or exact), so the count is
-// narrowed, never shown. Colors found on stay in the next guess, since
+// back correct, close (same family, see CLOSE) or wrong, and the guess's size
+// comes back against the night's count (fewer, more or exact), so the count is
+// narrowed, never told. Correct colors stay in the next guess, since
 // leaving one out can never win. The server grades every real guess
 // (backend/prudle); this file draws the board, checks a guess before it's
 // sent, and grades practice games on past nights (guess, the same rules).
@@ -43,13 +43,14 @@ export const CLOSE: ColorKey[][] = [
 // GRID is the swatch layout: the families in rows, the loners last.
 export const GRID: ColorKey[][] = [...CLOSE, ["black", "rainbow"]];
 
-// GLYPH is each mark as a light: on, half on, off. Safe to share: it says
-// nothing about which colors.
-export const GLYPH: Record<Mark, string> = { hit: "●", close: "◐", miss: "○" };
+// GLYPH is each mark by its shape: correct, close, wrong. Shape, not tint,
+// carries it (the marks sit on colored swatches, and some players are
+// colorblind). Safe to share: it says nothing about which colors.
+export const GLYPH: Record<Mark, string> = { hit: "✓", close: "~", miss: "✗" };
 
 const MARK_ORDER: Mark[] = ["hit", "close", "miss"];
 
-// byMark orders a guess good news first: on, close, off.
+// byMark orders a guess good news first: correct, close, wrong.
 export function byMark(t: Turn): Pick[] {
     return [...t.picks].sort((a, b) => MARK_ORDER.indexOf(a.mark) - MARK_ORDER.indexOf(b.mark));
 }
@@ -78,28 +79,30 @@ export function guessError(
     return "";
 }
 
-// known is the count once a guess was its size.
-export function known(turns: Turn[]): number | undefined {
-    return turns.find((t) => t.count === "exact")?.size;
+// countRange is what all the guesses together say of the count: from one
+// more than the largest "more" to one less than the smallest "fewer", within
+// 1 to maxPicks, or just the size a guess was told was exact.
+export function countRange(turns: Turn[], maxPicks: number): [number, number] {
+    const exact = turns.find((t) => t.count === "exact");
+    if (exact) return [exact.size, exact.size];
+    const lo = Math.max(1, ...turns.filter((t) => t.count === "more").map((t) => t.size + 1));
+    const hi = Math.min(maxPicks, ...turns.filter((t) => t.count === "fewer").map((t) => t.size - 1));
+    return [Math.min(lo, hi), hi];
 }
 
-const colors = (n: number) => `${n} ${n === 1 ? "color" : "colors"}`;
+// known is the count once the guesses have narrowed it to one, whether or not
+// a guess was that size.
+export function known(turns: Turn[], maxPicks: number): number | undefined {
+    const [lo, hi] = countRange(turns, maxPicks);
+    return lo === hi ? lo : undefined;
+}
 
-// countText is what the guesses said of the count, in their own words: "1 to
-// 3 colors" before any, then "More than 2 colors", "Fewer than 3 colors" or
-// both, and "2 colors" only once a guess was that size.
+// countText is the count as a range: "Colors: 1 to 3", "Colors: 2 or 3", and
+// "Colors: 2 ✓" once it's narrowed to one.
 export function countText(turns: Turn[], maxPicks: number): string {
-    const n = known(turns);
-    if (n !== undefined) return colors(n);
-    const more = Math.max(0, ...turns.filter((t) => t.count === "more").map((t) => t.size));
-    const fewer = Math.min(Infinity, ...turns.filter((t) => t.count === "fewer").map((t) => t.size));
-    return more && fewer < Infinity
-        ? `More than ${more}, fewer than ${fewer}`
-        : more
-          ? `More than ${colors(more)}`
-          : fewer < Infinity
-            ? `Fewer than ${colors(fewer)}`
-            : `1 to ${maxPicks} colors`;
+    const [lo, hi] = countRange(turns, maxPicks);
+    if (lo === hi) return `Colors: ${lo} ${GLYPH.hit}`;
+    return `Colors: ${lo} ${hi === lo + 1 ? "or" : "to"} ${hi}`;
 }
 
 // countMark is a turn's count in a few characters: "< 3", "> 1", "= 2".
@@ -107,22 +110,22 @@ export function countMark(t: Turn): string {
     return { fewer: "<", more: ">", exact: "=" }[t.count] + " " + t.size;
 }
 
-// countWords is a turn's count said plainly: "more than 2", "fewer than 3",
-// "exactly 1".
+// countWords is what a turn's size said of the count, plainly: "1 is too
+// few", "3 is too many", "2 is right".
 export function countWords(t: Turn): string {
-    return { fewer: "fewer than", more: "more than", exact: "exactly" }[t.count] + " " + t.size;
+    return `${t.size} is ` + { fewer: "too many", more: "too few", exact: "right" }[t.count];
 }
 
-// marksLabel is a turn's lights in words, for screen readers: "1 on, 1 close".
+// marksLabel is a turn's marks in words, for screen readers: "1 correct, 1 close".
 export function marksLabel(t: Turn): string {
-    const words: Record<Mark, string> = { hit: "on", close: "close", miss: "off" };
+    const words: Record<Mark, string> = { hit: "correct", close: "close", miss: "wrong" };
     return MARK_ORDER.map((m) => [m, t.picks.filter((p) => p.mark === m).length] as const)
         .filter(([, n]) => n > 0)
         .map(([m, n]) => `${n} ${words[m]}`)
         .join(", ");
 }
 
-// glyphs is a turn as lights, good news first; it names no colors.
+// glyphs is a turn as marks, good news first; it names no colors.
 export function glyphs(t: Turn): string {
     return byMark(t)
         .map((p) => GLYPH[p.mark])

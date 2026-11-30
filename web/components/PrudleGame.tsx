@@ -79,7 +79,7 @@ function Game({ initial, palette }: { initial: PrudleState; palette: Map<ColorKe
                 date={st.date}
                 label="Tonight's Prudle"
                 cause={st.cause}
-                bands={crown(on, turns, st.answer as ColorKey[] | undefined, palette)}
+                bands={crown(on, turns, st.answer as ColorKey[] | undefined, palette, st.max_picks)}
                 palette={palette}
                 turns={turns}
                 on={on}
@@ -232,7 +232,7 @@ export function PrudleSignIn() {
 
 // PracticeCard leads to practice on past nights, outside December. It shows
 // the game instead of naming it: three colors marked the way the board marks
-// them (on, close, off), and a tilted "Play now!" sticker on its corner.
+// them (correct, close, wrong), and a tilted "Play now!" sticker on its corner.
 const SAMPLE: [ColorKey, Mark][] = [
     ["red", "hit"],
     ["pink", "close"],
