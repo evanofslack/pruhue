@@ -57,7 +57,22 @@ function PersonPage() {
                 <h1 className="text-3xl font-bold">{data.mine ? "You" : data.name}</h1>
                 <p className="text-lg text-muted">Here since {monthTitle(data.joined.slice(0, 7))}</p>
             </header>
-            <NightsLog stats={data.stats} nights={data.nights} own={data.mine} extra={prudle} />
+            <NightsLog
+                stats={data.stats}
+                nights={data.nights}
+                own={data.mine}
+                extra={
+                    <>
+                        {prudle}
+                        {data.practice_rounds > 0 && (
+                            <Tile
+                                label="Practice rounds"
+                                value={`${data.practice_rounds} · best ${data.practice_best}`}
+                            />
+                        )}
+                    </>
+                }
+            />
         </section>
     );
 }

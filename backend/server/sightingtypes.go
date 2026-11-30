@@ -154,6 +154,10 @@ type Person struct {
 	PrudlePoints   int `json:"prudle_points"`
 	PrudlePossible int `json:"prudle_possible"`
 	PrudleRank     int `json:"prudle_rank"`
+	// PracticeRounds is how many practice rounds they finished, PracticeBest
+	// their best round's points.
+	PracticeRounds int `json:"practice_rounds"`
+	PracticeBest   int `json:"practice_best"`
 }
 
 // ActivityItem is one thing someone did that concerns you: a reaction or

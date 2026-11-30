@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -45,6 +46,9 @@ type Server struct {
 
 	// bundles caches what frames were last sent.
 	bundles bundles
+
+	// practiceMu deals practice rounds one at a time.
+	practiceMu sync.Mutex
 }
 
 // New builds the server and its routes.

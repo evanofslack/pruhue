@@ -261,6 +261,10 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 	}
 	out := Person{ID: u.ID, Name: u.Name, Mine: u.ID == me, Joined: u.CreatedAt, Stats: statsOf(nights, tonight), Nights: nights}
 	out.PrudleWon, out.PrudleStreak = prudleRecord(games, tonight)
+	if out.PracticeRounds, out.PracticeBest, err = s.practiceRecord(r.Context(), u.ID); err != nil {
+		s.internalError(w, err)
+		return
+	}
 	if prudle.InSeason(tonight) {
 		b, err := s.prudleBoard(r, tonight.Time().Year(), me)
 		if err != nil {
