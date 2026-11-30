@@ -7,6 +7,7 @@ import { ActionIcon, Popover } from "@mantine/core";
 import { IconApi, IconBrandGithub, IconInfoCircle, IconMaximize } from "@tabler/icons-react";
 import { useMeta } from "@/lib/api";
 import { Account } from "./Account";
+import { Activity } from "./Activity";
 import { SchemeToggle } from "./SchemeToggle";
 
 // Shell is the page frame: a slim header, the page, and a one-line footer of
@@ -41,6 +42,7 @@ export function Shell({ children, wide }: { children: React.ReactNode; wide?: bo
                         </Link>
                     ))}
                     <SchemeToggle />
+                    <Activity />
                     <Account />
                 </nav>
             </header>

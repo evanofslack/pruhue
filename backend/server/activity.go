@@ -1,0 +1,51 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// Activity is the header's bell: reactions and replies on your sightings, and
+// replies after yours under someone else's, newest first. Unread is what came
+// since you last opened it.
+
+const activityLimit = 30
+
+func (s *Server) mountActivity(r chi.Router) {
+	r.Get("/me/activity", s.requireUser(s.getActivity))
+	r.Post("/me/activity/seen", s.requireUser(s.postActivitySeen))
+}
+
+func (s *Server) getActivity(w http.ResponseWriter, r *http.Request) {
+	me := userFrom(r.Context()).ID
+	xs, err := s.store.Activities(r.Context(), me, activityLimit)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	seen, err := s.store.ActivitySeen(r.Context(), me)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	out := ActivityResponse{Items: []ActivityItem{}}
+	for _, x := range xs {
+		item := ActivityItem{Kind: x.Kind, Date: x.Date, OwnerID: x.OwnerID, OwnerName: x.OwnerName, ByID: x.ByID,
+			ByName: x.ByName, Emoji: x.Emoji, Body: x.Body, At: x.At, Unread: x.At.After(seen)}
+		if item.Unread {
+			out.Unread++
+		}
+		out.Items = append(out.Items, item)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) postActivitySeen(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.MarkActivitySeen(r.Context(), userFrom(r.Context()).ID, s.now()); err != nil {
+		s.internalError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

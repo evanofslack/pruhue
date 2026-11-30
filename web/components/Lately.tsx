@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { IconCamera } from "@tabler/icons-react";
+import { IconCamera, IconMessageCircle } from "@tabler/icons-react";
 import type { RecentSightings } from "@/interfaces/api";
 import { useApi, useOnSightingsChanged } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -48,6 +48,19 @@ function Badges({ tonight }: { tonight: string }) {
                                         className="ml-1 inline align-[-2px] text-muted"
                                         aria-label="with a photo"
                                     />
+                                )}
+                                {x.comments.length > 0 && (
+                                    <span
+                                        className="ml-1 inline-flex items-center gap-0.5 text-muted"
+                                        aria-label={
+                                            x.comments.length === 1
+                                                ? "1 reply"
+                                                : `${x.comments.length} replies`
+                                        }
+                                    >
+                                        <IconMessageCircle size={16} className="align-[-2px]" aria-hidden />
+                                        {x.comments.length}
+                                    </span>
                                 )}
                                 <span className="text-muted"> · {relativeName(x.date, tonight)}</span>
                             </span>

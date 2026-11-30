@@ -505,7 +505,7 @@ func (s *Server) frameData(r *http.Request, d store.Device, tonight schedule.Dat
 		data.ClaimCode, data.ClaimURL = d.ClaimCode, s.claimURL(d.ClaimCode)
 		return data, nil
 	}
-	logged, err := s.myNights(r, d.UserID)
+	logged, err := s.myNights(r, d.UserID, d.UserID)
 	if err != nil {
 		return render.Data{}, err
 	}

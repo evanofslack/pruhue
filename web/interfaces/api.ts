@@ -541,6 +541,7 @@ export interface PrudleRow {
  * PrudlePlayer is someone's finished game of a night, without its colors.
  */
 export interface PrudlePlayer {
+  user_id: number /* int64 */;
   name: string;
   mine: boolean;
   status: string;
@@ -572,6 +573,7 @@ export interface SightingRequest {
  */
 export interface Sighting {
   date: schedule.Date;
+  user_id: number /* int64 */;
   name: string;
   mine: boolean;
   rating: number /* float64 */;
@@ -581,6 +583,68 @@ export interface Sighting {
    * Photo is their picture of the night, if they added one.
    */
   photo?: SightingPhoto;
+  /**
+   * Reactions are everyone's emoji on it, by emoji, in the order each first came.
+   */
+  reactions: ReactionCount[];
+  /**
+   * Comments are the replies under it, oldest first.
+   */
+  comments: Comment[];
+}
+/**
+ * Comment is a reply under a sighting. POST
+ * /api/v1/sightings/{date}/{user_id}/comments adds one; PUT or DELETE
+ * /api/v1/me/comments/{id} changes or takes back yours.
+ */
+export interface Comment {
+  id: number /* int64 */;
+  user_id: number /* int64 */;
+  name: string;
+  body: string;
+  at: string;
+  edited: boolean;
+  mine: boolean;
+}
+/**
+ * CommentRequest is a reply's words, up to 280 characters.
+ */
+export interface CommentRequest {
+  body: string;
+}
+/**
+ * ReactionKind is one emoji you can put on a sighting: an emoji, or one of the
+ * crown's colors (drawn as a swatch).
+ */
+export interface ReactionKind {
+  key: string;
+  emoji?: string;
+  color?: schedule.ColorKey;
+  name: string;
+}
+/**
+ * ReactionKinds is GET /api/v1/reactions: the set, in the picker's order.
+ */
+export interface ReactionKinds {
+  kinds: ReactionKind[];
+}
+/**
+ * ReactionCount is one emoji on a sighting: how many, who, and whether
+ * you're one of them. PUT or DELETE
+ * /api/v1/sightings/{date}/{user_id}/reactions/{key} puts yours on or takes
+ * it back.
+ */
+export interface ReactionCount {
+  emoji: string;
+  count: number /* int */;
+  mine: boolean;
+  names: string[];
+}
+/**
+ * SightingReactions answers a reaction change: the sighting's reactions now.
+ */
+export interface SightingReactions {
+  reactions: ReactionCount[];
 }
 /**
  * SightingPhoto is a sighting's picture, at /api/v1/photos/{sha256}/full.jpg
@@ -653,6 +717,51 @@ export interface MyStats {
   tonight: schedule.Date;
 }
 /**
+ * Person is GET /api/v1/users/{id}: someone's page, members only. Their
+ * nights are everything they've logged, newest first.
+ */
+export interface Person {
+  id: number /* int64 */;
+  name: string;
+  mine: boolean;
+  joined: string;
+  stats: MyStats;
+  nights: LoggedNight[];
+  /**
+   * PrudleWon and PrudleStreak are this December's games, as in PrudleSummary.
+   */
+  prudle_won: number /* int */;
+  prudle_streak: number /* int */;
+}
+/**
+ * ActivityItem is one thing someone did that concerns you: a reaction or
+ * reply on your sighting (OwnerID is you), or a reply after yours under
+ * someone else's.
+ */
+export interface ActivityItem {
+  kind: 'reaction' | 'reply' | 'thread_reply';
+  date: schedule.Date;
+  owner_id: number /* int64 */;
+  owner_name: string;
+  by_id: number /* int64 */;
+  by_name: string;
+  /**
+   * Emoji is a reaction's key; Body is a reply's words.
+   */
+  emoji?: string;
+  body?: string;
+  at: string;
+  unread: boolean;
+}
+/**
+ * ActivityResponse is GET /api/v1/me/activity: the latest 30, newest first,
+ * and how many came since POST /api/v1/me/activity/seen.
+ */
+export interface ActivityResponse {
+  unread: number /* int */;
+  items: ActivityItem[];
+}
+/**
  * OverrideBody is PUT /api/v1/admin/overrides/{date}: a correction to a night.
  */
 export interface OverrideBody {
@@ -720,6 +829,7 @@ export interface ReportRequest {
  */
 export interface Report {
   date: schedule.Date;
+  user_id: number /* int64 */;
   name: string;
   mine: boolean;
   colors: schedule.ColorKey[];

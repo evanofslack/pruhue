@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,34 @@ func TestLately(t *testing.T) {
 		t.Errorf("recent = %+v", recent)
 	}
 	if rec := call(t, s, "GET", "/api/v1/sightings/recent", "", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("signed out = %d", rec.Code)
+	}
+}
+
+func TestPerson(t *testing.T) {
+	s := seeded(t)
+	momU, mom := person(t, s, "Mom", false)
+	momID := momU.ID
+	_, evan := person(t, s, "Evan", false)
+	call(t, s, "PUT", "/api/v1/me/sightings/2026-12-10", `{"rating":4,"note":"so red"}`, mom)
+	call(t, s, "PUT", "/api/v1/me/sightings/2026-12-12", `{}`, mom)
+
+	path := "/api/v1/users/" + strconv.FormatInt(momID, 10)
+	rec := call(t, s, "GET", path, "", evan)
+	p := decodeAs[Person](t, rec.Body.Bytes())
+	if rec.Code != 200 || p.Name != "Mom" || p.Mine || p.Stats.Seen != 2 || p.Stats.Average != 4 ||
+		len(p.Nights) != 2 || p.Nights[1].Note != "so red" || p.Nights[1].Mine || p.Nights[1].UserID != momID {
+		t.Errorf("person = %d %+v", rec.Code, p)
+	}
+	if p := decodeAs[Person](t, call(t, s, "GET", path, "", mom).Body.Bytes()); !p.Mine || !p.Nights[0].Mine {
+		t.Errorf("own page = %+v", p)
+	}
+	for path, want := range map[string]int{"/api/v1/users/999": 404, "/api/v1/users/mom": 400} {
+		if rec := call(t, s, "GET", path, "", evan); rec.Code != want {
+			t.Errorf("%s = %d, want %d", path, rec.Code, want)
+		}
+	}
+	if rec := call(t, s, "GET", path, "", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("signed out = %d", rec.Code)
 	}
 }

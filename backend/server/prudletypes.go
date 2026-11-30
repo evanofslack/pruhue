@@ -86,6 +86,7 @@ type PrudleRow struct {
 
 // PrudlePlayer is someone's finished game of a night, without its colors.
 type PrudlePlayer struct {
+	UserID int64       `json:"user_id"`
 	Name   string      `json:"name"`
 	Mine   bool        `json:"mine"`
 	Status string      `json:"status"`

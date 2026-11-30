@@ -110,7 +110,8 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   dev/build; don't bundle swagger-ui through next, its OpenAPI 3.1 support breaks), `/emulator` (frame
   previews; only when `/meta` says `dev`, settings live in the url), `/claim?code=` (a frame's setup QR
   lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
-  below). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  below), `/person?id=` (someone's page: `GET /users/{id}`, the stats and nights of `NightsLog.tsx`, Prudle wins in
+  December; names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).
@@ -126,7 +127,7 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   stay out of `openapi.yaml` (`isPrivateRoute` in `public_test.go`).
 - `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/prulights/seed.go`) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
-  half, the rest a few).
+  half, the rest a few), with some reactions and replies on the notes.
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just
   e2e` sets `BASE_URL=http://localhost:8099` so passkeys accept that origin, and `BIN` for invites.
   The e2e scripts run in parallel against one db and names are unique, so each script signs up its own names.
@@ -136,6 +137,20 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   notes) is members only; the public sees only totals at `/lightings/{date}/stats`. Admin corrections
   (`/admin/overrides`) beat the scraped schedule. Embedded response structs use `tstype:",extends"` so
   tygo flattens them.
+- Reactions (`server/reactions.go`, `components/Reactions.tsx`): emoji on a sighting from a fixed set
+  (`reactionKinds`: every palette color as `c:<key>`, drawn as a swatch, then as many emoji; served at `GET /reactions`), members only, any
+  night the sighting exists: `PUT|DELETE /sightings/{date}/{user_id}/reactions/{key}`. Each `Sighting` carries
+  `reactions` (`addSocial`); they cascade with the sighting, so Undo warns first. On a Prudle-hidden night color
+  reactions show unlit and aren't offered. The picker is a bottom `Drawer` on a phone, a `Popover` above.
+- Replies (`server/comments.go`, `components/Replies.tsx`): flat comments under a sighting (`comments` table,
+  cascades with it), members only, any night: `POST /sightings/{date}/{user_id}/comments`, `PUT|DELETE
+  /me/comments/{id}` (your own), `DELETE /admin/comments/{id}`. 280 characters like notes. Each `Sighting` carries
+  `comments`; the panel shows the last two and "N more". Edit/Delete are `Action`s (`components/Action.tsx`).
+- Activity (`server/activity.go`, `components/Activity.tsx`): the header's bell, signed in only. `GET /me/activity`
+  is the latest 30 reactions and replies on your sightings plus replies after yours under someone else's
+  (`thread_reply`), worked out from those tables (no event table, so take-backs drop out); `unread` counts what
+  came after `users.activity_seen_at`, set by `POST /me/activity/seen` when the bell opens. Items open
+  `/night?d=…#s-{owner_id}` (SawIt scrolls to it like `#note`). No push or email.
 - Reports (`server/reports.go`, `components/Report.tsx`): "Colors wrong?" under a night, members only, one per
   person per night, for the week before tonight and any night after (`canReport`). They change nothing on their
   own: `/admin/reports/{date}/accept` writes an override (picked colors, the night keeps its cause) and closes

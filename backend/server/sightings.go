@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -41,6 +42,7 @@ func (s *Server) mountSightings(r chi.Router) {
 	r.Get("/me/stats", s.requireUser(s.getMyStats))
 	r.Get("/sightings/recent", s.requireUser(s.getRecentSightings))
 	r.Get("/sightings/{date}", s.requireUser(s.getNightSightings))
+	r.Get("/users/{id}", s.requireUser(s.getPerson))
 }
 
 func (s *Server) mountAdmin(r chi.Router) {
@@ -68,7 +70,8 @@ func dateParam(w http.ResponseWriter, r *http.Request) (schedule.Date, bool) {
 }
 
 func sightingOf(x store.Sighting, me int64) Sighting {
-	out := Sighting{Date: x.Date, Name: x.Name, Mine: x.UserID == me, Rating: x.Rating, Note: x.Note, At: x.CreatedAt}
+	out := Sighting{Date: x.Date, UserID: x.UserID, Name: x.Name, Mine: x.UserID == me, Rating: x.Rating, Note: x.Note,
+		At: x.CreatedAt, Reactions: []ReactionCount{}, Comments: []Comment{}}
 	if x.Photo != nil {
 		out.Photo = &SightingPhoto{SHA256: x.Photo.SHA256, Width: x.Photo.Width, Height: x.Photo.Height}
 	}
@@ -104,7 +107,12 @@ func (s *Server) putSighting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("sighting", "user", me.ID, "date", d, "rating", req.Rating)
-	writeJSON(w, http.StatusOK, Sighting{Date: d, Name: me.Name, Mine: true, Rating: req.Rating, Note: req.Note, At: now})
+	out := Sighting{Date: d, UserID: me.ID, Name: me.Name, Mine: true, Rating: req.Rating, Note: req.Note, At: now}
+	if err := s.addSocial(r.Context(), me.ID, &out); err != nil {
+		s.internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) deleteSighting(w http.ResponseWriter, r *http.Request) {
@@ -137,6 +145,14 @@ func (s *Server) getNightSightings(w http.ResponseWriter, r *http.Request) {
 	out := NightSightings{Date: d, Sightings: []Sighting{}, CanLog: canLog(d, schedule.Tonight(s.now()))}
 	for _, x := range xs {
 		out.Sightings = append(out.Sightings, sightingOf(x, me))
+	}
+	ptrs := make([]*Sighting, len(out.Sightings))
+	for i := range out.Sightings {
+		ptrs[i] = &out.Sightings[i]
+	}
+	if err := s.addSocial(r.Context(), me, ptrs...); err != nil {
+		s.internalError(w, err)
+		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -175,25 +191,27 @@ func (s *Server) withLightings(r *http.Request, xs []store.Sighting, me int64) (
 		byDate[l.Date] = l
 	}
 	out := make([]LoggedNight, len(xs))
+	ptrs := make([]*Sighting, len(xs))
 	for i, x := range xs {
 		out[i] = LoggedNight{Sighting: sightingOf(x, me), Lighting: byDate[x.Date]}
+		ptrs[i] = &out[i].Sighting
 	}
-	return out, nil
+	return out, s.addSocial(r.Context(), me, ptrs...)
 }
 
 // myNights is everything a user has logged, newest first, with each night's
-// lighting.
-func (s *Server) myNights(r *http.Request, userID int64) ([]LoggedNight, error) {
+// lighting, as the viewer (me) sees it.
+func (s *Server) myNights(r *http.Request, userID, me int64) ([]LoggedNight, error) {
 	tonight := schedule.Tonight(s.now())
 	xs, err := s.store.UserSightings(r.Context(), userID, "0001-01-01", tonight)
 	if err != nil {
 		return nil, err
 	}
-	return s.withLightings(r, xs, userID)
+	return s.withLightings(r, xs, me)
 }
 
 func (s *Server) getMySightings(w http.ResponseWriter, r *http.Request) {
-	nights, err := s.myNights(r, userFrom(r.Context()).ID)
+	nights, err := s.myNights(r, userFrom(r.Context()).ID, userFrom(r.Context()).ID)
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -203,13 +221,47 @@ func (s *Server) getMySightings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getMyStats(w http.ResponseWriter, r *http.Request) {
-	nights, err := s.myNights(r, userFrom(r.Context()).ID)
+	nights, err := s.myNights(r, userFrom(r.Context()).ID, userFrom(r.Context()).ID)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, statsOf(nights, schedule.Tonight(s.now())))
+}
+
+// getPerson is someone's page: their stats, nights and Prudle record.
+func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "id must be a number")
+		return
+	}
+	u, err := s.store.UserByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no such person")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	me := userFrom(r.Context()).ID
+	tonight := schedule.Tonight(s.now())
+	nights, err := s.myNights(r, u.ID, me)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	games, err := s.seasonGames(r, u.ID, tonight)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	out := Person{ID: u.ID, Name: u.Name, Mine: u.ID == me, Joined: u.CreatedAt, Stats: statsOf(nights, tonight), Nights: nights}
+	out.PrudleWon, out.PrudleStreak = prudleRecord(games, tonight)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
 }
 
 // statsOf sums up logged nights (newest first).

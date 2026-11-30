@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Button, Rating, Textarea, Tooltip } from "@mantine/core";
+import { Button, Rating, Textarea } from "@mantine/core";
 import {
     IconArrowBackUp,
     IconCheck,
@@ -18,6 +18,10 @@ import { useAuth } from "@/lib/auth";
 import { usePrudle } from "@/lib/blackout";
 import { MyPhoto, Thumb } from "./Photos";
 import { ReportModal, useReports } from "./Report";
+import { Action } from "./Action";
+import { PersonLink } from "./PersonLink";
+import { Reactions } from "./Reactions";
+import { Replies } from "./Replies";
 import { Swatches } from "./Swatches";
 
 // SawIt is the "I saw it" panel under a night: first you (mark it seen, rate
@@ -48,7 +52,8 @@ function PublicTotals({ date, tonight }: { date: string; tonight?: string }) {
                     {data.rated > 0 && (
                         <>
                             {" · "}
-                            <Stars value={Math.round(data.average * 2) / 2} size="sm" /> {data.average.toFixed(1)}
+                            <Stars value={Math.round(data.average * 2) / 2} size="sm" />{" "}
+                            {data.average.toFixed(1)}
                         </>
                     )}
                 </span>
@@ -64,6 +69,7 @@ function PublicTotals({ date, tonight }: { date: string; tonight?: string }) {
 
 // Row is one other person on a night: their sighting, their color report, or both.
 interface Row {
+    userId: number;
     name: string;
     sighting?: Sighting;
     report?: Report;
@@ -79,15 +85,18 @@ function Members({ date }: { date: string }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
     const [reporting, setReporting] = useState(false);
+    const [confirmUndo, setConfirmUndo] = useState(false);
 
     useEffect(() => setNote(mine?.note ?? ""), [mine?.note, date]);
 
-    // a calendar night with your note links here as #note: bring it into view
-    // once it's there (too late for the browser to follow the hash itself)
+    // a calendar night with your note links here as #note, and the bell to
+    // someone's sighting as #s-{user_id}: bring it into view once it's there
+    // (too late for the browser to follow the hash itself)
     const loaded = data?.date === date;
     useEffect(() => {
-        if (loaded && location.hash === "#note") {
-            document.getElementById("note")?.scrollIntoView({ block: "center" });
+        const id = location.hash.slice(1);
+        if (loaded && (id === "note" || id.startsWith("s-"))) {
+            document.getElementById(id)?.scrollIntoView({ block: "center" });
         }
     }, [loaded]);
 
@@ -125,11 +134,13 @@ function Members({ date }: { date: string }) {
         });
 
     // everyone else, one row each: what they saw and what they say it was
-    const rows = new Map<string, Row>(others.map((x) => [x.name, { name: x.name, sighting: x }]));
+    const rows = new Map<number, Row>(
+        others.map((x) => [x.user_id, { userId: x.user_id, name: x.name, sighting: x }]),
+    );
     for (const r of reports?.others ?? []) {
-        const row = rows.get(r.name);
+        const row = rows.get(r.user_id);
         if (row) row.report = r;
-        else rows.set(r.name, { name: r.name, report: r });
+        else rows.set(r.user_id, { userId: r.user_id, name: r.name, report: r });
     }
     const myReport = reports?.mine;
     const canReport = reports?.canReport ?? false;
@@ -148,7 +159,7 @@ function Members({ date }: { date: string }) {
                 </Button>
             )}
             {mine && (
-                <div className="flex flex-col gap-3">
+                <div id={`s-${mine.user_id}`} className="flex scroll-mt-4 flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <span className="inline-flex shrink-0 items-center gap-1.5 text-lg font-bold text-accent">
                             <IconCheck size={20} /> You saw it
@@ -202,6 +213,8 @@ function Members({ date }: { date: string }) {
                         </p>
                     )}
                     <MyPhoto mine={mine} canAdd={data.can_log} onChange={changed} />
+                    <Reactions sighting={mine} hidden={hidden} onChange={reload} />
+                    <Replies sighting={mine} onChange={reload} />
                 </div>
             )}
             {myReport && (
@@ -212,6 +225,26 @@ function Members({ date }: { date: string }) {
                     {myReport.note && <span>&ldquo;{myReport.note}&rdquo;</span>}
                 </div>
             )}
+            {confirmUndo && mine && (
+                <div role="alert" className="flex flex-col gap-3 rounded-lg bg-raised p-3">
+                    <p className="text-lg">Undo this night? It also removes {attachedTo(mine)}.</p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="default"
+                            size="md"
+                            onClick={() => {
+                                setConfirmUndo(false);
+                                remove();
+                            }}
+                        >
+                            Undo anyway
+                        </Button>
+                        <Button variant="subtle" size="md" onClick={() => setConfirmUndo(false)}>
+                            Keep it
+                        </Button>
+                    </div>
+                </div>
+            )}
             {/* the take-backs, apart from the stars so a thumb can't hit them by mistake */}
             {((data.can_log && mine) || canReport) && (
                 <div className="-mx-2 flex flex-wrap items-center gap-x-2">
@@ -220,7 +253,7 @@ function Members({ date }: { date: string }) {
                             icon={<IconArrowBackUp size={20} />}
                             word="Undo"
                             hint="I didn't see it"
-                            onClick={remove}
+                            onClick={() => (attachedTo(mine) ? setConfirmUndo(true) : remove())}
                         />
                     )}
                     {data.can_log && mine && mine.rating > 0 && (
@@ -264,13 +297,17 @@ function Members({ date }: { date: string }) {
             {rows.size > 0 && (
                 <ul className="flex flex-col gap-3 border-t border-line pt-3" aria-label="Everyone else">
                     {[...rows.values()].map((x) => (
-                        <li key={x.name} className="flex items-start gap-3">
+                        <li
+                            key={x.userId}
+                            id={`s-${x.userId}`}
+                            className="flex scroll-mt-4 items-start gap-3"
+                        >
                             {x.sighting && (
                                 <Thumb sighting={x.sighting} covered={hidden} onRemoved={reload} />
                             )}
                             <span className="flex min-w-0 flex-col gap-0.5">
                                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <span className="font-bold">{x.name}</span>
+                                    <PersonLink id={x.userId} name={x.name} />
                                     {x.sighting && (
                                         <>
                                             saw it <Stars value={x.sighting.rating} size="sm" />
@@ -286,6 +323,12 @@ function Members({ date }: { date: string }) {
                                         <IconFlag size={16} className="mt-1 shrink-0" aria-hidden />
                                         &ldquo;{x.report.note}&rdquo;
                                     </span>
+                                )}
+                                {x.sighting && (
+                                    <>
+                                        <Reactions sighting={x.sighting} hidden={hidden} onChange={reload} />
+                                        <Replies sighting={x.sighting} onChange={reload} />
+                                    </>
                                 )}
                             </span>
                         </li>
@@ -310,6 +353,17 @@ function Members({ date }: { date: string }) {
 
 // Thinks is someone's "Colors wrong?" report, short: a flag and the colors
 // they say it was.
+// attachedTo says what people put on a sighting ("1 reply and 2 reactions"), which
+// goes with it when it's taken back; empty when there's nothing.
+function attachedTo(x: Sighting): string {
+    const count = (n: number, one: string, many: string) =>
+        n === 0 ? "" : n === 1 ? `1 ${one}` : `${n} ${many}`;
+    const reactions = (x.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
+    return [count((x.comments ?? []).length, "reply", "replies"), count(reactions, "reaction", "reactions")]
+        .filter(Boolean)
+        .join(" and ");
+}
+
 function Thinks({ report }: { report: Report }) {
     return (
         <span className="inline-flex items-center gap-1.5 text-muted">
@@ -317,33 +371,5 @@ function Thinks({ report }: { report: Report }) {
             <span className="sr-only">says it was</span>
             <Swatches colors={report.colors} />
         </span>
-    );
-}
-
-// Action is a quiet button for a take-back: the icon and a word on a phone,
-// the icon alone with a tooltip on a computer.
-function Action({
-    icon,
-    word,
-    hint,
-    onClick,
-}: {
-    icon: React.ReactNode;
-    word: string;
-    hint: string;
-    onClick: () => void;
-}) {
-    return (
-        <Tooltip label={hint} withArrow openDelay={200}>
-            <button
-                type="button"
-                aria-label={word}
-                onClick={onClick}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-muted transition-colors hover:bg-raised hover:text-fg"
-            >
-                {icon}
-                <span className="sm:hidden">{word}</span>
-            </button>
-        </Tooltip>
     );
 }

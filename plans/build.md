@@ -147,3 +147,7 @@ when the repo is created so the stack has a base.
 - **Renderer:** golden PNGs, plus a manual look at `/dev/render/tonight?date=2026-12-12` in both palettes.
 - **Container:** `just docker-build` and run it locally with a volume. The scraper runs, the static site and API are served, and `/readyz` reports scrape age.
 - **Hand-off:** you add the Docker Hub secrets, the Cloudflare A record and the Caddy snippet, then run `just deploy` following `deploy/RUNBOOK.md`, then `prulights invite --admin`.
+
+## Later
+- Season recap (Dec/Jan): each person's nights, top colors, best-rated night, Prudle record, and a family
+  summary; one more section on `/person`.

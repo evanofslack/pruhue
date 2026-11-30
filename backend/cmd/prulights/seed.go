@@ -117,6 +117,8 @@ type seedSummary struct {
 func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng *rand.Rand, now time.Time) ([]seedSummary, error) {
 	tonight := schedule.Tonight(now)
 	out := make([]seedSummary, len(names))
+	ids := make([]int64, len(names))
+	var noted []store.SightingKey
 	for i, name := range names {
 		u, err := st.UserByName(ctx, name)
 		switch {
@@ -136,6 +138,7 @@ func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng 
 			return nil, err
 		}
 		out[i].Name = u.Name
+		ids[i] = u.ID
 
 		for _, d := range seedDates(i, rng, tonight) {
 			rating := 0.0
@@ -146,6 +149,7 @@ func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng 
 			if rng.Float64() < 0.3 {
 				note = seedNotes[rng.IntN(len(seedNotes))]
 				out[i].Notes++
+				noted = append(noted, store.SightingKey{UserID: u.ID, Date: d})
 			}
 			if err := st.SaveSighting(ctx, u.ID, d, rating, note, seedTime(d, rng, now)); err != nil {
 				return nil, err
@@ -154,7 +158,41 @@ func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng 
 		}
 	}
 
+	// the others react to and answer some of the notes
+	for _, k := range noted {
+		for _, by := range ids {
+			if by == k.UserID {
+				continue
+			}
+			at := seedTime(k.Date, rng, now).Add(time.Hour)
+			if at.After(now) {
+				at = now
+			}
+			if rng.Float64() < 0.5 {
+				emoji := seedReactions[rng.IntN(len(seedReactions))]
+				if err := st.React(ctx, k, by, emoji, at); err != nil {
+					return nil, err
+				}
+			}
+			if rng.Float64() < 0.25 {
+				if _, err := st.AddComment(ctx, k, by, seedReplies[rng.IntN(len(seedReplies))], at); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	return out, nil
+}
+
+// seedReactions are keys from the server's set (server/reactions.go).
+var seedReactions = []string{"sparkles", "heart_eyes", "eyes", "moon", "clap", "c:red", "c:blue", "c:gold"}
+
+var seedReplies = []string{
+	"Saw it from the Pike too!",
+	"Gorgeous.",
+	"Missed it, thanks for the picture in words.",
+	"Agreed.",
+	"That's a good one.",
 }
 
 // seedDates picks the nights the i-th person saw, newest first.
