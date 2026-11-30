@@ -10,7 +10,7 @@ import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
 import { type Mark, type Turn, GLYPH, guessError, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
-import { ScoreReceipt } from "./PrudleBits";
+import { ResultHeading, ScoreReceipt } from "./PrudleBits";
 import { Rank, Standings } from "./Standings";
 import { History, MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
 
@@ -148,15 +148,8 @@ export function PrudleResult({ date }: { date: string }) {
     };
     return (
         <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left" aria-label="Your Prudle">
-            <div className="text-xl font-bold">
-                {status === "won"
-                    ? `Prudle: got it in ${n} ${n === 1 ? "guess" : "guesses"}`
-                    : status === "lost"
-                      ? "Prudle: out of guesses"
-                      : "Prudle: you peeked"}
-            </div>
+            <ResultHeading label="Tonight's Prudle" status={status} calledIt={!!data.score?.called_it} />
             {data.score && <ScoreReceipt score={data.score} status={status} />}
-            <Rank />
             {n > 0 && <History turns={turns} />}
             {n > 0 && (
                 <Button variant="default" size="md" className="self-start" onClick={share}>
@@ -182,6 +175,7 @@ export function PrudleSection({ tonight }: { tonight: string }) {
             <div className="flex flex-wrap items-baseline gap-x-4">
                 <h2 className="text-2xl font-bold">Prudle</h2>
                 <span className="text-lg text-muted">
+                    <Rank />
                     {summary.won} won
                     {summary.streak > 0 && ` · ${summary.streak} in a row`}
                 </span>

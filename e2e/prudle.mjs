@@ -68,14 +68,14 @@ check("a guess is a try", await wren.locator("text=1/6 guesses").isVisible());
 const playing = await (await wren.request.get(`${URL}/api/v1/me/prudle/2026-12-10`)).json();
 check("no tier or points while playing", playing.score === undefined && !("tier" in playing));
 await wren.click(btn("Guess 1 color"));
-await wren.waitForSelector("text=Prudle: got it in 2 guesses");
+await wren.waitForSelector('[aria-label="Your Prudle"] p:text-is("Won")');
 check("solving shows tonight's colors", (await wren.locator("h1").first().textContent()).includes("Red"));
 check("tonight shows on the calendar", (await wren.locator(`${night("2026-12-10")} [data-mark=hidden]`).count()) === 0);
 check("tomorrow stays hidden", (await wren.locator(`${night("2026-12-11")} [data-mark=hidden]`).count()) === 1);
 const result = await wren.locator('[aria-label="Your Prudle"] [aria-label=Points]').textContent();
 check("the result works out the night's points", /^(Easy|Medium|Hard)\s*(10|20|30)\s*1 wrong color\s*−2\s*Points\s*\d+$/.test(result), result);
-await wren.waitForSelector("text=/You're 1st of \\d+ this December/");
-check("the result shows your place", true);
+await wren.waitForSelector('#prudle [aria-label^="1st of "]');
+check("the Prudle card shows your place", true);
 await shot(wren, "prudle-won");
 
 // Opal peeks, then sees how Wren did, without colors
@@ -88,7 +88,7 @@ const early = await (await opal.request.get(`${URL}/api/v1/prudle/leaderboard`))
 check("tonight's points wait until you've played", !early.nights.some((n) => n.date === "2026-12-10") && !early.people.some((p) => p.name === "Wren"), JSON.stringify(early));
 await opal.click("text=Just show me");
 await opal.click(btn("Show me"));
-await opal.waitForSelector("text=Prudle: you peeked");
+await opal.waitForSelector('[aria-label="Your Prudle"] p:text-is("Peeked")');
 check("peeking shows the colors", (await opal.locator("h1").first().textContent()).includes("Red"));
 await opal.waitForSelector('[aria-label="Tonight, everyone"]');
 const family = await opal.locator("#prudle").textContent();

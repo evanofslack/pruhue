@@ -18,7 +18,7 @@ import { usePalette } from "@/lib/palette";
 import { type Played, type Saved, key, load, replay, save, scoreOf } from "@/lib/practice";
 import { MAX_PICKS, TRIES, guessError, lost, ordinal } from "@/lib/prudle";
 import { History, PrudleBoard, crown, swatch } from "@/components/Prudle";
-import { ScoreReceipt } from "@/components/PrudleBits";
+import { ResultHeading, ScoreReceipt } from "@/components/PrudleBits";
 import { PersonLink } from "@/components/PersonLink";
 import { ErrorNote, Shell } from "@/components/Shell";
 
@@ -324,15 +324,10 @@ function Result({
 }) {
     const n = game.turns.length;
     const score = scoreOf(night, played);
+    const status = end === "shown" ? "passed" : end;
     return (
         <div className="flex flex-col gap-4" aria-live="polite">
-            <p className="text-2xl font-bold">
-                {end === "won"
-                    ? `Got it in ${n} ${n === 1 ? "guess" : "guesses"}`
-                    : end === "lost"
-                      ? "Out of guesses"
-                      : "The colors"}
-            </p>
+            <ResultHeading label="Practice" status={status} calledIt={score.called_it} />
             <ul className="flex flex-wrap gap-2">
                 {game.answer.map((k) => {
                     const c = palette.get(k);
@@ -352,7 +347,7 @@ function Result({
                     );
                 })}
             </ul>
-            <ScoreReceipt score={score} status={end === "shown" ? "passed" : end} />
+            <ScoreReceipt score={score} status={status} />
             {n > 0 && <History turns={game.turns} />}
             <Button size="xl" onClick={onNext} autoFocus>
                 {next}
