@@ -14,7 +14,6 @@ import {
     countWords,
     marksLabel,
     countText,
-    glyphs,
     known,
     warm,
 } from "@/lib/prudle";
@@ -23,27 +22,54 @@ import { Tower } from "./Tower";
 // The Prudle board, played on / (PrudleGame.tsx) and /prudle (practice). It's laid out like tonight on /: the tower on the left (on a
 // phone, on top) and the game beside it. The crown fills in as colors are
 // found; the count line says what the guesses said of how many; the grid is
-// small chips, a family to a row, marked on, close or off.
+// small chips, a family to a row, marked correct, close or wrong.
 
-export const WORD: Record<Mark, string> = { hit: "On", close: "Close", miss: "Off" };
+export const WORD: Record<Mark, string> = { hit: "Correct", close: "Close", miss: "Wrong" };
 
-// Light is a mark as a lamp: filled for on, half for close, hollow for off.
-export function Light({ mark, size = 14 }: { mark: Mark; size?: number }) {
-    const r = size / 2 - 1.25;
+// TINT is each mark's muted tint. The shape is what says it; the tint only helps.
+const TINT: Record<Mark, string> = { hit: "text-correct", close: "text-close", miss: "text-muted" };
+
+// MarkIcon is a mark by its shape: a check for correct, a wave for close, a
+// cross for wrong (GLYPH as a drawing).
+export function MarkIcon({ mark, size = 14, tint = true }: { mark: Mark; size?: number; tint?: boolean }) {
+    const d = {
+        hit: "M2.5 7.5 L5.5 10.5 L11.5 3.5",
+        close: "M2 8 C4 4.5 5.5 4.5 7 7 S10 9.5 12 6",
+        miss: "M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5",
+    }[mark];
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 14 14"
+            className={`shrink-0 ${tint ? TINT[mark] : ""}`}
+            aria-hidden
+        >
+            <path
+                d={d}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.25}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+// Dot is a guess used (filled) or left (hollow).
+function Dot({ used, size = 12 }: { used: boolean; size?: number }) {
     const c = size / 2;
     return (
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0" aria-hidden>
             <circle
                 cx={c}
                 cy={c}
-                r={r}
-                fill={mark === "hit" ? "currentColor" : "none"}
+                r={c - 1.25}
+                fill={used ? "currentColor" : "none"}
                 stroke="currentColor"
                 strokeWidth={2}
             />
-            {mark === "close" && (
-                <path d={`M${c} ${c - r} A${r} ${r} 0 0 0 ${c} ${c + r} Z`} fill="currentColor" />
-            )}
         </svg>
     );
 }
@@ -55,10 +81,11 @@ export function crown(
     turns: Turn[],
     answer: ColorKey[] | undefined,
     palette: Map<ColorKey, Color>,
+    maxPicks: number,
 ): string[] {
     if (answer?.length) return bandsOf(answer, palette);
     const lit = on.length ? bandsOf(on, palette) : [];
-    const n = known(turns);
+    const n = known(turns, maxPicks);
     const unlit = n !== undefined ? Math.max(0, n - on.length) : lit.length ? 0 : 1;
     const bands = [...lit, ...Array<string>(unlit).fill(UNLIT)];
     return bands.length ? bands : [UNLIT];
@@ -264,7 +291,7 @@ function Chip({
 }
 
 // MarkedSwatch is a color's swatch with its mark on it: struck through for
-// off, a lamp for on or close. The home page's Prudle card draws with it too.
+// The mark sits on it in a small badge, by shape. The home page's Prudle card draws with it too.
 export function MarkedSwatch({
     c,
     palette,
@@ -281,14 +308,9 @@ export function MarkedSwatch({
             className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-line ${className}`}
             style={{ background: swatch(c, palette) }}
         >
-            {mark === "miss" && (
-                <svg className="absolute inset-0 h-full w-full text-fg/70" viewBox="0 0 10 10" aria-hidden>
-                    <line x1="1" y1="9" x2="9" y2="1" stroke="currentColor" strokeWidth="0.8" />
-                </svg>
-            )}
-            {mark && mark !== "miss" && (
-                <span className="rounded-full bg-surface/80 p-0.5 text-fg">
-                    <Light mark={mark} size={12} />
+            {mark && (
+                <span className="rounded-full bg-surface/85 p-0.5">
+                    <MarkIcon mark={mark} size={14} />
                 </span>
             )}
         </span>
@@ -301,7 +323,7 @@ function Key() {
         <span className="inline-flex items-center gap-3">
             {(["hit", "close", "miss"] as Mark[]).map((m) => (
                 <span key={m} className="inline-flex items-center gap-1">
-                    <Light mark={m} size={12} />
+                    <MarkIcon mark={m} size={14} />
                     {WORD[m]}
                 </span>
             ))}
@@ -317,7 +339,7 @@ function Tries({ used, tries }: { used: number; tries: number }) {
             aria-label={`${used} of ${tries} guesses`}
         >
             {Array.from({ length: tries }, (_, i) => (
-                <Light key={i} mark={i < used ? "hit" : "miss"} size={12} />
+                <Dot key={i} used={i < used} />
             ))}
             <span className="ml-1 tabular-nums">{`${used}/${tries} guesses`}</span>
         </span>
@@ -344,7 +366,7 @@ function LastGuess({ turn, palette }: { turn: Turn; palette: Map<ColorKey, Color
                                 />
                             )}
                             <span className="font-medium">{c?.label ?? p.key}</span>
-                            <Light mark={p.mark} size={12} />
+                            <MarkIcon mark={p.mark} size={14} />
                             <span className="text-sm">{WORD[p.mark]}</span>
                         </li>
                     );
@@ -356,21 +378,24 @@ function LastGuess({ turn, palette }: { turn: Turn; palette: Map<ColorKey, Color
                     : turn.count === "more"
                       ? `More than ${turn.size} ${turn.size === 1 ? "color" : "colors"} tonight.`
                       : `${turn.size} is the right number.`}
-                {turn.picks.some((p) => p.mark === "close") && " Close: another color in its row is on."}
+                {turn.picks.some((p) => p.mark === "close") &&
+                    " Close: another color in its row is in tonight's colors."}
             </p>
         </div>
     );
 }
 
-// History is the guesses as glyph rows with their count.
+// History is the guesses as rows of marks with what their size said of the count.
 export function History({ turns }: { turns: Turn[] }) {
     return (
         <ol className="flex flex-col gap-1 text-base">
             {turns.map((t, i) => (
                 <li key={i} className="flex items-center gap-3">
                     <span className="w-16 shrink-0 text-muted">Guess {i + 1}</span>
-                    <span className="font-mono text-xl tracking-widest" aria-label={marksLabel(t)}>
-                        {glyphs(t)}
+                    <span className="flex items-center gap-1.5" role="img" aria-label={marksLabel(t)}>
+                        {byMark(t).map((p, j) => (
+                            <MarkIcon key={j} mark={p.mark} size={18} />
+                        ))}
                     </span>
                     <span className="ml-auto text-muted">{countWords(t)}</span>
                 </li>

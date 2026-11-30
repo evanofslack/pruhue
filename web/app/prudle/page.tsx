@@ -138,7 +138,7 @@ function Practice({
             label="Practice"
             when={fullDate(night.date)}
             cause={night.cause}
-            bands={crown(game.on, game.turns, end ? game.answer : undefined, palette)}
+            bands={crown(game.on, game.turns, end ? game.answer : undefined, palette, MAX_PICKS)}
             palette={palette}
             turns={game.turns}
             on={game.on}
