@@ -47,6 +47,9 @@ type Scraper struct {
 	Site   string        // Site, or a test server
 	Delay  time.Duration // between requests; CrawlDelay
 	Now    func() time.Time
+	// AfterRun is called after each run that could write (the clue ranker's
+	// kick), nil for none.
+	AfterRun func()
 }
 
 // New makes a scraper for the real site.
@@ -79,6 +82,9 @@ type Result struct {
 // kept. The returned error is only for a run that couldn't do anything.
 func (s *Scraper) Run(ctx context.Context, opt Options) (*Result, error) {
 	res := &Result{Run: store.ScrapeRun{StartedAt: s.Now()}}
+	if s.AfterRun != nil && !opt.DryRun {
+		defer s.AfterRun()
+	}
 	run := &res.Run
 	warn := func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)

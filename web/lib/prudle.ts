@@ -1,4 +1,5 @@
 import type { ColorKey } from "@/interfaces/schedule";
+import type { PrudleScore } from "@/interfaces/api";
 
 // Prudle: guess the night's exact set of colors. A guess is a whole set; it
 // wins only when it is the answer, no more and no fewer. Every color comes
@@ -192,4 +193,31 @@ export function guess(g: Game, picks: ColorKey[]): Game {
     const n = g.answer.length;
     turn.count = turn.size === n ? "exact" : turn.size > n ? "fewer" : "more";
     return { ...g, on, out, turns: [...g.turns, turn], won: turn.size === n && on.length === n };
+}
+
+// Scoring, backend/prudle's Score: a night is worth its tier; a win scores the
+// worth less 2 for each wrong color (close ones too), never under 1, and won
+// on the first guess is Called it, +20% of the worth. A loss or a peek is 0.
+// The server scores December; practice scores here.
+export type Tier = "easy" | "medium" | "hard";
+export const WORTH: Record<Tier, number> = { easy: 10, medium: 20, hard: 30 };
+const TIER_WORD: Record<Tier, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
+
+export function score(turns: Turn[], won: boolean, tier: Tier): PrudleScore {
+    const worth = WORTH[tier];
+    const wrong = turns.reduce((n, t) => n + t.picks.filter((p) => p.mark !== "hit").length, 0);
+    const calledIt = won && turns.length === 1;
+    const bonus = calledIt ? worth / 5 : 0;
+    const points = won ? Math.max(1, worth - 2 * wrong) + bonus : 0;
+    return { tier, worth, wrong, called_it: calledIt, bonus, points };
+}
+
+// scoreText is a score with its working: "Hard night · 2 wrong −4 · 26 of 30",
+// "Easy night · 10 of 10 · ★ Called it +2 = 12", "Medium night · 0 of 20".
+export function scoreText(s: PrudleScore): string {
+    const head = `${TIER_WORD[s.tier as Tier] ?? s.tier} night`;
+    if (s.called_it) return `${head} · ${s.worth} of ${s.worth} · ★ Called it +${s.bonus} = ${s.points}`;
+    const base = s.points - s.bonus;
+    if (base === 0 || !s.wrong) return `${head} · ${base} of ${s.worth}`;
+    return `${head} · ${s.wrong} wrong −${s.worth - base} · ${base} of ${s.worth}`;
 }

@@ -61,11 +61,15 @@ await wren.waitForSelector('[aria-live=polite] >> text=Close');
 check("a guess with an extra color doesn't win", await wren.locator("text=Fewer than 2 colors tonight.").isVisible());
 check("pink is close to red", await wren.locator('button[aria-label="Pink: Close"]').isVisible());
 check("a guess is a try", await wren.locator("text=1/6 guesses").isVisible());
+const playing = await (await wren.request.get(`${URL}/api/v1/me/prudle/2026-12-10`)).json();
+check("no tier or points while playing", playing.score === undefined && !("tier" in playing));
 await wren.click(btn("Guess 1 color"));
 await wren.waitForSelector("text=Prudle: got it in 2 guesses");
 check("solving shows tonight's colors", (await wren.locator("h1").first().textContent()).includes("Red"));
 check("tonight shows on the calendar", (await wren.locator(`${night("2026-12-10")} [data-mark=hidden]`).count()) === 0);
 check("tomorrow stays hidden", (await wren.locator(`${night("2026-12-11")} [data-mark=hidden]`).count()) === 1);
+const result = await wren.locator('[aria-label="Your Prudle"]').textContent();
+check("the result shows the night's points", /(Easy|Medium|Hard) night · 1 wrong −2 · \d+ of (10|20|30)/.test(result), result);
 await shot(wren, "prudle-won");
 
 // Opal peeks, then sees how Wren did, without colors
@@ -82,6 +86,7 @@ await opal.waitForSelector('[aria-label="Tonight, everyone"]');
 const family = await opal.locator("#prudle").textContent();
 check("the family board shows Wren", family.includes("Wren") && family.includes("got it"), family);
 check("the family board names no colors", !/Red|Pink/.test(family), family);
+check("the family board shows points", /got it in 2 · \d+/.test(family), family);
 await shot(opal, "prudle-family");
 
 // Opal turns Prudle off: the rest of December shows

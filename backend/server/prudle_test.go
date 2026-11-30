@@ -182,3 +182,94 @@ func TestPrudleNight(t *testing.T) {
 		t.Errorf("signed out = %d", rec.Code)
 	}
 }
+
+func prudleState(t *testing.T, s *Server, token, date string) PrudleState {
+	t.Helper()
+	return decodeAs[PrudleState](t, call(t, s, "GET", "/api/v1/me/prudle/"+date, "", token).Body.Bytes())
+}
+
+func TestPrudleScore(t *testing.T) {
+	s := seeded(t)
+	_, mom := person(t, s, "Mom", false)
+	_, dad := person(t, s, "Dad", false)
+	_, kid := person(t, s, "Kid", false)
+	_, admin := person(t, s, "Admin", true)
+
+	// nothing listed before Dec 1: palette order, par 5 for tonight, medium
+	st, _ := guessAs(t, s, mom, "2026-12-12", `["blue","red"]`)
+	if st.Score != nil {
+		t.Fatalf("a score while playing: %+v", st.Score)
+	}
+	rec := call(t, s, "GET", "/api/v1/me/prudle/2026-12-12", "", mom)
+	if strings.Contains(rec.Body.String(), "tier") || strings.Contains(rec.Body.String(), "worth") {
+		t.Errorf("the tier leaked while playing: %s", rec.Body.String())
+	}
+	if locked := decodeAs[PrudleNight](t, call(t, s, "GET", "/api/v1/prudle/2026-12-12", "", mom).Body.Bytes()); locked.Tier != "" {
+		t.Errorf("family night's tier before mom's done: %+v", locked)
+	}
+	guessAs(t, s, mom, "2026-12-12", `["pink","gold"]`)
+	st = prudleState(t, s, mom, "2026-12-12")
+	if want := (PrudleScore{Tier: "medium", Worth: 20, Wrong: 1, Points: 18}); st.Score == nil || *st.Score != want {
+		t.Errorf("mom's score = %+v, want %+v", st.Score, want)
+	}
+
+	// right first time: Called it
+	guessAs(t, s, dad, "2026-12-12", `["gold","blue","pink"]`)
+	if sc := prudleState(t, s, dad, "2026-12-12").Score; sc == nil || !sc.CalledIt || sc.Bonus != 4 || sc.Points != 24 {
+		t.Errorf("dad's score = %+v", sc)
+	}
+
+	// just show me: 0, with the night's worth
+	call(t, s, "POST", "/api/v1/me/prudle/2026-12-12/pass", "{}", kid)
+	if sc := prudleState(t, s, kid, "2026-12-12").Score; sc == nil || sc.Points != 0 || sc.Worth != 20 {
+		t.Errorf("kid's score = %+v", sc)
+	}
+
+	night := decodeAs[PrudleNight](t, call(t, s, "GET", "/api/v1/prudle/2026-12-12", "", mom).Body.Bytes())
+	points := map[string]int{}
+	for _, p := range night.Players {
+		points[p.Name] = p.Points
+	}
+	if night.Tier != "medium" || night.Worth != 20 || points["Mom"] != 18 || points["Dad"] != 24 || points["Kid"] != 0 {
+		t.Errorf("family night = %+v", night)
+	}
+
+	// the admin's call beats the par, and null goes back to it
+	if rec := call(t, s, "PUT", "/api/v1/admin/prudle/difficulty/2026-12-12", `{"tier":"hard"}`, mom); rec.Code != http.StatusForbidden {
+		t.Errorf("not an admin = %d", rec.Code)
+	}
+	if rec := call(t, s, "PUT", "/api/v1/admin/prudle/difficulty/2026-12-12", `{"tier":"brutal"}`, admin); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad tier = %d", rec.Code)
+	}
+	if rec := call(t, s, "PUT", "/api/v1/admin/prudle/difficulty/2026-12-12", `{"tier":"hard"}`, admin); rec.Code != 200 {
+		t.Fatalf("override = %d %s", rec.Code, rec.Body.String())
+	}
+	if sc := prudleState(t, s, mom, "2026-12-12").Score; sc.Tier != "hard" || sc.Points != 28 {
+		t.Errorf("overridden = %+v", sc)
+	}
+	list := decodeAs[AdminPrudle](t, call(t, s, "GET", "/api/v1/admin/prudle?year=2026", "", admin).Body.Bytes())
+	var row AdminPrudleNight
+	for _, n := range list.Nights {
+		if n.Date == "2026-12-12" {
+			row = n
+		}
+	}
+	if len(list.Nights) != 4 || row.LightsPar != 5 || row.Tier != "hard" || row.Source != "override" || row.Override != "hard" || row.Auto != "medium" {
+		t.Errorf("admin list = %+v", list)
+	}
+	call(t, s, "PUT", "/api/v1/admin/prudle/difficulty/2026-12-12", `{"tier":null}`, admin)
+	if sc := prudleState(t, s, mom, "2026-12-12").Score; sc.Tier != "medium" {
+		t.Errorf("cleared = %+v", sc)
+	}
+
+	// a November night lit the same colors: they lead the order, par 0, easy
+	if _, err := s.store.ApplyPage(t.Context(), "https://example.com/2026", 2026, []schedule.Lighting{{
+		Date: "2026-11-02", Cause: "Something", Colors: []schedule.ColorKey{"pink", "gold", "blue"},
+		Kind: schedule.KindCivic, Program: schedule.ProgramRegular, Scheduled: true, SourceURL: "https://example.com/2026",
+	}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if sc := prudleState(t, s, mom, "2026-12-12").Score; sc.Tier != "easy" || sc.Points != 8 {
+		t.Errorf("after november = %+v", sc)
+	}
+}

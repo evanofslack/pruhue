@@ -89,6 +89,7 @@ func (s *Server) mountAccount(r chi.Router) {
 			s.mountAdminComments(r)
 			s.mountAdminDevices(r)
 			s.mountAdminFeedback(r)
+			s.mountAdminPrudle(r)
 		})
 	})
 }

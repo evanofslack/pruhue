@@ -12,7 +12,7 @@ import (
 	"github.com/evanofslack/prulights/schedule"
 )
 
-var glyph = map[Mark]string{Hit: "●", Close: "◐", Miss: "○"}
+var glyph = map[Mark]string{Hit: "✓", Close: "~", Miss: "✗"}
 
 // rowOf is a turn the way web/lib/prudle.ts's glyphs and the share text draw
 // it: the whole guess good news first, then the count.
@@ -28,25 +28,47 @@ func rowOf(t Turn) string {
 	return fmt.Sprintf("%s %s %d", b.String(), t.Count, t.Size)
 }
 
-// TestGames plays the cases in testdata/games.json.
-func TestGames(t *testing.T) {
-	raw, err := os.ReadFile("testdata/games.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cases []struct {
+// cases are testdata/games.json: games played and scored, and pars.
+type cases struct {
+	Games []struct {
 		Name    string
 		Answer  []schedule.ColorKey
 		Guesses [][]schedule.ColorKey
 		Turns   []string
-		Wrong   int
+		Wrong   int // wrong guesses
 		Solved  bool
 		Lost    bool
+		Tier    Tier
+		Score   struct {
+			Total    int
+			Wrong    int  // wrong colors
+			CalledIt bool `json:"called_it"`
+		}
 	}
-	if err := json.Unmarshal(raw, &cases); err != nil {
+	Par []struct {
+		Name   string
+		Order  []schedule.ColorKey
+		Answer []schedule.ColorKey
+		Par    int
+	}
+}
+
+func readCases(t *testing.T) cases {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/games.json")
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range cases {
+	var c cases
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// TestGames plays and scores the games in testdata/games.json.
+func TestGames(t *testing.T) {
+	for _, c := range readCases(t).Games {
 		t.Run(c.Name, func(t *testing.T) {
 			g, err := Replay(c.Answer, c.Guesses)
 			if err != nil {
@@ -62,7 +84,50 @@ func TestGames(t *testing.T) {
 			if g.Wrong() != c.Wrong || g.Solved() != c.Solved || g.Lost() != c.Lost {
 				t.Errorf("wrong %v solved %v lost %v", g.Wrong(), g.Solved(), g.Lost())
 			}
+			p := Score(g, c.Tier)
+			if p.Total != c.Score.Total || p.Wrong != c.Score.Wrong || p.CalledIt != c.Score.CalledIt {
+				t.Errorf("score = %+v, want %+v", p, c.Score)
+			}
 		})
+	}
+}
+
+// TestPar works out the pars in testdata/games.json.
+func TestPar(t *testing.T) {
+	for _, c := range readCases(t).Par {
+		if got := Par(c.Order, c.Answer); got != c.Par {
+			t.Errorf("%s: par %d, want %d", c.Name, got, c.Par)
+		}
+	}
+}
+
+func TestLightsOrder(t *testing.T) {
+	order := LightsOrder([][]schedule.ColorKey{{"blue", "gold"}, {"blue"}, {"teal", "teal"}, {"gold"}})
+	// blue and gold twice (blue first in the palette), teal once (twice on one
+	// night counts once), then the rest in palette order
+	want := []schedule.ColorKey{"blue", "gold", "teal", "white", "red", "green", "yellow", "orange", "pink",
+		"purple", "maroon", "black", "silver", "rainbow"}
+	if !slices.Equal(order, want) {
+		t.Errorf("order = %v", order)
+	}
+	if len(LightsOrder(nil)) != len(schedule.Palette()) {
+		t.Error("an empty history still orders every color")
+	}
+}
+
+func TestTiers(t *testing.T) {
+	for par, want := range map[int]Tier{0: Easy, 2: Easy, 3: Medium, 5: Medium, 6: Hard, 13: Hard} {
+		if got := LightsCutoffs.Tier(par); got != want {
+			t.Errorf("par %d: %s, want %s", par, got, want)
+		}
+	}
+	for par, want := range map[int]Tier{0: Easy, 1: Medium, 4: Medium, 5: Hard, 13: Hard} {
+		if got := ClueCutoffs.Tier(par); got != want {
+			t.Errorf("clue par %d: %s, want %s", par, got, want)
+		}
+	}
+	if Easy.Worth() != 10 || Medium.Worth() != 20 || Hard.Worth() != 30 || Tier("x").Valid() {
+		t.Error("worth")
 	}
 }
 

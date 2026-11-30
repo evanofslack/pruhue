@@ -1,51 +1,155 @@
-[
-  {
-    "name": "close then hit",
-    "answer": ["red"],
-    "guesses": [["pink"], ["red"]],
-    "turns": ["◐ exact 1", "● exact 1"],
-    "wrong": 1,
-    "solved": true
-  },
-  {
-    "name": "a guess with extra colors doesn't win",
-    "answer": ["red"],
-    "guesses": [["red", "pink"], []],
-    "turns": ["●◐ fewer 2", "● exact 1"],
-    "wrong": 1,
-    "solved": true
-  },
-  {
-    "name": "found colors carry, the count narrows",
-    "answer": ["purple", "gold"],
-    "guesses": [["purple", "gold", "blue"], []],
-    "turns": ["●●◐ fewer 3", "●● exact 2"],
-    "wrong": 1,
-    "solved": true
-  },
-  {
-    "name": "too few colors, then the rest",
-    "answer": ["blue", "pink", "gold"],
-    "guesses": [["blue"], ["pink", "yellow"], ["gold"]],
-    "turns": ["● more 1", "●●◐ exact 3", "●●● exact 3"],
-    "wrong": 2,
-    "solved": true
-  },
-  {
-    "name": "duplicates in the answer count once",
-    "answer": ["green", "green", "white"],
-    "guesses": [["green", "white"]],
-    "turns": ["●● exact 2"],
-    "wrong": 0,
-    "solved": true
-  },
-  {
-    "name": "six wrong guesses lose",
-    "answer": ["rainbow"],
-    "guesses": [["red"], ["blue"], ["green"], ["white"], ["yellow"], ["black"]],
-    "turns": ["○ exact 1", "○ exact 1", "○ exact 1", "○ exact 1", "○ exact 1", "○ exact 1"],
-    "wrong": 6,
-    "solved": false,
-    "lost": true
-  }
-]
+{
+  "games": [
+    {
+      "name": "close then hit",
+      "answer": ["red"],
+      "guesses": [["pink"], ["red"]],
+      "turns": ["~ exact 1", "✓ exact 1"],
+      "wrong": 1,
+      "solved": true,
+      "tier": "easy",
+      "score": { "total": 8, "wrong": 1, "called_it": false }
+    },
+    {
+      "name": "a guess with extra colors doesn't win",
+      "answer": ["red"],
+      "guesses": [["red", "pink"], []],
+      "turns": ["✓~ fewer 2", "✓ exact 1"],
+      "wrong": 1,
+      "solved": true,
+      "tier": "medium",
+      "score": { "total": 18, "wrong": 1, "called_it": false }
+    },
+    {
+      "name": "found colors carry, the count narrows",
+      "answer": ["purple", "gold"],
+      "guesses": [["purple", "gold", "blue"], []],
+      "turns": ["✓✓~ fewer 3", "✓✓ exact 2"],
+      "wrong": 1,
+      "solved": true,
+      "tier": "hard",
+      "score": { "total": 28, "wrong": 1, "called_it": false }
+    },
+    {
+      "name": "too few colors, then the rest",
+      "answer": ["blue", "pink", "gold"],
+      "guesses": [["blue"], ["pink", "yellow"], ["gold"]],
+      "turns": ["✓ more 1", "✓✓~ exact 3", "✓✓✓ exact 3"],
+      "wrong": 2,
+      "solved": true,
+      "tier": "medium",
+      "score": { "total": 18, "wrong": 1, "called_it": false }
+    },
+    {
+      "name": "duplicates in the answer count once",
+      "answer": ["green", "green", "white"],
+      "guesses": [["green", "white"]],
+      "turns": ["✓✓ exact 2"],
+      "wrong": 0,
+      "solved": true,
+      "tier": "easy",
+      "score": { "total": 12, "wrong": 0, "called_it": true }
+    },
+    {
+      "name": "six wrong guesses lose",
+      "answer": ["rainbow"],
+      "guesses": [["red"], ["blue"], ["green"], ["white"], ["yellow"], ["black"]],
+      "turns": ["✗ exact 1", "✗ exact 1", "✗ exact 1", "✗ exact 1", "✗ exact 1", "✗ exact 1"],
+      "wrong": 6,
+      "solved": false,
+      "lost": true,
+      "tier": "hard",
+      "score": { "total": 0, "wrong": 6, "called_it": false }
+    },
+    {
+      "name": "easy, right first time: Called it",
+      "answer": ["blue"],
+      "guesses": [["blue"]],
+      "turns": ["✓ exact 1"],
+      "wrong": 0,
+      "solved": true,
+      "tier": "easy",
+      "score": { "total": 12, "wrong": 0, "called_it": true }
+    },
+    {
+      "name": "easy, two wrong",
+      "answer": ["red"],
+      "guesses": [["pink"], ["maroon"], ["red"]],
+      "turns": ["~ exact 1", "~ exact 1", "✓ exact 1"],
+      "wrong": 2,
+      "solved": true,
+      "tier": "easy",
+      "score": { "total": 6, "wrong": 2, "called_it": false }
+    },
+    {
+      "name": "hard, careful, two wrong",
+      "answer": ["teal", "silver"],
+      "guesses": [["green", "silver"], ["black"], ["teal"]],
+      "turns": ["✓~ exact 2", "✓✗ exact 2", "✓✓ exact 2"],
+      "wrong": 2,
+      "solved": true,
+      "tier": "hard",
+      "score": { "total": 26, "wrong": 2, "called_it": false }
+    },
+    {
+      "name": "hard, sprayed, nine wrong",
+      "answer": ["rainbow"],
+      "guesses": [["red", "blue", "green"], ["white", "yellow", "black"], ["gold", "purple", "teal"], ["rainbow"]],
+      "turns": ["✗✗✗ fewer 3", "✗✗✗ fewer 3", "✗✗✗ fewer 3", "✓ exact 1"],
+      "wrong": 3,
+      "solved": true,
+      "tier": "hard",
+      "score": { "total": 12, "wrong": 9, "called_it": false }
+    },
+    {
+      "name": "a win never scores under 1",
+      "answer": ["rainbow"],
+      "guesses": [["red", "blue", "green"], ["white", "yellow", "black"], ["gold", "purple", "teal"], ["rainbow"]],
+      "turns": ["✗✗✗ fewer 3", "✗✗✗ fewer 3", "✗✗✗ fewer 3", "✓ exact 1"],
+      "wrong": 3,
+      "solved": true,
+      "tier": "easy",
+      "score": { "total": 1, "wrong": 9, "called_it": false }
+    },
+    {
+      "name": "just show me scores 0",
+      "answer": ["red", "blue"],
+      "guesses": [["red"]],
+      "turns": ["✓ more 1"],
+      "wrong": 1,
+      "solved": false,
+      "tier": "medium",
+      "score": { "total": 0, "wrong": 0, "called_it": false }
+    }
+  ],
+  "par": [
+    { "name": "found first", "order": ["blue", "red", "white"], "answer": ["blue"], "par": 0 },
+    {
+      "name": "the colors missed before the last answer color is found",
+      "order": ["white", "red", "blue", "green", "yellow"],
+      "answer": ["green", "red"],
+      "par": 2
+    },
+    {
+      "name": "last in the order",
+      "order": [
+        "white",
+        "red",
+        "blue",
+        "green",
+        "yellow",
+        "gold",
+        "orange",
+        "pink",
+        "purple",
+        "teal",
+        "maroon",
+        "black",
+        "silver",
+        "rainbow"
+      ],
+      "answer": ["rainbow"],
+      "par": 13
+    }
+  ]
+}

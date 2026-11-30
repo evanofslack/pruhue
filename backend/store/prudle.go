@@ -126,3 +126,34 @@ func (s *Store) SetPrudleOff(ctx context.Context, userID int64, off bool) error 
 	_, err := s.DB.ExecContext(ctx, `update users set prudle_off = ? where id = ?`, off, userID)
 	return err
 }
+
+// PrudleDifficulties are the admin's tiers for nights between from and to, by date.
+func (s *Store) PrudleDifficulties(ctx context.Context, from, to schedule.Date) (map[schedule.Date]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `select date, tier from prudle_difficulty where date between ? and ?`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[schedule.Date]string{}
+	for rows.Next() {
+		var d schedule.Date
+		var tier string
+		if err := rows.Scan(&d, &tier); err != nil {
+			return nil, err
+		}
+		out[d] = tier
+	}
+	return out, rows.Err()
+}
+
+// SetPrudleDifficulty sets a night's tier, or clears it with "".
+func (s *Store) SetPrudleDifficulty(ctx context.Context, date schedule.Date, tier string, by int64, now time.Time) error {
+	if tier == "" {
+		_, err := s.DB.ExecContext(ctx, `delete from prudle_difficulty where date = ?`, date)
+		return err
+	}
+	_, err := s.DB.ExecContext(ctx, `insert into prudle_difficulty (date, tier, set_by, updated_at) values (?, ?, ?, ?)
+		on conflict (date) do update set tier = excluded.tier, set_by = excluded.set_by, updated_at = excluded.updated_at`,
+		date, tier, by, fmtTime(now))
+	return err
+}
