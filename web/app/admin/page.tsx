@@ -29,6 +29,7 @@ import { InviteModal } from "@/components/InviteModal";
 import { Crown } from "@/components/Tower";
 import { CauseLink } from "@/components/CauseLink";
 import { Shell } from "@/components/Shell";
+import { Swatches } from "@/components/Swatches";
 
 // /admin: the people, their ideas, corrections to the schedule, Prudle's
 // difficulty, the scraper, and frames.
@@ -434,8 +435,10 @@ function PrudleDifficulty() {
             {open && (
                 <>
                     <p className="text-muted">
-                        A night plays at its par&apos;s tier: lights par 0–2 Easy, 3–5 Medium, 6+ Hard. Set
-                        one for a giveaway or a mispriced night.
+                        A night plays at its clue par&apos;s tier (0 Easy, 1–4 Medium, 5+ Hard), from a
+                        ranking of the colors by the cause made before anyone finished it; without one, at
+                        lights par&apos;s (0–2 Easy, 3–5 Medium, 6+ Hard). Set one for a giveaway or a
+                        mispriced night.
                     </p>
                     {error && <span className="text-danger">{error}</span>}
                     {!data ? (
@@ -443,37 +446,58 @@ function PrudleDifficulty() {
                     ) : data.nights.length === 0 ? (
                         <p className="text-muted">No Prudle nights listed for December {data.year} yet.</p>
                     ) : (
-                        <Table striped className="rounded-xl bg-panel">
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Night</Table.Th>
-                                    <Table.Th>For</Table.Th>
-                                    <Table.Th>Lights par</Table.Th>
-                                    <Table.Th>Tier</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {data.nights.map((n) => (
-                                    <Table.Tr key={n.date}>
-                                        <Table.Td className="whitespace-nowrap">{shortDate(n.date)}</Table.Td>
-                                        <Table.Td>{n.cause}</Table.Td>
-                                        <Table.Td>{n.lights_par}</Table.Td>
-                                        <Table.Td>
-                                            <Select
-                                                aria-label={`Tier for ${shortDate(n.date)}`}
-                                                data={TIERS.map((t) =>
-                                                    t.value ? t : { ...t, label: `Auto (${n.auto})` },
-                                                )}
-                                                value={n.override ?? ""}
-                                                onChange={(v) => set(n.date, v ?? "")}
-                                                allowDeselect={false}
-                                                className="w-40"
-                                            />
-                                        </Table.Td>
+                        <Table.ScrollContainer minWidth={720}>
+                            <Table striped className="rounded-xl bg-panel">
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Night</Table.Th>
+                                        <Table.Th>For</Table.Th>
+                                        <Table.Th>Lights par</Table.Th>
+                                        <Table.Th>Clue par</Table.Th>
+                                        <Table.Th>Ranking</Table.Th>
+                                        <Table.Th>Tier</Table.Th>
                                     </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {data.nights.map((n) => (
+                                        <Table.Tr key={n.date}>
+                                            <Table.Td className="whitespace-nowrap">
+                                                {shortDate(n.date)}
+                                            </Table.Td>
+                                            <Table.Td>{n.cause}</Table.Td>
+                                            <Table.Td>{n.lights_par}</Table.Td>
+                                            <Table.Td>
+                                                {n.clue_par ?? (
+                                                    <span className="text-muted">
+                                                        {n.failed ? "failed" : n.late ? "too late" : "—"}
+                                                    </span>
+                                                )}
+                                            </Table.Td>
+                                            <Table.Td>
+                                                {n.ranking && (
+                                                    <span className="flex flex-col gap-1">
+                                                        <Swatches colors={n.ranking.slice(0, 5)} />
+                                                        <span className="text-sm text-muted">{n.model}</span>
+                                                    </span>
+                                                )}
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Select
+                                                    aria-label={`Tier for ${shortDate(n.date)}`}
+                                                    data={TIERS.map((t) =>
+                                                        t.value ? t : { ...t, label: `Auto (${n.auto})` },
+                                                    )}
+                                                    value={n.override ?? ""}
+                                                    onChange={(v) => set(n.date, v ?? "")}
+                                                    allowDeselect={false}
+                                                    className="w-40"
+                                                />
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </Table.ScrollContainer>
                     )}
                 </>
             )}

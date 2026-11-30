@@ -32,6 +32,12 @@ var (
 	DeviceBundles = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "prulights_device_bundles_total", Help: "Frame bundles asked for, by whether they had to be drawn.",
 	}, []string{"result"})
+	ClueRankings = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "prulights_clue_rankings_total", Help: "Prudle clue ranker answers, by whether they were a ranking.",
+	}, []string{"result"})
+	ClueFallbacks = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "prulights_clue_fallbacks_total", Help: "Nights the clue ranker gave up on, left at lights par.",
+	})
 )
 
 func init() {
@@ -39,7 +45,7 @@ func init() {
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		ScrapeRuns, ScrapeFetches, ScrapeWarnings, ScrapeLastSuccess, ScheduleNights,
-		DeviceCheckins, DeviceBundles,
+		DeviceCheckins, DeviceBundles, ClueRankings, ClueFallbacks,
 	)
 	// start every series at 0 so rate() works before the first event
 	for _, r := range []string{"ok", "error"} {
@@ -50,5 +56,8 @@ func init() {
 	}
 	for _, r := range []string{"cached", "rendered"} {
 		DeviceBundles.WithLabelValues(r)
+	}
+	for _, r := range []string{"ranked", "failed"} {
+		ClueRankings.WithLabelValues(r)
 	}
 }

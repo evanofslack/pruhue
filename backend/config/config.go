@@ -34,7 +34,17 @@ type Config struct {
 	RPOrigins []string // RP_ORIGINS: comma separated origins allowed to use passkeys, BASE_URL by default
 
 	SignupCode string // SIGNUP_CODE: a shared code anyone can sign up with at /join, empty for invite only
+
+	// Prudle's clue ranker (backend/clue): an OpenAI-style chat completions
+	// api, OpenRouter by default. Without a key and a model nothing is ranked
+	// and every night plays at its lights par.
+	LLMEndpoint string // LLM_ENDPOINT: the api's base url, before /chat/completions
+	LLMAPIKey   string // LLM_API_KEY
+	LLMModel    string // LLM_MODEL: the clue-par cutoffs were set with this model; keep it
 }
+
+// LLMEnabled is whether the clue ranker runs.
+func (c Config) LLMEnabled() bool { return c.LLMAPIKey != "" && c.LLMModel != "" }
 
 // Default is the config with nothing set.
 func Default() Config {
@@ -49,6 +59,8 @@ func Default() Config {
 
 		PublicRateLimit: 60,
 		AuthRateLimit:   30,
+
+		LLMEndpoint: "https://openrouter.ai/api/v1",
 	}
 }
 
@@ -74,6 +86,10 @@ func Load() Config {
 	envDuration("SCRAPE_INTERVAL", &c.ScrapeInterval)
 	envString("RP_ID", &c.RPID)
 	c.SignupCode = strings.TrimSpace(os.Getenv("SIGNUP_CODE"))
+	envString("LLM_ENDPOINT", &c.LLMEndpoint)
+	c.LLMEndpoint = strings.TrimRight(c.LLMEndpoint, "/")
+	c.LLMAPIKey = strings.TrimSpace(os.Getenv("LLM_API_KEY"))
+	c.LLMModel = strings.TrimSpace(os.Getenv("LLM_MODEL"))
 	if s := os.Getenv("RP_ORIGINS"); s != "" {
 		for _, o := range strings.Split(s, ",") {
 			if o = strings.TrimSpace(o); o != "" {

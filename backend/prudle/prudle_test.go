@@ -121,6 +121,11 @@ func TestTiers(t *testing.T) {
 			t.Errorf("par %d: %s, want %s", par, got, want)
 		}
 	}
+	for par, want := range map[int]Tier{0: Easy, 1: Medium, 4: Medium, 5: Hard, 13: Hard} {
+		if got := ClueCutoffs.Tier(par); got != want {
+			t.Errorf("clue par %d: %s, want %s", par, got, want)
+		}
+	}
 	if Easy.Worth() != 10 || Medium.Worth() != 20 || Hard.Worth() != 30 || Tier("x").Valid() {
 		t.Error("worth")
 	}

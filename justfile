@@ -93,6 +93,24 @@ golden-update:
 e2e *scripts: install
     ./e2e/run.sh {{ scripts }}
 
+# rank the scraper fixtures' and history's nights for Prudle's clue par (LLM_API_KEY, LLM_MODEL in .env)
+# on a scratch db, and print the spread that sets prudle.ClueCutoffs; -cutoffs only prints
+[group('scrape')]
+clue-cutoffs *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    db="${CLUE_DB:-$PWD/backend/tmp/clue.db}"
+    mkdir -p "$(dirname "$db")"
+    (cd backend && go build -o tmp/prulights ./cmd/prulights)
+    python3 -m http.server 8098 -d backend/scrape/testdata >/dev/null 2>&1 &
+    trap "kill $!" EXIT
+    for _ in $(seq 50); do curl -sf localhost:8098 >/dev/null && break; sleep 0.2; done
+    urls=""
+    for f in backend/scrape/testdata/*.html; do urls="$urls -url http://localhost:8098/$(basename "$f")"; done
+    export DATABASE_PATH="$db" METRICS_ADDR=
+    backend/tmp/prulights scrape -delay 0 $urls >/dev/null
+    backend/tmp/prulights clue {{ args }}
+
 # check the source pages once against the live site; -dry-run is on unless you pass args
 [group('scrape')]
 scrape *args="-dry-run":

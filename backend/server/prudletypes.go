@@ -127,10 +127,17 @@ type AdminPrudleNight struct {
 	Date      schedule.Date `json:"date"`
 	Cause     string        `json:"cause"`
 	LightsPar int           `json:"lights_par"`
-	Tier      string        `json:"tier"`
-	Source    string        `json:"source"`
-	Override  string        `json:"override,omitempty"` // the admin's tier, if set
-	Auto      string        `json:"auto"`               // the tier without it
+	// CluePar is from a clue ranking made before anyone finished the night;
+	// Ranking and Model are the ranking shown (backend/clue).
+	CluePar  *int                `json:"clue_par,omitempty"`
+	Ranking  []schedule.ColorKey `json:"ranking,omitempty"`
+	Model    string              `json:"model,omitempty"`
+	Late     bool                `json:"late,omitempty"`   // ranked only after the night's first game ended
+	Failed   bool                `json:"failed,omitempty"` // the ranker gave up on it
+	Tier     string              `json:"tier"`
+	Source   string              `json:"source"`             // "override", "clue" or "lights"
+	Override string              `json:"override,omitempty"` // the admin's tier, if set
+	Auto     string              `json:"auto"`               // the tier without it
 }
 
 // AdminPrudle is GET /api/v1/admin/prudle?year=: a December's nights.

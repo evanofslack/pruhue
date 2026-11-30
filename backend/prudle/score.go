@@ -83,6 +83,11 @@ type Cutoffs struct{ Easy, Medium int }
 // December nights).
 var LightsCutoffs = Cutoffs{Easy: 2, Medium: 5}
 
+// ClueCutoffs are clue par's (backend/clue): 0, 1–4, 5+ (30, 31 and 32 of
+// 2024–26's 93 December nights, ranked by google/gemini-3.5-flash-lite with
+// just clue-cutoffs). Another model would need them set again.
+var ClueCutoffs = Cutoffs{Easy: 0, Medium: 4}
+
 // Tier is a par's tier.
 func (c Cutoffs) Tier(par int) Tier {
 	switch {

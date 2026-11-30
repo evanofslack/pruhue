@@ -320,12 +320,7 @@ func (s *Server) getPrudleNight(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, err)
 			return
 		}
-		order, err := s.lightsOrder(r.Context(), d)
-		if err != nil {
-			s.internalError(w, err)
-			return
-		}
-		overrides, err := s.store.PrudleDifficulties(r.Context(), d, d)
+		p, err := s.parsFor(r.Context(), d, d)
 		if err != nil {
 			s.internalError(w, err)
 			return
@@ -335,7 +330,7 @@ func (s *Server) getPrudleNight(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, err)
 			return
 		} else if ok {
-			t := difficultyOf(order, overrides, d, l.Colors).Tier
+			t := p.of(d, l.Colors).Tier
 			out.Tier, out.Worth = string(t), t.Worth()
 		}
 		for _, g := range games {
@@ -344,7 +339,7 @@ func (s *Server) getPrudleNight(w http.ResponseWriter, r *http.Request) {
 				s.internalError(w, err)
 				return
 			}
-			p := prudle.Score(game, difficultyOf(order, overrides, d, game.Answer).Tier)
+			p := prudle.Score(game, p.of(d, game.Answer).Tier)
 			out.Players = append(out.Players, PrudlePlayer{UserID: g.UserID, Name: g.Name, Mine: g.UserID == me.ID,
 				Status: string(g.Status), Rows: rowsOf(game.Turns), Points: p.Total, CalledIt: p.CalledIt})
 		}

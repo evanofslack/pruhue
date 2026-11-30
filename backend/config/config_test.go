@@ -46,3 +46,22 @@ func TestRPOrigins(t *testing.T) {
 		t.Errorf("RPOrigins = %v", c.RPOrigins)
 	}
 }
+
+func TestLoadLLM(t *testing.T) {
+	// just loads .env, which may hold a real key
+	for _, k := range []string{"LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL"} {
+		t.Setenv(k, "")
+	}
+	if c := Load(); c.LLMEnabled() || c.LLMEndpoint != "https://openrouter.ai/api/v1" {
+		t.Errorf("no key should leave the ranker off: %+v", c)
+	}
+	t.Setenv("LLM_ENDPOINT", "https://llm.example.com/v1/")
+	t.Setenv("LLM_API_KEY", "k")
+	if Load().LLMEnabled() {
+		t.Error("a key without a model is off")
+	}
+	t.Setenv("LLM_MODEL", "some/model")
+	if c := Load(); !c.LLMEnabled() || c.LLMEndpoint != "https://llm.example.com/v1" {
+		t.Errorf("llm = %+v", c)
+	}
+}

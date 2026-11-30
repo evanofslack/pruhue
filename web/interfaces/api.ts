@@ -589,8 +589,17 @@ export interface AdminPrudleNight {
   date: schedule.Date;
   cause: string;
   lights_par: number /* int */;
+  /**
+   * CluePar is from a clue ranking made before anyone finished the night;
+   * Ranking and Model are the ranking shown (backend/clue).
+   */
+  clue_par?: number /* int */;
+  ranking?: schedule.ColorKey[];
+  model?: string;
+  late?: boolean; // ranked only after the night's first game ended
+  failed?: boolean; // the ranker gave up on it
   tier: string;
-  source: string;
+  source: string; // "override", "clue" or "lights"
   override?: string; // the admin's tier, if set
   auto: string; // the tier without it
 }

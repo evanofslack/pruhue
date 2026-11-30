@@ -5,6 +5,7 @@
 //	prulights backfill                fetch and apply every source page
 //	prulights frame new|config        prepare a frame for flashing
 //	prulights seed [flags]            fill a dev database with made-up sightings
+//	prulights clue [-cutoffs]         rank nights for clue par, print its spread
 package main
 
 import (
@@ -62,6 +63,8 @@ func main() {
 		err = seedCmd(ctx, args)
 	case "backup":
 		err = backupCmd(ctx, args)
+	case "clue":
+		err = clueCmd(ctx, args)
 	case "version", "--version":
 		fmt.Println(version)
 	case "help", "-h", "--help":
@@ -88,6 +91,7 @@ commands:
   frame new  prepare a frame's identity for flashing (-for-user NAME, -out FILE)
   frame config  the files to flash: -from FILE -wifi "SSID:password" … -out DIR
   backup     a consistent copy of the database, safe while serving (-out FILE)
+  clue       rank the nights Prudle's clue ranker hasn't, then print clue par's spread (-cutoffs)
   seed       dev only: made-up people's sightings (-names Logan,Shiv -reset -seed N)
   version    print the version`)
 }
@@ -134,10 +138,26 @@ func serve(ctx context.Context) error {
 	}
 
 	s := server.New(cfg, st)
+	// Prudle's clue ranker: a pass now and after each scrape
+	kick := make(chan struct{}, 1)
+	afterRun := func() {
+		select {
+		case kick <- struct{}{}:
+		default:
+		}
+	}
+	if cfg.LLMEnabled() {
+		slog.Info("clue ranker on", "model", cfg.LLMModel, "endpoint", cfg.LLMEndpoint)
+		go clueLoop(cfg, st).Run(ctx, kick)
+	}
 	if cfg.ScrapeEnabled {
-		go scrape.New(st).Every(ctx, cfg.ScrapeInterval)
+		sc := scrape.New(st)
+		sc.AfterRun = afterRun
+		go sc.Every(ctx, cfg.ScrapeInterval)
 		s.SetScraper(func(ctx context.Context) error {
-			_, err := scrape.New(st).Run(ctx, scrape.Options{})
+			sc := scrape.New(st)
+			sc.AfterRun = afterRun
+			_, err := sc.Run(ctx, scrape.Options{})
 			return err
 		})
 	}
