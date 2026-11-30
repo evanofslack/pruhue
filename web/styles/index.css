@@ -34,6 +34,9 @@
     --color-on-pop: #ffffff;
     --color-correct: #8fbf98; /* Prudle's marks, muted: the shape says it, the tint helps */
     --color-close: #d2b46e;
+    --color-easy: #8db4c4; /* Prudle's tiers, muted: the pips say it, the tint helps */
+    --color-medium: #b49fcc;
+    --color-hard: #cc8b8b;
     --color-tower: #2a2e3e; /* the tower's body */
     --color-tower-line: #464b5e;
     --color-window: #3a3f52;
@@ -51,6 +54,9 @@
     --color-on-accent: var(--mantine-color-dark-9);
     --color-correct: #8fbf98;
     --color-close: #d2b46e;
+    --color-easy: #8db4c4; /* Prudle's tiers, muted: the pips say it, the tint helps */
+    --color-medium: #b49fcc;
+    --color-hard: #cc8b8b;
     --color-tower: #2a2e3e;
     --color-tower-line: #464b5e;
     --color-window: #3a3f52;
@@ -71,6 +77,9 @@
     --color-on-accent: #ffffff;
     --color-correct: #3c7449;
     --color-close: #85651c;
+    --color-easy: #2f6377;
+    --color-medium: #644a86;
+    --color-hard: #973c3c;
     --color-tower: #8c8a84;
     --color-tower-line: #6e6c66;
     --color-window: #aeaca4;

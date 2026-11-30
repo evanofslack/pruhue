@@ -8,8 +8,9 @@ import type { Color, ColorKey } from "@/interfaces/schedule";
 import { api, json, useApi } from "@/lib/api";
 import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
-import { type Mark, type Turn, GLYPH, guessError, scoreText, shareText } from "@/lib/prudle";
+import { type Mark, type Turn, GLYPH, guessError, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
+import { ScoreReceipt } from "./PrudleBits";
 import { Rank, Standings } from "./Standings";
 import { History, MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
 
@@ -154,16 +155,7 @@ export function PrudleResult({ date }: { date: string }) {
                       ? "Prudle: out of guesses"
                       : "Prudle: you peeked"}
             </div>
-            {data.score && (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lg">
-                    {data.score.called_it && (
-                        <span className="rounded-full bg-raised px-3 py-1 font-bold text-close">
-                            ★ Called it
-                        </span>
-                    )}
-                    <span>{scoreText(data.score)}</span>
-                </p>
-            )}
+            {data.score && <ScoreReceipt score={data.score} status={status} />}
             <Rank />
             {n > 0 && <History turns={turns} />}
             {n > 0 && (

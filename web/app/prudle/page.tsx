@@ -16,8 +16,9 @@ import { useAuth } from "@/lib/auth";
 import { fullDate } from "@/lib/format";
 import { usePalette } from "@/lib/palette";
 import { type Played, type Saved, key, load, replay, save, scoreOf } from "@/lib/practice";
-import { MAX_PICKS, TRIES, guessError, lost, ordinal, scoreText } from "@/lib/prudle";
+import { MAX_PICKS, TRIES, guessError, lost, ordinal } from "@/lib/prudle";
 import { History, PrudleBoard, crown, swatch } from "@/components/Prudle";
+import { ScoreReceipt } from "@/components/PrudleBits";
 import { PersonLink } from "@/components/PersonLink";
 import { ErrorNote, Shell } from "@/components/Shell";
 
@@ -351,12 +352,7 @@ function Result({
                     );
                 })}
             </ul>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lg" aria-label="Points">
-                {score.called_it && (
-                    <span className="rounded-full bg-raised px-3 py-1 font-bold text-close">★ Called it</span>
-                )}
-                <span>{scoreText(score)}</span>
-            </p>
+            <ScoreReceipt score={score} status={end === "shown" ? "passed" : end} />
             {n > 0 && <History turns={game.turns} />}
             <Button size="xl" onClick={onNext} autoFocus>
                 {next}

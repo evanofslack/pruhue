@@ -212,14 +212,36 @@ export function score(turns: Turn[], won: boolean, tier: Tier): PrudleScore {
     return { tier, worth, wrong, called_it: calledIt, bonus, points };
 }
 
-// scoreText is a score with its working: "Hard night · 2 wrong −4 · 26 of 30",
-// "Easy night · 10 of 10 · ★ Called it +2 = 12", "Medium night · 0 of 20".
-export function scoreText(s: PrudleScore): string {
-    const head = `${TIER_WORD[s.tier as Tier] ?? s.tier} night`;
-    if (s.called_it) return `${head} · ${s.worth} of ${s.worth} · ★ Called it +${s.bonus} = ${s.points}`;
-    const base = s.points - s.bonus;
-    if (base === 0 || !s.wrong) return `${head} · ${base} of ${s.worth}`;
-    return `${head} · ${s.wrong} wrong −${s.worth - base} · ${base} of ${s.worth}`;
+// TIER_PIPS is how many pips a tier's chip shows: the pips say it, the tint helps.
+export const TIER_PIPS: Record<Tier, number> = { easy: 1, medium: 2, hard: 3 };
+
+// ReceiptLine is one line of a score's working, its number signed.
+export interface ReceiptLine {
+    kind: "wrong" | "floor" | "called" | "gone";
+    label: string;
+    value: string;
+}
+
+// receipt is a game's working from the night's worth to its points: the wrong
+// colors, the lift when a win would score under 1, and Called it. A loss or a
+// peek gives up the whole worth.
+export function receipt(s: PrudleScore, status: "won" | "lost" | "passed"): ReceiptLine[] {
+    if (status !== "won") {
+        return [{ kind: "gone", label: status === "lost" ? "Out of guesses" : "Peeked", value: `−${s.worth}` }];
+    }
+    const lines: ReceiptLine[] = [];
+    const cost = 2 * s.wrong;
+    if (s.wrong > 0) {
+        lines.push({
+            kind: "wrong",
+            label: `${s.wrong} wrong ${s.wrong === 1 ? "color" : "colors"}`,
+            value: `−${cost}`,
+        });
+    }
+    const lift = s.points - s.bonus - (s.worth - cost);
+    if (lift > 0) lines.push({ kind: "floor", label: "A win is at least 1", value: `+${lift}` });
+    if (s.called_it) lines.push({ kind: "called", label: "Called it", value: `+${s.bonus}` });
+    return lines;
 }
 
 // ordinal is 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st.

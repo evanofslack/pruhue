@@ -75,7 +75,7 @@ check(
 );
 await p.click("text=Show me");
 await p.waitForSelector("p:text-is('The colors')");
-check("show me is 0", /· 0 of (10|20|30)/.test(await points()), await points());
+check("show me is 0", /Peeked\s*−(10|20|30)\s*Points\s*0$/.test(await points()), await points());
 
 // night 3: six wrong guesses lose and show the answer
 nights.push(await next("Next night"));
