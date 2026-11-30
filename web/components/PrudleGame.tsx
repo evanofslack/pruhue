@@ -170,8 +170,9 @@ export function PrudleResult({ date }: { date: string }) {
     );
 }
 
-// PrudleSection is a small card: your wins and streak, and once you've played
-// tonight, how the family did.
+// PrudleSection is a small card: your place, wins and streak, once you've
+// played tonight how the family did, the top of the board, and the way to
+// practice and your past rounds.
 export function PrudleSection({ tonight }: { tonight: string }) {
     const { summary } = usePrudle();
     if (!summary?.season || summary.off) return null;
@@ -192,6 +193,15 @@ export function PrudleSection({ tonight }: { tonight: string }) {
             </div>
             {summary.done && <Family date={tonight} />}
             <Standings />
+            <Button
+                component={Link}
+                href="/prudle"
+                variant="default"
+                size="lg"
+                className="w-full sm:w-auto sm:self-start"
+            >
+                Practice &amp; past rounds
+            </Button>
         </section>
     );
 }

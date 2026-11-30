@@ -418,7 +418,7 @@ function YourRounds({ summary }: { summary: PracticeSummary }) {
     const finished = summary.rounds.filter((r) => r.nights.length === 5);
     if (!finished.length) return null;
     return (
-        <section aria-label="Your rounds" className="mt-10 flex flex-col gap-3">
+        <section id="rounds" aria-label="Your rounds" className="mt-10 flex scroll-mt-4 flex-col gap-3">
             <h2 className="text-2xl font-bold">Your rounds</h2>
             <ol className="flex flex-col divide-y divide-line rounded-xl bg-panel">
                 {finished.map((r) => (

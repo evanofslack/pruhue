@@ -98,6 +98,7 @@ const rings = await opal.locator('[aria-label="Tonight, everyone"] li:has-text("
 check("Wren's game is two rings", rings === 2, String(rings));
 await opal.waitForSelector('[aria-label="December leaderboard"] >> text=Wren');
 check("the Prudle card ranks the family", /1st\s*Wren/.test(await opal.locator('[aria-label="December leaderboard"]').textContent()));
+check("the Prudle card leads to practice", (await opal.locator('#prudle a[href="/prudle"]').count()) === 1);
 await shot(opal, "prudle-family");
 await opal.click("text=Whole board");
 await opal.waitForSelector('[aria-label="Prudle leaderboard"]');
