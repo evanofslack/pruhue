@@ -137,6 +137,11 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   notes) is members only; the public sees only totals at `/lightings/{date}/stats`. Admin corrections
   (`/admin/overrides`) beat the scraped schedule. Embedded response structs use `tstype:",extends"` so
   tygo flattens them.
+- Reactions (`server/reactions.go`, `components/Reactions.tsx`): emoji on a sighting from a fixed set
+  (`reactionKinds`, served at `GET /reactions`; colors are `c:<palette key>` drawn as swatches), members only, any
+  night the sighting exists: `PUT|DELETE /sightings/{date}/{user_id}/reactions/{key}`. Each `Sighting` carries
+  `reactions` (`addSocial`); they cascade with the sighting, so Undo warns first. On a Prudle-hidden night color
+  reactions show unlit and aren't offered. The picker is a bottom `Drawer` on a phone, a `Popover` above.
 - Reports (`server/reports.go`, `components/Report.tsx`): "Colors wrong?" under a night, members only, one per
   person per night, for the week before tonight and any night after (`canReport`). They change nothing on their
   own: `/admin/reports/{date}/accept` writes an override (picked colors, the night keeps its cause) and closes

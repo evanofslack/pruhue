@@ -19,6 +19,7 @@ import { usePrudle } from "@/lib/blackout";
 import { MyPhoto, Thumb } from "./Photos";
 import { ReportModal, useReports } from "./Report";
 import { PersonLink } from "./PersonLink";
+import { Reactions } from "./Reactions";
 import { Swatches } from "./Swatches";
 
 // SawIt is the "I saw it" panel under a night: first you (mark it seen, rate
@@ -82,6 +83,7 @@ function Members({ date }: { date: string }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
     const [reporting, setReporting] = useState(false);
+    const [confirmUndo, setConfirmUndo] = useState(false);
 
     useEffect(() => setNote(mine?.note ?? ""), [mine?.note, date]);
 
@@ -207,6 +209,7 @@ function Members({ date }: { date: string }) {
                         </p>
                     )}
                     <MyPhoto mine={mine} canAdd={data.can_log} onChange={changed} />
+                    <Reactions sighting={mine} hidden={hidden} onChange={reload} />
                 </div>
             )}
             {myReport && (
@@ -217,6 +220,26 @@ function Members({ date }: { date: string }) {
                     {myReport.note && <span>&ldquo;{myReport.note}&rdquo;</span>}
                 </div>
             )}
+            {confirmUndo && mine && (
+                <div role="alert" className="flex flex-col gap-3 rounded-lg bg-raised p-3">
+                    <p className="text-lg">Undo this night? It also removes {attachedTo(mine)}.</p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="default"
+                            size="md"
+                            onClick={() => {
+                                setConfirmUndo(false);
+                                remove();
+                            }}
+                        >
+                            Undo anyway
+                        </Button>
+                        <Button variant="subtle" size="md" onClick={() => setConfirmUndo(false)}>
+                            Keep it
+                        </Button>
+                    </div>
+                </div>
+            )}
             {/* the take-backs, apart from the stars so a thumb can't hit them by mistake */}
             {((data.can_log && mine) || canReport) && (
                 <div className="-mx-2 flex flex-wrap items-center gap-x-2">
@@ -225,7 +248,7 @@ function Members({ date }: { date: string }) {
                             icon={<IconArrowBackUp size={20} />}
                             word="Undo"
                             hint="I didn't see it"
-                            onClick={remove}
+                            onClick={() => (attachedTo(mine) ? setConfirmUndo(true) : remove())}
                         />
                     )}
                     {data.can_log && mine && mine.rating > 0 && (
@@ -296,6 +319,9 @@ function Members({ date }: { date: string }) {
                                         &ldquo;{x.report.note}&rdquo;
                                     </span>
                                 )}
+                                {x.sighting && (
+                                    <Reactions sighting={x.sighting} hidden={hidden} onChange={reload} />
+                                )}
                             </span>
                         </li>
                     ))}
@@ -319,6 +345,13 @@ function Members({ date }: { date: string }) {
 
 // Thinks is someone's "Colors wrong?" report, short: a flag and the colors
 // they say it was.
+// attachedTo says what other people put on a sighting ("2 reactions"), which
+// goes with it when it's taken back; empty when there's nothing.
+function attachedTo(x: Sighting): string {
+    const n = (x.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
+    return n === 0 ? "" : n === 1 ? "1 reaction" : `${n} reactions`;
+}
+
 function Thinks({ report }: { report: Report }) {
     return (
         <span className="inline-flex items-center gap-1.5 text-muted">

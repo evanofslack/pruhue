@@ -583,6 +583,44 @@ export interface Sighting {
    * Photo is their picture of the night, if they added one.
    */
   photo?: SightingPhoto;
+  /**
+   * Reactions are everyone's emoji on it, by emoji, in the order each first came.
+   */
+  reactions: ReactionCount[];
+}
+/**
+ * ReactionKind is one emoji you can put on a sighting: an emoji, or one of the
+ * crown's colors (drawn as a swatch).
+ */
+export interface ReactionKind {
+  key: string;
+  emoji?: string;
+  color?: schedule.ColorKey;
+  name: string;
+}
+/**
+ * ReactionKinds is GET /api/v1/reactions: the set, in the picker's order.
+ */
+export interface ReactionKinds {
+  kinds: ReactionKind[];
+}
+/**
+ * ReactionCount is one emoji on a sighting: how many, who, and whether
+ * you're one of them. PUT or DELETE
+ * /api/v1/sightings/{date}/{user_id}/reactions/{key} puts yours on or takes
+ * it back.
+ */
+export interface ReactionCount {
+  emoji: string;
+  count: number /* int */;
+  mine: boolean;
+  names: string[];
+}
+/**
+ * SightingReactions answers a reaction change: the sighting's reactions now.
+ */
+export interface SightingReactions {
+  reactions: ReactionCount[];
 }
 /**
  * SightingPhoto is a sighting's picture, at /api/v1/photos/{sha256}/full.jpg

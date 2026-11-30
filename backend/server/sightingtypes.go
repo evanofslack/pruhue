@@ -27,6 +27,38 @@ type Sighting struct {
 	At     time.Time     `json:"at"`
 	// Photo is their picture of the night, if they added one.
 	Photo *SightingPhoto `json:"photo,omitempty"`
+	// Reactions are everyone's emoji on it, by emoji, in the order each first came.
+	Reactions []ReactionCount `json:"reactions"`
+}
+
+// ReactionKind is one emoji you can put on a sighting: an emoji, or one of the
+// crown's colors (drawn as a swatch).
+type ReactionKind struct {
+	Key   string            `json:"key"`
+	Emoji string            `json:"emoji,omitempty"`
+	Color schedule.ColorKey `json:"color,omitempty"`
+	Name  string            `json:"name"`
+}
+
+// ReactionKinds is GET /api/v1/reactions: the set, in the picker's order.
+type ReactionKinds struct {
+	Kinds []ReactionKind `json:"kinds"`
+}
+
+// ReactionCount is one emoji on a sighting: how many, who, and whether
+// you're one of them. PUT or DELETE
+// /api/v1/sightings/{date}/{user_id}/reactions/{key} puts yours on or takes
+// it back.
+type ReactionCount struct {
+	Emoji string   `json:"emoji"`
+	Count int      `json:"count"`
+	Mine  bool     `json:"mine"`
+	Names []string `json:"names"`
+}
+
+// SightingReactions answers a reaction change: the sighting's reactions now.
+type SightingReactions struct {
+	Reactions []ReactionCount `json:"reactions"`
 }
 
 // SightingPhoto is a sighting's picture, at /api/v1/photos/{sha256}/full.jpg

@@ -9,6 +9,7 @@ import { bandsOf, usePalette } from "@/lib/palette";
 import { HIDDEN, HIDDEN_NAME, usePrudle } from "@/lib/blackout";
 import { Crown } from "./Tower";
 import { CauseLink } from "./CauseLink";
+import { Reactions } from "./Reactions";
 
 const RECENT = 5;
 
@@ -104,6 +105,11 @@ export function NightsLog({
                             </span>
                             {n.rating > 0 && <Rating value={n.rating} fractions={2} readOnly size="sm" />}
                             {n.note && <span className="text-fg">&ldquo;{n.note}&rdquo;</span>}
+                            {!own && (
+                                <span className="relative z-10 pt-1">
+                                    <Reactions sighting={n} hidden={hidden(n.date)} />
+                                </span>
+                            )}
                         </span>
                     </li>
                 ))}

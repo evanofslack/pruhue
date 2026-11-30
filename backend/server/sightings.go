@@ -70,7 +70,8 @@ func dateParam(w http.ResponseWriter, r *http.Request) (schedule.Date, bool) {
 }
 
 func sightingOf(x store.Sighting, me int64) Sighting {
-	out := Sighting{Date: x.Date, UserID: x.UserID, Name: x.Name, Mine: x.UserID == me, Rating: x.Rating, Note: x.Note, At: x.CreatedAt}
+	out := Sighting{Date: x.Date, UserID: x.UserID, Name: x.Name, Mine: x.UserID == me, Rating: x.Rating, Note: x.Note,
+		At: x.CreatedAt, Reactions: []ReactionCount{}}
 	if x.Photo != nil {
 		out.Photo = &SightingPhoto{SHA256: x.Photo.SHA256, Width: x.Photo.Width, Height: x.Photo.Height}
 	}
@@ -106,7 +107,12 @@ func (s *Server) putSighting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("sighting", "user", me.ID, "date", d, "rating", req.Rating)
-	writeJSON(w, http.StatusOK, Sighting{Date: d, UserID: me.ID, Name: me.Name, Mine: true, Rating: req.Rating, Note: req.Note, At: now})
+	out := Sighting{Date: d, UserID: me.ID, Name: me.Name, Mine: true, Rating: req.Rating, Note: req.Note, At: now}
+	if err := s.addSocial(r.Context(), me.ID, &out); err != nil {
+		s.internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) deleteSighting(w http.ResponseWriter, r *http.Request) {
@@ -139,6 +145,14 @@ func (s *Server) getNightSightings(w http.ResponseWriter, r *http.Request) {
 	out := NightSightings{Date: d, Sightings: []Sighting{}, CanLog: canLog(d, schedule.Tonight(s.now()))}
 	for _, x := range xs {
 		out.Sightings = append(out.Sightings, sightingOf(x, me))
+	}
+	ptrs := make([]*Sighting, len(out.Sightings))
+	for i := range out.Sightings {
+		ptrs[i] = &out.Sightings[i]
+	}
+	if err := s.addSocial(r.Context(), me, ptrs...); err != nil {
+		s.internalError(w, err)
+		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -177,10 +191,12 @@ func (s *Server) withLightings(r *http.Request, xs []store.Sighting, me int64) (
 		byDate[l.Date] = l
 	}
 	out := make([]LoggedNight, len(xs))
+	ptrs := make([]*Sighting, len(xs))
 	for i, x := range xs {
 		out[i] = LoggedNight{Sighting: sightingOf(x, me), Lighting: byDate[x.Date]}
+		ptrs[i] = &out[i].Sighting
 	}
-	return out, nil
+	return out, s.addSocial(r.Context(), me, ptrs...)
 }
 
 // myNights is everything a user has logged, newest first, with each night's

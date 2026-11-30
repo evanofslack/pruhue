@@ -1,5 +1,5 @@
 // People and what they say to each other: Iris logs a night with a note, Otto
-// finds her row under it, opens her page from her name and sees her
+// finds her row under it, reacts (Iris is warned before undoing it), opens her page from her name and sees her
 // night there; Iris finds her own page from the menu.
 import { execFileSync } from "node:child_process";
 import { URL, btn, check, finish, launch, open, shot } from "./lib.mjs";
@@ -51,10 +51,32 @@ await iris.fill('[aria-label="Your note"]', "Like a lantern tonight");
 await iris.click(btn("Save note"));
 await iris.waitForSelector(btn("Save note"), { state: "detached" });
 
-// Otto sees her under the night and opens her page from her name
+// Otto sees her under the night and reacts: a sheet of emoji on a phone
 await otto.goto(night);
 const row = otto.locator('[aria-label="Everyone else"] li', { hasText: "Iris" });
 await row.waitFor();
+await row.locator('button[aria-label="Add a reaction"]').click();
+await otto.click('[role=dialog] button[aria-label="Sparkles"]');
+const chip = row.locator('button[aria-label^="Sparkles:"]');
+await chip.waitFor();
+check("Otto's sparkles land on Iris's night", (await chip.getAttribute("aria-label")) === "Sparkles: Otto");
+check("and show as his", (await chip.getAttribute("aria-pressed")) === "true");
+await row.locator('button[aria-label="Add a reaction"]').click();
+await otto.click('[role=dialog] button[aria-label="Red"]');
+await row.locator('button[aria-label^="Red:"]').waitFor();
+await shot(otto, "people-reactions");
+await row.locator('button[aria-label^="Red:"]').click();
+await row.locator('button[aria-label^="Red:"]').waitFor({ state: "detached" });
+check("tapping his own chip takes it back", true);
+
+// Iris sees it; undoing the night warns it takes the reaction too
+await iris.reload();
+await iris.locator('button[aria-label^="Sparkles:"]').waitFor();
+await iris.click('button[aria-label="Undo"]');
+check("undo warns about the reaction", await iris.locator("text=It also removes 1 reaction").isVisible());
+await iris.click(btn("Keep it"));
+await iris.locator("text=It also removes").waitFor({ state: "detached" });
+
 await row.locator('a:text-is("Iris")').click();
 await otto.waitForURL(/\/person\?id=\d+/);
 await otto.waitForSelector('h1:text-is("Iris")');
