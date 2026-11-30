@@ -46,12 +46,15 @@ function Board() {
             <header className="flex flex-col gap-1">
                 <h1 className="text-3xl font-bold">Prudle, December {data.year}</h1>
                 <p className="text-lg text-muted">
-                    Points for each night, a missed night 0. Ties go to fewer wrong colors, then more ★ Called its.
+                    Points for each night, a missed night 0. Ties go to fewer wrong colors, then more ★ Called
+                    its.
                 </p>
             </header>
             {data.people.length === 0 ? (
                 <p className="rounded-xl bg-panel p-4 text-lg text-muted">
-                    {data.tonight < `${data.year}-12-01` ? "Prudle starts December 1." : "No one has played yet."}
+                    {data.tonight < `${data.year}-12-01`
+                        ? "Prudle starts December 1."
+                        : "No one has played yet."}
                 </p>
             ) : (
                 <>

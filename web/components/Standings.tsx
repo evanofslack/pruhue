@@ -40,7 +40,10 @@ export function Standings() {
     const rows = me && !top.includes(me) ? [...top, me] : top;
     return (
         <div className="flex flex-col gap-2">
-            <ol className="flex flex-col divide-y divide-line rounded-xl bg-panel" aria-label="December leaderboard">
+            <ol
+                className="flex flex-col divide-y divide-line rounded-xl bg-panel"
+                aria-label="December leaderboard"
+            >
                 {rows.map((p) => (
                     <li key={p.user_id} className="flex min-h-12 items-center gap-3 px-4 py-2 text-lg">
                         <span className="w-10 shrink-0 text-muted">{ordinal(p.rank)}</span>
