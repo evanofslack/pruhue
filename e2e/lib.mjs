@@ -47,15 +47,16 @@ export async function shot(page, name) {
         });
 }
 
-// open makes a page in a new browser context, collecting console errors.
-export async function open(browser, context = {}) {
-    const page = await (
-        await browser.newContext({
-            colorScheme: "dark",
-            reducedMotion: "reduce",
-            ...context,
-        })
-    ).newPage();
+// open makes a page in a new browser context, collecting console errors. Its
+// clock starts at now (the server's pinned time, from run.sh) and runs on.
+export async function open(browser, context = {}, now = process.env.NOW) {
+    const ctx = await browser.newContext({
+        colorScheme: "dark",
+        reducedMotion: "reduce",
+        ...context,
+    });
+    if (now) await ctx.clock.install({ time: new Date(now) });
+    const page = await ctx.newPage();
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && page.errors.push(m.text()));
