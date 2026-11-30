@@ -110,7 +110,8 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   dev/build; don't bundle swagger-ui through next, its OpenAPI 3.1 support breaks), `/emulator` (frame
   previews; only when `/meta` says `dev`, settings live in the url), `/claim?code=` (a frame's setup QR
   lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
-  below). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  below), `/person?id=` (someone's page: `GET /users/{id}`, the stats and nights of `NightsLog.tsx`, Prudle wins in
+  December; names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).

@@ -49,7 +49,7 @@ func validColors(w http.ResponseWriter, colors []schedule.ColorKey) bool {
 }
 
 func reportOf(x store.Report, me int64) Report {
-	return Report{Date: x.Date, Name: x.Name, Mine: x.UserID == me, Colors: x.Colors, Note: x.Note, Status: x.Status, At: x.UpdatedAt}
+	return Report{Date: x.Date, UserID: x.UserID, Name: x.Name, Mine: x.UserID == me, Colors: x.Colors, Note: x.Note, Status: x.Status, At: x.UpdatedAt}
 }
 
 func (s *Server) putReport(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +80,7 @@ func (s *Server) putReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("report", "user", me.ID, "date", d, "colors", req.Colors)
-	writeJSON(w, http.StatusOK, Report{Date: d, Name: me.Name, Mine: true, Colors: req.Colors, Note: req.Note,
+	writeJSON(w, http.StatusOK, Report{Date: d, UserID: me.ID, Name: me.Name, Mine: true, Colors: req.Colors, Note: req.Note,
 		Status: store.ReportOpen, At: now})
 }
 

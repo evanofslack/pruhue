@@ -541,6 +541,7 @@ export interface PrudleRow {
  * PrudlePlayer is someone's finished game of a night, without its colors.
  */
 export interface PrudlePlayer {
+  user_id: number /* int64 */;
   name: string;
   mine: boolean;
   status: string;
@@ -572,6 +573,7 @@ export interface SightingRequest {
  */
 export interface Sighting {
   date: schedule.Date;
+  user_id: number /* int64 */;
   name: string;
   mine: boolean;
   rating: number /* float64 */;
@@ -653,6 +655,23 @@ export interface MyStats {
   tonight: schedule.Date;
 }
 /**
+ * Person is GET /api/v1/users/{id}: someone's page, members only. Their
+ * nights are everything they've logged, newest first.
+ */
+export interface Person {
+  id: number /* int64 */;
+  name: string;
+  mine: boolean;
+  joined: string;
+  stats: MyStats;
+  nights: LoggedNight[];
+  /**
+   * PrudleWon and PrudleStreak are this December's games, as in PrudleSummary.
+   */
+  prudle_won: number /* int */;
+  prudle_streak: number /* int */;
+}
+/**
  * OverrideBody is PUT /api/v1/admin/overrides/{date}: a correction to a night.
  */
 export interface OverrideBody {
@@ -720,6 +739,7 @@ export interface ReportRequest {
  */
 export interface Report {
   date: schedule.Date;
+  user_id: number /* int64 */;
   name: string;
   mine: boolean;
   colors: schedule.ColorKey[];

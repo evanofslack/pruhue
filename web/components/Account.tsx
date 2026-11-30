@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Menu } from "@mantine/core";
 import {
     IconAdjustments,
+    IconUser,
     IconLogout,
     IconMessage,
     IconSettings,
@@ -63,6 +64,13 @@ export function Account() {
                             </Menu.Item>
                         </>
                     )}
+                    <Menu.Item
+                        component={Link}
+                        href={`/person?id=${me.id}`}
+                        leftSection={<IconUser size={16} />}
+                    >
+                        Your page
+                    </Menu.Item>
                     <Menu.Item component={Link} href="/settings" leftSection={<IconAdjustments size={16} />}>
                         Settings
                     </Menu.Item>

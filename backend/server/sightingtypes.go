@@ -19,6 +19,7 @@ type SightingRequest struct {
 // Sighting is one person's sighting of a night.
 type Sighting struct {
 	Date   schedule.Date `json:"date"`
+	UserID int64         `json:"user_id"`
 	Name   string        `json:"name"`
 	Mine   bool          `json:"mine"`
 	Rating float64       `json:"rating"`
@@ -84,6 +85,20 @@ type MyStats struct {
 	Tonight schedule.Date `json:"tonight"`
 }
 
+// Person is GET /api/v1/users/{id}: someone's page, members only. Their
+// nights are everything they've logged, newest first.
+type Person struct {
+	ID     int64         `json:"id"`
+	Name   string        `json:"name"`
+	Mine   bool          `json:"mine"`
+	Joined time.Time     `json:"joined"`
+	Stats  MyStats       `json:"stats"`
+	Nights []LoggedNight `json:"nights"`
+	// PrudleWon and PrudleStreak are this December's games, as in PrudleSummary.
+	PrudleWon    int `json:"prudle_won"`
+	PrudleStreak int `json:"prudle_streak"`
+}
+
 // OverrideBody is PUT /api/v1/admin/overrides/{date}: a correction to a night.
 type OverrideBody struct {
 	Colors   []schedule.ColorKey `json:"colors"`
@@ -143,6 +158,7 @@ type ReportRequest struct {
 // Report is one person's report on a night's colors.
 type Report struct {
 	Date   schedule.Date       `json:"date"`
+	UserID int64               `json:"user_id"`
 	Name   string              `json:"name"`
 	Mine   bool                `json:"mine"`
 	Colors []schedule.ColorKey `json:"colors"`

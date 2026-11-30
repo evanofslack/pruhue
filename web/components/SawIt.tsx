@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth";
 import { usePrudle } from "@/lib/blackout";
 import { MyPhoto, Thumb } from "./Photos";
 import { ReportModal, useReports } from "./Report";
+import { PersonLink } from "./PersonLink";
 import { Swatches } from "./Swatches";
 
 // SawIt is the "I saw it" panel under a night: first you (mark it seen, rate
@@ -48,7 +49,8 @@ function PublicTotals({ date, tonight }: { date: string; tonight?: string }) {
                     {data.rated > 0 && (
                         <>
                             {" · "}
-                            <Stars value={Math.round(data.average * 2) / 2} size="sm" /> {data.average.toFixed(1)}
+                            <Stars value={Math.round(data.average * 2) / 2} size="sm" />{" "}
+                            {data.average.toFixed(1)}
                         </>
                     )}
                 </span>
@@ -64,6 +66,7 @@ function PublicTotals({ date, tonight }: { date: string; tonight?: string }) {
 
 // Row is one other person on a night: their sighting, their color report, or both.
 interface Row {
+    userId: number;
     name: string;
     sighting?: Sighting;
     report?: Report;
@@ -125,11 +128,13 @@ function Members({ date }: { date: string }) {
         });
 
     // everyone else, one row each: what they saw and what they say it was
-    const rows = new Map<string, Row>(others.map((x) => [x.name, { name: x.name, sighting: x }]));
+    const rows = new Map<number, Row>(
+        others.map((x) => [x.user_id, { userId: x.user_id, name: x.name, sighting: x }]),
+    );
     for (const r of reports?.others ?? []) {
-        const row = rows.get(r.name);
+        const row = rows.get(r.user_id);
         if (row) row.report = r;
-        else rows.set(r.name, { name: r.name, report: r });
+        else rows.set(r.user_id, { userId: r.user_id, name: r.name, report: r });
     }
     const myReport = reports?.mine;
     const canReport = reports?.canReport ?? false;
@@ -264,13 +269,17 @@ function Members({ date }: { date: string }) {
             {rows.size > 0 && (
                 <ul className="flex flex-col gap-3 border-t border-line pt-3" aria-label="Everyone else">
                     {[...rows.values()].map((x) => (
-                        <li key={x.name} className="flex items-start gap-3">
+                        <li
+                            key={x.userId}
+                            id={`s-${x.userId}`}
+                            className="flex scroll-mt-4 items-start gap-3"
+                        >
                             {x.sighting && (
                                 <Thumb sighting={x.sighting} covered={hidden} onRemoved={reload} />
                             )}
                             <span className="flex min-w-0 flex-col gap-0.5">
                                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <span className="font-bold">{x.name}</span>
+                                    <PersonLink id={x.userId} name={x.name} />
                                     {x.sighting && (
                                         <>
                                             saw it <Stars value={x.sighting.rating} size="sm" />

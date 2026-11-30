@@ -9,6 +9,7 @@ import { api, json, useApi } from "@/lib/api";
 import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
 import { type Mark, type Turn, guessError, shareText } from "@/lib/prudle";
+import { PersonLink } from "./PersonLink";
 import { History, MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
 
 // Prudle on the home page, December only. PrudleBoard is tonight's game, in
@@ -196,7 +197,7 @@ function Family({ date }: { date: string }) {
         <ul className="flex flex-wrap gap-2" aria-label="Tonight, everyone">
             {data.players.map((p) => (
                 <li
-                    key={p.name}
+                    key={p.user_id}
                     className="inline-flex min-h-11 items-center gap-2 rounded-full bg-panel py-1.5 pr-4 pl-3"
                 >
                     <span className="font-mono text-sm tracking-widest" aria-hidden>
@@ -206,7 +207,12 @@ function Family({ date }: { date: string }) {
                             .join("")}
                     </span>
                     <span>
-                        <span className="font-bold">{p.mine ? "You" : p.name}</span> {STATUS[p.status]}
+                        {p.mine ? (
+                            <span className="font-bold">You</span>
+                        ) : (
+                            <PersonLink id={p.user_id} name={p.name} />
+                        )}{" "}
+                        {STATUS[p.status]}
                         {p.status === "won" && <span className="text-muted"> in {p.rows.length}</span>}
                     </span>
                 </li>

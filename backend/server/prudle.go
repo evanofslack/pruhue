@@ -66,32 +66,49 @@ func (s *Server) getMyPrudle(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, err)
 			return
 		}
-		games, err := s.store.PrudleGames(r.Context(), me.ID, schedule.Date(string(tonight)[:8]+"01"), tonight)
+		games, err := s.seasonGames(r, me.ID, tonight)
 		if err != nil {
 			s.internalError(w, err)
 			return
 		}
-		won := map[schedule.Date]bool{}
 		for _, g := range games {
 			out.Games = append(out.Games, PrudleResult{Date: g.Date, Status: string(g.Status), Turns: len(g.Guesses)})
-			if g.Status == store.PrudleWon {
-				out.Won++
-				won[g.Date] = true
-			}
 			if g.Date == tonight && g.Status != store.PrudlePlaying {
 				out.Done = true
 			}
 		}
-		d := tonight
-		if !won[d] {
-			d = d.AddDays(-1) // tonight isn't played yet
-		}
-		for ; won[d]; d = d.AddDays(-1) {
-			out.Streak++
-		}
+		out.Won, out.Streak = prudleRecord(games, tonight)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
+}
+
+// seasonGames is a user's games this December, through tonight (none out of season).
+func (s *Server) seasonGames(r *http.Request, userID int64, tonight schedule.Date) ([]store.PrudleGame, error) {
+	if !prudle.InSeason(tonight) {
+		return nil, nil
+	}
+	return s.store.PrudleGames(r.Context(), userID, schedule.Date(string(tonight)[:8]+"01"), tonight)
+}
+
+// prudleRecord is the nights won and the run of wins through tonight (or
+// last night, when tonight isn't won yet).
+func prudleRecord(games []store.PrudleGame, tonight schedule.Date) (won, streak int) {
+	wins := map[schedule.Date]bool{}
+	for _, g := range games {
+		if g.Status == store.PrudleWon {
+			won++
+			wins[g.Date] = true
+		}
+	}
+	d := tonight
+	if !wins[d] {
+		d = d.AddDays(-1) // tonight isn't played yet
+	}
+	for ; wins[d]; d = d.AddDays(-1) {
+		streak++
+	}
+	return won, streak
 }
 
 func (s *Server) putPrudleSettings(w http.ResponseWriter, r *http.Request) {
@@ -303,7 +320,7 @@ func (s *Server) getPrudleNight(w http.ResponseWriter, r *http.Request) {
 				s.internalError(w, err)
 				return
 			}
-			out.Players = append(out.Players, PrudlePlayer{Name: g.Name, Mine: g.UserID == me.ID,
+			out.Players = append(out.Players, PrudlePlayer{UserID: g.UserID, Name: g.Name, Mine: g.UserID == me.ID,
 				Status: string(g.Status), Rows: rowsOf(game.Turns)})
 		}
 	}
