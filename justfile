@@ -42,7 +42,7 @@ serve: install
 db:
     sqlite3 backend/${DATABASE_PATH:-prulights.db}
 
-# made-up people's sightings in the dev database: just seed -names Logan,Shiv -reset
+# made-up people's sightings and past Decembers' Prudle games in the dev database: just seed -names Logan,Shiv -reset
 [group('dev')]
 seed *args:
     cd backend && DEV=1 DATABASE_PATH=${DATABASE_PATH:-prulights.db} go run ./cmd/pruhue seed {{ args }}

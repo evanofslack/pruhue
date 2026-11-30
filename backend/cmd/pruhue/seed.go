@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/history"
 	"github.com/evanofslack/pruhue/schedule"
 	"github.com/evanofslack/pruhue/store"
 )
@@ -59,6 +60,10 @@ func seedCmd(ctx context.Context, args []string) error {
 		return err
 	}
 	defer st.Close()
+	// past Decembers' schedule, for their Prudle games (serve does this too)
+	if _, _, err := history.Apply(ctx, st, time.Now()); err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
 
 	n := *seedN
 	if n == 0 {
@@ -69,7 +74,7 @@ func seedCmd(ctx context.Context, args []string) error {
 		return err
 	}
 	for _, s := range out {
-		fmt.Printf("%-8s %2d nights, %2d notes\n", s.Name, s.Nights, s.Notes)
+		fmt.Printf("%-8s %2d nights, %2d notes, %2d Prudles (%d won)\n", s.Name, s.Nights, s.Notes, s.Games, s.Wins)
 	}
 	return nil
 }
@@ -110,6 +115,7 @@ func parseSeedNames(s string) ([]string, error) {
 type seedSummary struct {
 	Name          string
 	Nights, Notes int
+	Games, Wins   int // Prudle
 }
 
 // seed makes (or reuses) the named people and logs their nights: the first
@@ -180,6 +186,9 @@ func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng 
 				}
 			}
 		}
+	}
+	if err := seedPrudle(ctx, st, ids, out, rng, now); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

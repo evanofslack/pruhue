@@ -183,7 +183,7 @@ check(
 await shot(p, "practice-card-signed-in");
 
 // December has the real game: no practice card
-const dec = await open(browser, views.phone);
+const dec = await open(browser, views.phone, process.env.DECEMBER_NOW);
 await dec.goto(DECEMBER);
 await dec.waitForSelector("#week");
 check("no practice card in December", (await dec.locator("a[href='/prudle']").count()) === 0);

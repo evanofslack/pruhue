@@ -10,7 +10,11 @@ const URL = process.env.PRUDLE_URL || "http://localhost:8097";
 const night = (d) => `a[href^="/night?d=${d}"]`;
 
 async function person(browser, name) {
-    const p = await open(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const p = await open(
+        browser,
+        { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+        process.env.DECEMBER_NOW,
+    );
     const cdp = await p.context().newCDPSession(p);
     await cdp.send("WebAuthn.enable");
     await cdp.send("WebAuthn.addVirtualAuthenticator", {

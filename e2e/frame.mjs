@@ -126,9 +126,7 @@ await fran.waitForFunction(() => document.querySelector("[data-items]")?.dataset
 check("one view, by day and at night: two weeks of tonight, the stale picture and the Wi-Fi screen", true);
 await showingStarts("tonight ");
 // the frame's clock picks the day or night picture
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(
-    Date.now() - 4 * 3_600_000,
-);
+const today = (await (await fran.request.get(`${URL}/api/v1/meta`)).json()).tonight;
 for (const [at, theme] of [
     ["12:00", "light"],
     ["21:00", "dark"],

@@ -131,6 +131,8 @@ ICS UIDs. Don't rename them without a migration.
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).
+  The servers' clocks and the browsers' (`open` in `lib.mjs`) are pinned in `run.sh`: `NOW` (Nov 20, 2026) on :8099,
+  `DECEMBER_NOW` (Dec 10) on :8097, so no check depends on the real date; take "tonight" from `/meta`.
 - `render.Render` holds a lock: the cached font faces aren't safe to share between goroutines.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
   with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
@@ -149,7 +151,9 @@ ICS UIDs. Don't rename them without a migration.
   host). Steps in `deploy/RUNBOOK.md`.
 - `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
-  half, the rest a few), with some reactions and replies on the notes.
+  half, the rest a few), with some reactions and replies on the notes, and Prudle games for the past nights of
+  the last three Decembers (`seedprudle.go`: played through `prudle`'s rules by a guesser with a chance of knowing
+  each color; it applies the history first, so 2024 and 2025 have nights).
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just
   e2e` sets `BASE_URL=http://localhost:8099` so passkeys accept that origin, and `BIN` for invites.
   The e2e scripts run in parallel against one db and names are unique, so each script signs up its own names.
