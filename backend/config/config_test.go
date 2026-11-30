@@ -17,18 +17,18 @@ func TestLoadDefaults(t *testing.T) {
 }
 
 func TestLoadEnv(t *testing.T) {
-	t.Setenv("BASE_URL", "https://prulights.evanslack.dev/")
+	t.Setenv("BASE_URL", "https://pruhue.com/")
 	t.Setenv("SCRAPE_INTERVAL", "nope")
 	t.Setenv("TRUST_PROXY", "true")
 	t.Setenv("METRICS_ADDR", "")
 	c := Load()
-	if c.BaseURL != "https://prulights.evanslack.dev" {
+	if c.BaseURL != "https://pruhue.com" {
 		t.Errorf("BaseURL = %q", c.BaseURL)
 	}
-	if c.RPID != "prulights.evanslack.dev" {
+	if c.RPID != "pruhue.com" {
 		t.Errorf("RPID = %q", c.RPID)
 	}
-	if !slices.Equal(c.RPOrigins, []string{"https://prulights.evanslack.dev"}) {
+	if !slices.Equal(c.RPOrigins, []string{"https://pruhue.com"}) {
 		t.Errorf("RPOrigins = %v", c.RPOrigins)
 	}
 	if c.ScrapeInterval != 6*time.Hour {

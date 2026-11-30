@@ -14,9 +14,9 @@ const body = Atkinson_Hyperlegible({
 });
 
 export const metadata: Metadata = {
-    title: "prulights",
+    title: "pruhue",
     description: "What color is the Pru tonight? The Prudential Tower's lighting schedule.",
-    applicationName: "prulights",
+    applicationName: "pruhue",
     appleWebApp: { capable: true, title: "Pru tonight", statusBarStyle: "default" },
 };
 

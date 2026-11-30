@@ -6,7 +6,7 @@ package render
 import (
 	"image/color"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Ink is one of the panel's six pigments.

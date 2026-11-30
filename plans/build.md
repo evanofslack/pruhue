@@ -1,28 +1,28 @@
-# prulights: build everything that doesn't need the hardware
+# pruhue: build everything that doesn't need the hardware
 
 ## Context
 Mom watches the Prudential Tower's crown change color from her Back Bay window. We're building
-`prulights`. It has four parts:
+`pruhue`. It has four parts:
 - a scraper and **public API** for the lighting schedule, with an OpenAPI spec
 - a **web app** that works on a phone, a desktop and an always-on display, with passkey login and her sightings and ratings
 - **server-side drawing** of the e-ink views
 - an **emulator of the e-ink frame** (Waveshare PhotoPainter, 7.3" Spectra 6, portrait 480×800), so the frame's views can be refined before the hardware arrives
 
-Firmware is out of scope for now. The design doc is `plans/prulights.md` (already written). This file
+Firmware is out of scope for now. The design doc is `plans/pruhue.md` (already written). This file
 is the plan for carrying it out.
 
 Decisions locked this round:
-- Domain `prulights.evanslack.dev` (DNS on Cloudflare).
+- Domain `pruhue.com` (DNS on Cloudflare).
 - The tower **never goes dark**: nights with nothing listed are white.
 - Lights-on time is a time stated by the source (31 Nights says 5pm), otherwise computed sunset, otherwise 5pm.
 - Publish and serve an OpenAPI spec.
-- `git init` in the current `prudential/` folder; **public** repo `evanofslack/prulights`.
+- `git init` in the current `prudential/` folder; **public** repo `evanofslack/pruhue`.
 - I open stacked PRs and **you review and merge**.
 - **I write the deploy configs and a runbook; you deploy** (Docker Hub secrets, Cloudflare DNS, first `just deploy`).
 
 ## Conventions (copied from go-poker, `/Users/eslack/Desktop/personal/projects/go-poker`)
 - **Backend:**
-  - `backend/` Go module `github.com/evanofslack/prulights` (Go 1.27)
+  - `backend/` Go module `github.com/evanofslack/pruhue` (Go 1.27)
   - chi with slog logging
   - config from environment variables via the `envInt`/`envDuration`/`envBool` helpers (copy `backend/server/config.go`)
   - `signal.NotifyContext` main with graceful shutdown (copy `backend/cmd/go-poker/main.go`)
@@ -58,12 +58,12 @@ when the repo is created so the stack has a base.
 3. **`scraper`: "Scrape Pru lighting schedule pages"**
    - `backend/scrape`:
      - sitemap discovery (`event-sitemap.xml`, `/tower-light|nights-of-light/`, plus seeded known addresses such as 2025's)
-     - conditional GET, ≥10 s apart (robots `Crawl-delay`), UA `prulights/1.0 (+https://prulights.evanslack.dev)`
+     - conditional GET, ≥10 s apart (robots `Crawl-delay`), UA `pruhue/1.0 (+https://pruhue.com)`
      - two goquery parsers: yearly `<li><strong>date</strong> | colors for cause` and 31 Nights `<li>date | <a href>cause</a> | colors`
      - normalizer: date ranges, `&`/`and`/Oxford commas, connecting phrases, unknown color becomes a warning
      - diff and upsert in one transaction (`lightings`, soft `removed_at`), `scrape_runs`
      - guard that keeps the last good data when a page parses 0 entries or the count drops more than 50%
-   - Runs on a jittered 6h ticker in `serve`; subcommands `prulights scrape [--dry-run]` and `prulights backfill`.
+   - Runs on a jittered 6h ticker in `serve`; subcommands `pruhue scrape [--dry-run]` and `pruhue backfill`.
    - Fixtures in `testdata/` (2024, 2026, 31 Nights pages) with golden JSON. `just scrape-snapshot` re-downloads them.
 4. **`public-api`: "Add public schedule API"**
    - `/api/v1`: `tonight`, `lightings?from&to&fill`, `lightings/{date}`, `palette`, `meta` (sources, last scrape, `published_through`), `calendar.ics`.
@@ -78,10 +78,10 @@ when the repo is created so the stack has a base.
    - Footer credit linking to prudentialcenter.com.
    - e2e smoke script.
 6. **`auth`: "Add passkey login and invites"**
-   - `go-webauthn/webauthn`: RP ID taken from the environment (`localhost` in dev with `:3000`/`:8080` origins, `prulights.evanslack.dev` in prod), discoverable credentials.
+   - `go-webauthn/webauthn`: RP ID taken from the environment (`localhost` in dev with `:3000`/`:8080` origins, `pruhue.com` in prod), discoverable credentials.
    - Tables `users`/`credentials`/`sessions`/`invites` (hashed tokens, 1-year sliding session, HttpOnly Secure SameSite=Lax).
    - Changes require a JSON content type and a same-origin check. Auth endpoints are rate-limited.
-   - Admin invite API. `prulights invite [--admin] [--for-user]` prints the link and a terminal QR code (`mdp/qrterminal`).
+   - Admin invite API. `pruhue invite [--admin] [--for-user]` prints the link and a terminal QR code (`mdp/qrterminal`).
    - Web: `/invite?t=`, `/login`, account menu.
    - e2e uses Playwright's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`).
 7. **`sightings`: "Add sightings, ratings, and admin"**
@@ -102,7 +102,7 @@ when the repo is created so the stack has a base.
      - tower artwork: a black-and-white PNG plus a crown mask, banded fill
      - `skip2/go-qrcode`
    - Views: `tonight`, `week`, `month`, `log`, `setup`, `goodnight`, plus stale-data and low-battery overlays.
-   - Dev endpoint `GET /dev/render/{view}?date&user&palette` (only when `DEV=1`); `prulights render`; `just render`.
+   - Dev endpoint `GET /dev/render/{view}?date&user&palette` (only when `DEV=1`); `pruhue render`; `just render`.
    - Golden PNG tests: `just golden`, `just golden-update`.
 9. **`device-api`: "Add device API and bundles"**
    - `/api/device/v1`:
@@ -146,7 +146,7 @@ when the repo is created so the stack has a base.
 - **Web:** `just e2e` covers tonight, calendar, display and docs; login with a virtual authenticator → rate → `/log`; emulator register → claim → gestures. Also look at it in a phone-sized viewport.
 - **Renderer:** golden PNGs, plus a manual look at `/dev/render/tonight?date=2026-12-12` in both palettes.
 - **Container:** `just docker-build` and run it locally with a volume. The scraper runs, the static site and API are served, and `/readyz` reports scrape age.
-- **Hand-off:** you add the Docker Hub secrets, the Cloudflare A record and the Caddy snippet, then run `just deploy` following `deploy/RUNBOOK.md`, then `prulights invite --admin`.
+- **Hand-off:** you add the Docker Hub secrets, the Cloudflare A record and the Caddy snippet, then run `just deploy` following `deploy/RUNBOOK.md`, then `pruhue invite --admin`.
 
 ## Later
 - Season recap (Dec/Jan): each person's nights, top colors, best-rated night, Prudle record, and a family

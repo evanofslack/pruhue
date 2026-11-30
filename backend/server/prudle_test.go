@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // seeded's tonight is Dec 12, 2026: blue, pink and gold for Stepping Strong.

@@ -1,7 +1,7 @@
 package server
 
 import (
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Bodies for Prudle, December's game (backend/prudle). Signed in only; not in

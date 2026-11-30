@@ -1,4 +1,4 @@
-// Package metrics holds every prulights Prometheus metric in one registry.
+// Package metrics holds every pruhue Prometheus metric in one registry.
 // Labels are fixed sets, never a user, device or address.
 package metrics
 

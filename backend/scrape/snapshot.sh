@@ -3,7 +3,7 @@
 # robots.txt asks, then check them against the golden json.
 set -euo pipefail
 cd "$(dirname "$0")/testdata"
-ua="prulights/1.0 (+https://prulights.evanslack.dev)"
+ua="pruhue/1.0 (+https://pruhue.com)"
 site=https://www.prudentialcenter.com
 curl -fsSL -A "$ua" -o event-sitemap.xml "$site/event-sitemap.xml"
 for page in 2024-tower-lighting-schedule 2026-tower-lightings 31-nights-of-light; do

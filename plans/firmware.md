@@ -1,12 +1,12 @@
 # Frame firmware: what it reads and how it behaves
 
 The server and the emulator (`/emulator?mode=device`) already speak this. Firmware is the last phase
-(see `prulights.md`); this is the contract it has to meet.
+(see `pruhue.md`); this is the contract it has to meet.
 
 ## Preparing a frame
 
 1. **Identity, on the server.** Either `/admin` → Frames → "Prepare a frame" (downloads
-   `frame-<id>.json`), or `docker compose exec prulights prulights frame new -out frame.json`. Either can
+   `frame-<id>.json`), or `docker compose exec prulights pruhue frame new -out frame.json`. Either can
    give it to someone straight away (pick them, or `-for-user NAME`); otherwise whoever scans its code
    signed in gets it, or an admin gives it to someone later from `/admin`. A frame given to someone
    drops its claim code, so the welcome screen on its SD card is only seen until its first sync.
@@ -28,7 +28,7 @@ The server and the emulator (`/emulator?mode=device`) already speak this. Firmwa
 ```json
 {
   "version": 1,
-  "server": "https://prulights.evanslack.dev",
+  "server": "https://pruhue.com",
   "device_id": 7,
   "token": "…",
   "claim_code": "K7Q-9MX",

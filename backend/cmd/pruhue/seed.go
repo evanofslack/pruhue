@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // seedPool is who the seed command can make up.

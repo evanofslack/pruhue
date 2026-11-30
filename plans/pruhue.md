@@ -1,4 +1,4 @@
-# prulights — plan
+# pruhue — plan
 
 The Pru's colors for Mom: a public API for the Prudential Tower lighting schedule, a web app
 (phone, desktop, an always-on display, and an emulator of the e-ink frame), server-drawn e-ink
@@ -10,7 +10,7 @@ Status: planning (2026-11-08). No hardware in hand yet; firmware is the last pha
 
 | Area | Decision |
 |---|---|
-| Name | `prulights`: repo `github.com/evanofslack/prulights`, image `evanofslack/prulights`, `prulights.<your domain>` |
+| Name | `pruhue`: repo `github.com/evanofslack/pruhue`, image `evanofslack/pruhue`, `pruhue.<your domain>` |
 | Backend | Go: one binary that runs the API, scraper, renderer, auth and static file serving. chi router (as in go-poker). |
 | Scraper | Go, in the same binary (goquery). No Python. |
 | DB | SQLite with modernc (pure Go, CGO off). Migrations are numbered files and never edited, as in go-poker. |
@@ -29,7 +29,7 @@ Status: planning (2026-11-08). No hardware in hand yet; firmware is the last pha
 ## Repo layout
 
 ```
-prulights/
+pruhue/
   justfile                  # top-level recipes (see Justfile)
   Dockerfile                # node build → go build → alpine, like go-poker
   docker-compose.yaml       # prod: image + /data volume + caddy network
@@ -40,7 +40,7 @@ prulights/
     ci.yml                  # = just check
     publish.yml             # go-poker's Docker Hub workflow
   backend/
-    cmd/prulights/main.go   # subcommands: serve | scrape | render | invite | migrate
+    cmd/pruhue/main.go   # subcommands: serve | scrape | render | invite | migrate
     schedule/               # domain: Lighting, Color, palette, "tonight" resolution
     scrape/                 # sitemap discovery, fetch, two parsers, normalize, diff
       testdata/             # saved HTML snapshots (2024, 2026, 31 nights) + golden JSON
@@ -114,14 +114,14 @@ night from a night that simply hasn't been announced yet.
 
 ## Scraper
 
-- Runs inside the server on a jittered ticker (every 6h by default), plus `prulights scrape [--dry-run] [--url]`.
+- Runs inside the server on a jittered ticker (every 6h by default), plus `pruhue scrape [--dry-run] [--url]`.
 - Steps:
   1. Fetch the sitemap.
   2. Fetch only pages whose `lastmod` changed (≥10 s apart, conditional GET).
   3. Run the matching parser.
   4. Normalize.
   5. Compare with the database and write the changes in one transaction.
-- **User-Agent:** `prulights/1.0 (+https://prulights.<domain>)`. A contact URL, no email.
+- **User-Agent:** `pruhue/1.0 (+https://pruhue.<domain>)`. A contact URL, no email.
 - **Safety checks:**
   - If a page parses 0 entries, or the count drops more than 50% from the last run, keep the last good data and record a warning.
   - Unknown color words count as warnings.
@@ -177,10 +177,10 @@ Everything under `/api/v1`. JSON only. tygo generates the TypeScript types, and 
 
 ## Auth flow
 
-- **First admin:** run `prulights invite --admin` (via `docker compose exec`). It prints a link and a QR code in the terminal; open it on your phone and register a passkey.
+- **First admin:** run `pruhue invite --admin` (via `docker compose exec`). It prints a link and a QR code in the terminal; open it on your phone and register a passkey.
 - **Your mom:** the admin page creates an invite and shows a QR code. She scans it and registers a passkey with Face ID. She then stays logged in with a cookie that renews itself.
 - **New phone or recovery:** the admin creates an "add a passkey" invite tied to her user.
-- **Dev:** WebAuthn works on `localhost`. The relying-party ID is `localhost`, with allowed origins `http://localhost:3000` (Next dev) and `:8080` (Go). In prod the ID is `prulights.<domain>`. **Lock the domain in before inviting her**, because passkeys are tied to it.
+- **Dev:** WebAuthn works on `localhost`. The relying-party ID is `localhost`, with allowed origins `http://localhost:3000` (Next dev) and `:8080` (Go). In prod the ID is `pruhue.<domain>`. **Lock the domain in before inviting her**, because passkeys are tied to it.
 
 ## Renderer (Go)
 
@@ -268,8 +268,8 @@ Static export can't generate pages for dynamic paths, so routes take query param
 ## Ops
 
 - **Dockerfile:** go-poker's three stages (node:alpine builds `web/out` → golang:alpine builds with `CGO_ENABLED=0` → alpine with `ca-certificates` and `tzdata`, running as a non-root user).
-- **Compose on the VPS:** `evanofslack/prulights:latest`, a `prulights-data:/data` volume, env file, on the Caddy network.
-  - Caddyfile: `prulights.<domain> { reverse_proxy prulights:8080 }`.
+- **Compose on the VPS:** `evanofslack/pruhue:latest`, a `prulights-data:/data` volume, env file, on the Caddy network.
+  - Caddyfile: `pruhue.<domain> { reverse_proxy prulights:8080 }`.
 - **Environment variables:**
   - Paths and URLs: `DATABASE_PATH=/data/prulights.db`, `STATIC_DIR=/app/out`, `BASE_URL`
   - Passkeys: `RP_ID`, `RP_ORIGINS`; `SIGNUP_CODE` for the family code at `/join`
@@ -313,7 +313,7 @@ mod firmware   (later) build / flash / monitor / menuconfig via idf.py
 
 | # | Phase | Done when |
 |---|---|---|
-| 0 | Skeleton: repo, justfile, Dockerfile, CI, publish, compose, CLAUDE.md | An empty server serves the placeholder web app at `prulights.<domain>` |
+| 0 | Skeleton: repo, justfile, Dockerfile, CI, publish, compose, CLAUDE.md | An empty server serves the placeholder web app at `pruhue.<domain>` |
 | 1 | Scraper, store, public API, backfill, `.ics` | `curl /api/v1/tonight` in prod returns real data, the calendar subscription works, snapshot tests pass |
 | 2 | Public web: tonight, night, calendar, `/display`, `/docs` | Your mom can bookmark it and it's correct every night |
 | 3 | Auth, sightings, ratings, log/stats, admin (invites, overrides) | She's logged in with a passkey and rating nights |
@@ -326,7 +326,7 @@ palette calibration isn't on the critical path.
 
 ## Open items
 
-- Which domain to use for `prulights.<domain>` (has to be fixed before passkeys are created).
+- Which domain to use for `pruhue.<domain>` (has to be fixed before passkeys are created).
 - Name for her on the frame and in the app ("Mom's view")? Mainly copy.
 - Does the tower ever go **dark** instead of white (power outages, Earth Hour)? An admin override `dark` covers it.
 - Lighting-on time outside December: sunset is an assumption. Have her watch a few nights to check it.

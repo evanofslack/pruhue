@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/store"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -45,7 +45,7 @@ func InviteURL(baseURL, token string) string {
 func newWebAuthn(rpID string, origins []string) (*webauthn.WebAuthn, error) {
 	return webauthn.New(&webauthn.Config{
 		RPID:          rpID,
-		RPDisplayName: "prulights",
+		RPDisplayName: "pruhue",
 		RPOrigins:     origins,
 	})
 }
@@ -380,7 +380,7 @@ func (s *Server) registerBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, now := r.Context(), s.now()
 	if s.moved(r) {
-		writeError(w, http.StatusConflict, "prulights has moved to "+s.cfg.BaseURL)
+		writeError(w, http.StatusConflict, "pruhue has moved to "+s.cfg.BaseURL)
 		return
 	}
 	var inv store.Invite
@@ -485,7 +485,7 @@ func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if s.moved(r) {
-		writeError(w, http.StatusConflict, "prulights has moved to "+s.cfg.BaseURL)
+		writeError(w, http.StatusConflict, "pruhue has moved to "+s.cfg.BaseURL)
 		return
 	}
 	cred, err := s.wa.FinishRegistration(user, cer.session, r)

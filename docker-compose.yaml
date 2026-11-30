@@ -2,11 +2,11 @@
 # this container over the shared docker network; see deploy/RUNBOOK.md.
 services:
   prulights:
-    image: evanofslack/prulights:latest
+    image: evanofslack/pruhue:latest
     container_name: prulights
     restart: unless-stopped
     environment:
-      BASE_URL: ${BASE_URL:-https://prulights.evanslack.dev}
+      BASE_URL: ${BASE_URL:-https://pruhue.com}
       # the old address while people move their passkeys (RUNBOOK: Moving to a new domain)
       MOVED_FROM: ${MOVED_FROM:-}
       TRUST_PROXY: "true"

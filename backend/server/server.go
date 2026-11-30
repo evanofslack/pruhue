@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/store"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-webauthn/webauthn/webauthn"

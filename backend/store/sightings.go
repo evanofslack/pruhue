@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Sighting is one person seeing the crown on one night.

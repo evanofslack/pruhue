@@ -1,11 +1,11 @@
-// Command prulights runs the server and its maintenance tasks.
+// Command pruhue runs the server and its maintenance tasks.
 //
-//	prulights [serve]                 run the api, web app and scraper
-//	prulights scrape [flags]          check the source pages once
-//	prulights backfill                fetch and apply every source page
-//	prulights frame new|config        prepare a frame for flashing
-//	prulights seed [flags]            fill a dev database with made-up sightings
-//	prulights clue [-cutoffs]         rank nights for clue par, print its spread
+//	pruhue [serve]                 run the api, web app and scraper
+//	pruhue scrape [flags]          check the source pages once
+//	pruhue backfill                fetch and apply every source page
+//	pruhue frame new|config        prepare a frame for flashing
+//	pruhue seed [flags]            fill a dev database with made-up sightings
+//	pruhue clue [-cutoffs]         rank nights for clue par, print its spread
 package main
 
 import (
@@ -21,11 +21,11 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/history"
-	"github.com/evanofslack/prulights/scrape"
-	"github.com/evanofslack/prulights/server"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/history"
+	"github.com/evanofslack/pruhue/scrape"
+	"github.com/evanofslack/pruhue/server"
+	"github.com/evanofslack/pruhue/store"
 	"github.com/joho/godotenv"
 )
 
@@ -80,7 +80,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, `usage: prulights <command>
+	fmt.Fprintln(os.Stderr, `usage: pruhue <command>
 
 commands:
   serve      run the api, web app and scraper (default)

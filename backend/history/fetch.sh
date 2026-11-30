@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p pages
-ua="prulights-history/1.0"
+ua="pruhue-history/1.0"
 jq -r '.[] | "\(.snapshot) \(.url)"' manifest.json | while read -r ts url; do
     page=$(basename "$url")
     out="pages/$page-$ts.html.gz"

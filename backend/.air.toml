@@ -3,8 +3,8 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-cmd = "go build -o ./tmp/prulights ./cmd/prulights"
-entrypoint = ["./tmp/prulights", "serve"]
+cmd = "go build -o ./tmp/pruhue ./cmd/pruhue"
+entrypoint = ["./tmp/pruhue", "serve"]
 include_ext = ["go", "sql", "yaml", "png", "ttf"]
 exclude_dir = ["tmp", "testdata"]
 delay = 300

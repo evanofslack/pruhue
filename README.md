@@ -1,22 +1,22 @@
-# prulights
+# pruhue
 
 What color is the Pru tonight?
 
-prulights showcases the lights atop the Prudential Tower in Boston.
+pruhue showcases the lights atop the Prudential Tower in Boston.
 
 - Go server scrapes the schedule and serves it as a public API.
 - Next.js app shows tonight's colors, upcoming schedule, and lets users sign in to track what they've seen.
 
 ## demo
 
-<https://prulights.evanslack.dev>
+<https://pruhue.com>
 
 ## api
 
-The API is open and needs no key. Docs are at <https://prulights.evanslack.dev/docs>.
+The API is open and needs no key. Docs are at <https://pruhue.com/docs>.
 
 ```bash
-curl https://prulights.evanslack.dev/api/v1/tonight
+curl https://pruhue.com/api/v1/tonight
 ```
 
 There is also a calendar feed at `/api/v1/calendar.ics`.
@@ -26,7 +26,7 @@ There is also a calendar feed at `/api/v1/calendar.ics`.
 Run the prebuilt container. The schedule is kept in sqlite under `/data`:
 
 ```bash
-docker run -p 8080:8080 -v prulights:/data evanofslack/prulights:latest
+docker run -p 8080:8080 -v pruhue:/data evanofslack/pruhue:latest
 ```
 
 ## development

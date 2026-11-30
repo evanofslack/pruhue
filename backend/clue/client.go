@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Ranker orders the palette for a night, most likely first, and says which

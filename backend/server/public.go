@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
 )
@@ -26,7 +26,7 @@ const (
 	// upcomingNights is how many nights after tonight /tonight includes.
 	upcomingNights = 7
 	// attribution credits the source on every response that needs it.
-	attribution = "Schedule from the Prudential Center (prudentialcenter.com). prulights is not affiliated with the Prudential Center, BXP or Prudential Financial."
+	attribution = "Schedule from the Prudential Center (prudentialcenter.com). pruhue is not affiliated with the Prudential Center, BXP or Prudential Financial."
 )
 
 // mountPublic adds the open, read-only api: no login, rate limited per
@@ -293,7 +293,7 @@ func (s *Server) getCalendar(w http.ResponseWriter, r *http.Request) {
 	line := func(s string) { b.WriteString(foldICS(s) + "\r\n") }
 	line("BEGIN:VCALENDAR")
 	line("VERSION:2.0")
-	line("PRODID:-//prulights//Pru tower lights//EN")
+	line("PRODID:-//pruhue//Pru tower lights//EN")
 	line("CALSCALE:GREGORIAN")
 	line("METHOD:PUBLISH")
 	line("X-WR-CALNAME:Pru tower lights")

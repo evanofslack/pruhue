@@ -3,7 +3,7 @@ package server
 import (
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Bodies for frames (the device api under /api/device/v1, which the emulator

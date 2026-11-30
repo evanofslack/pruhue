@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // newTestServer builds a server on an in-memory store with a tiny static dir.

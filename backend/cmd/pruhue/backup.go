@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/evanofslack/prulights/config"
+	"github.com/evanofslack/pruhue/config"
 )
 
 // backupCmd writes a consistent copy of the database, safe while the server

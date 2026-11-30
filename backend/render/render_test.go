@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden PNGs in testdata/golden")

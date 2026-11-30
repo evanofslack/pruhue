@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 	"github.com/go-chi/chi/v5"
 	"go.yaml.in/yaml/v3"
 )

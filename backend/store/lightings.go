@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // timeLayout is how times are stored: RFC 3339 in UTC, which sorts as text.

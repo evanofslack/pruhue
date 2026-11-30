@@ -1,11 +1,11 @@
 # go tool tygo generate (just types): the api types for the web client
 packages:
-  - path: "github.com/evanofslack/prulights/schedule"
+  - path: "github.com/evanofslack/pruhue/schedule"
     output_path: "../web/interfaces/schedule.ts"
     include_files: [palette.go, schedule.go]
     type_mappings:
       time.Time: "string"
-  - path: "github.com/evanofslack/prulights/server"
+  - path: "github.com/evanofslack/pruhue/server"
     output_path: "../web/interfaces/api.ts"
     include_files: [apitypes.go, authtypes.go, sightingtypes.go, prudletypes.go, devicetypes.go, devrender.go]
     frontmatter: |

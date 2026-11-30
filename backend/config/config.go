@@ -16,7 +16,7 @@ type Config struct {
 	StaticDir    string // STATIC_DIR: the web app's static export
 	DatabasePath string // DATABASE_PATH: the sqlite file
 	MetricsAddr  string // METRICS_ADDR: where /metrics is served, empty for off; never the public port
-	BaseURL      string // BASE_URL: the public origin, e.g. https://prulights.evanslack.dev
+	BaseURL      string // BASE_URL: the public origin, e.g. https://pruhue.com
 	TrustProxy   bool   // TRUST_PROXY: take the client address from CF-Connecting-IP / X-Forwarded-For
 	Dev          bool   // DEV: dev-only routes and relaxed origins
 	// DevNow (DEV_NOW, RFC3339, only with DEV) starts the server's clock at a

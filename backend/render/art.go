@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // The art: the Prudential Tower as pixel art, drawn in code so the night's

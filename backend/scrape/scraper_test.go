@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // fakeSite serves the saved pages and a sitemap pointing at them, with ETags.

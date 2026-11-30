@@ -3,7 +3,7 @@ package server
 import (
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Bodies for sightings and the admin page. Signed in only; not in the public

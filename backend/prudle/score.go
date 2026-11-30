@@ -3,7 +3,7 @@ package prudle
 import (
 	"slices"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Scoring. Each night is Easy, Medium or Hard by its par, worth 10, 20 or 30.

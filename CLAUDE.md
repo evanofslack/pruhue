@@ -1,13 +1,18 @@
-# prulights
+# pruhue
 
 What color is the Pru tonight? A Go server (`backend/`) that scrapes the Prudential Tower lighting schedule
 and serves a public API, plus a Next.js static web app (`web/`) and server-drawn e-ink frame images. Design
-is in `plans/prulights.md`, build plan in `plans/build.md`.
+is in `plans/pruhue.md`, build plan in `plans/build.md`.
+
+It was called prulights (at prulights.evanslack.dev). Names that live in browsers, frames and on the VPS keep
+the old name on purpose: the `prulights_session` cookie, `prulights.*` localStorage keys, the `prulights.db`
+file, the compose service/volume and `~/prulights`, frame SSIDs `prulights-XXXX`, `prulights_*` metrics and
+ICS UIDs. Don't rename them without a migration.
 
 ## Commands
 - Dev: `just start` (go on :8080 with hot reload, next on :3000 passing `/api` through to go).
   `just serve` runs the production-like build on :8080. `just` lists all recipes.
-- Prod backups: `VPS=user@host just backup` (`prulights backup -out FILE`, sqlite `VACUUM INTO`; never copy the
+- Prod backups: `VPS=user@host just backup` (`pruhue backup -out FILE`, sqlite `VACUUM INTO`; never copy the
   live file, see `deploy/RUNBOOK.md`).
 - `just check` runs exactly what CI runs:
   - Backend (from `backend/`): `gofmt -l .` (must be empty), `go vet ./...`, `./types-current.sh`,
@@ -129,7 +134,7 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
 - `render.Render` holds a lock: the cached font faces aren't safe to share between goroutines.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
   with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
-  ignored; never an admin; `GET /auth/signup` says whether it's open). `prulights invite
+  ignored; never an admin; `GET /auth/signup` says whether it's open). `pruhue invite
   [-admin] [-for-user NAME]` / `just invite` makes a link + terminal QR; `-for-user` adds a passkey to
   that person (recovery). Session = random token in the HttpOnly `prulights_session` cookie, sha256 in
   `sessions`, 1 year, slid forward daily. Writes under `/api/v1` need an `Origin` in `RP_ORIGINS` and a
@@ -142,7 +147,7 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   /auth/move` makes a 15-minute `ForUser` invite on `BASE_URL`, so the invite page adds a new-domain
   passkey to the same account. e2e `move.mjs` (its own server on :8096, `old.localhost` as the old
   host). Steps in `deploy/RUNBOOK.md`.
-- `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/prulights/seed.go`) fills the
+- `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
   half, the rest a few), with some reactions and replies on the notes.
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just
@@ -230,8 +235,8 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   (signed in; signed out it offers sign in or `/join`), or from an admin: `PUT /admin/devices/{id}/owner`
   (`AssignDevice`; moving it resets name and settings), `DELETE` sends it back to setup (`ReleaseDevice`).
   The family's way: they sign up with the family code, you give them the frame later. Admins prepare
-  frames (`POST /admin/devices` with optional `for_user_id`, or `prulights frame new [-for-user NAME]`)
-  as a config v1 json; `prulights frame config` / `just frame-config` adds Wi-Fi locally (never sent to the server)
+  frames (`POST /admin/devices` with optional `for_user_id`, or `pruhue frame new [-for-user NAME]`)
+  as a config v1 json; `pruhue frame config` / `just frame-config` adds Wi-Fi locally (never sent to the server)
   and writes the SD card files. The frame's contract is `plans/firmware.md`.
 - Emulator device mode (`/emulator?mode=device`, `app/emulator/Device.tsx`, `lib/frame.ts`) is a virtual
   frame on the real device api: it keeps its token, hotspot and known networks in localStorage (or loads a
