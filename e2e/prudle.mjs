@@ -103,6 +103,8 @@ await opal.click("text=Whole board");
 await opal.waitForSelector('[aria-label="Prudle leaderboard"]');
 const board = await opal.locator('[aria-label="Prudle leaderboard"]').textContent();
 check("the whole board lists Wren and Opal", board.includes("Wren") && board.includes("You"), board);
+check("the board has a cell for Wren's night", (await opal.locator('[aria-label="Prudle leaderboard"] button[aria-label*="December 10: Won"]').count()) > 0);
+check("the board shows tiers as chips, not letters", (await opal.locator("text=How ranking works").count()) === 1);
 await shot(opal, "prudle-leaderboard");
 
 // Opal turns Prudle off: the rest of December shows

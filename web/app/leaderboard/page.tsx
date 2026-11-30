@@ -4,30 +4,27 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, Skeleton } from "@mantine/core";
-import type { PrudleBoardGame, PrudleBoardNight, PrudleLeaderboard, PrudleStanding } from "@/interfaces/api";
+import type { PrudleBoardNight, PrudleLeaderboard, PrudleStanding } from "@/interfaces/api";
 import { useAuth } from "@/lib/auth";
 import { dayOfMonth, longDate } from "@/lib/format";
-import { type Tier, TIER_WORD, ordinal } from "@/lib/prudle";
+import { type Tier, TIER_WORD, WORTH, ordinal } from "@/lib/prudle";
 import { Name, Score, useLeaderboard } from "@/components/Standings";
 import { ErrorNote, Shell } from "@/components/Shell";
+import { TierChip } from "@/components/PrudleBits";
+import { NightCell, PrudleMonth, TIER_BAR, useNightSheet } from "@/components/PrudleMonth";
 
 // /leaderboard?year= is December's Prudle board in full, members only. On a
-// phone a ranked list (tap a person for their nights); on a computer a grid
-// of people by nights. A night shows once it's open to you: past nights, and
-// tonight once your own game is over.
-
-const STATUS: Record<string, string> = { won: "got it", lost: "out of guesses", passed: "peeked" };
-
-function points(g: PrudleBoardGame | undefined): string {
-    if (!g) return "–";
-    return `${g.called_it ? "★ " : ""}${g.points}`;
-}
+// phone a ranked list (tap a person for their month); on a computer each
+// person's nights as a row of small cells, a gap between weeks. A night shows
+// once it's open to you: past nights, and tonight once your own game is over.
+// A cell opens that game.
 
 function Board() {
     const { me } = useAuth();
     const q = useSearchParams().get("year");
     const year = q && /^\d{4}$/.test(q) ? Number(q) : undefined;
     const { data, error, reload } = useLeaderboard(year, !!me);
+    const { show, sheet } = useNightSheet(data?.nights ?? []);
     if (me === undefined) return <Skeleton height={400} radius="lg" />;
     if (me === null) {
         return (
@@ -43,12 +40,9 @@ function Board() {
     if (!data) return <Skeleton height={400} radius="lg" />;
     return (
         <section aria-label="Prudle leaderboard" className="flex flex-col gap-6">
-            <header className="flex flex-col gap-1">
+            <header className="flex flex-col gap-3">
                 <h1 className="text-3xl font-bold">Prudle, December {data.year}</h1>
-                <p className="text-lg text-muted">
-                    Points for each night, a missed night 0. Ties go to fewer wrong colors, then more ★ Called
-                    its.
-                </p>
+                <Legend />
             </header>
             {data.people.length === 0 ? (
                 <p className="rounded-xl bg-panel p-4 text-lg text-muted">
@@ -58,16 +52,55 @@ function Board() {
                 </p>
             ) : (
                 <>
-                    <List data={data} />
-                    <Grid data={data} />
+                    <List data={data} onOpen={show} />
+                    <Grid data={data} onOpen={show} />
                 </>
             )}
+            {sheet}
         </section>
     );
 }
 
-// List is the phone's: ranked, a person opens to their nights.
-function List({ data }: { data: PrudleLeaderboard }) {
+// Legend is what a night is worth, in chips, and what changes it; the
+// tie-break waits behind a quiet toggle.
+function Legend() {
+    const [open, setOpen] = useState(false);
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+                {(Object.keys(WORTH) as Tier[]).map((t) => (
+                    <TierChip key={t} tier={t} worth={WORTH[t]} />
+                ))}
+            </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-lg text-muted">
+                <li>−2 a wrong color</li>
+                <li>
+                    <span className="text-close">★</span> right first guess +20%
+                </li>
+            </ul>
+            <button
+                type="button"
+                className="inline-flex min-h-11 items-center self-start text-muted underline-offset-4 hover:text-fg hover:underline"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                How ranking works
+            </button>
+            {open && (
+                <ul className="flex list-disc flex-col gap-1 pl-6 text-lg">
+                    <li>Most points wins. A night you miss is 0.</li>
+                    <li>A tie goes to fewer wrong colors.</li>
+                    <li>Still tied: more ★ Called its.</li>
+                </ul>
+            )}
+        </div>
+    );
+}
+
+type Open = (date: string, p: PrudleStanding) => void;
+
+// List is the phone's: ranked, a person opens to their month.
+function List({ data, onOpen }: { data: PrudleLeaderboard; onOpen: Open }) {
     const [open, setOpen] = useState<number>();
     return (
         <ol className="flex flex-col divide-y divide-line rounded-xl bg-panel lg:hidden">
@@ -83,68 +116,87 @@ function List({ data }: { data: PrudleLeaderboard }) {
                         <span className="min-w-0 flex-1 truncate font-bold">{p.mine ? "You" : p.name}</span>
                         <Score p={p} />
                     </button>
-                    {open === p.user_id && <Nights p={p} nights={data.nights} />}
+                    {open === p.user_id && (
+                        <div className="flex flex-col gap-3 px-4 pb-4">
+                            <Stats p={p} />
+                            <PrudleMonth
+                                year={data.year}
+                                standing={p}
+                                nights={data.nights}
+                                onOpen={(d) => onOpen(d, p)}
+                            />
+                        </div>
+                    )}
                 </li>
             ))}
         </ol>
     );
 }
 
-function Nights({ p, nights }: { p: PrudleStanding; nights: PrudleBoardNight[] }) {
-    const games = new Map(p.nights.map((g) => [g.date, g]));
+// Stats is a person's month in a line: wins, Called its, streak, their page.
+function Stats({ p }: { p: PrudleStanding }) {
     return (
-        <div className="flex flex-col gap-3 px-4 pb-4">
-            <p className="text-muted">
-                {p.wins} won · {p.played} played
-                {p.called_its > 0 && ` · ★ ${p.called_its}`}
-                {p.streak > 0 && ` · ${p.streak} in a row`}
-                {!p.mine && (
-                    <>
-                        {" · "}
-                        <Name p={p} />
-                    </>
-                )}
-            </p>
-            <ul className="flex flex-col gap-1">
-                {[...nights].reverse().map((n) => {
-                    const g = games.get(n.date);
-                    return (
-                        <li key={n.date} className="flex items-baseline gap-3">
-                            <span className="min-w-0 flex-1">
-                                {longDate(n.date)}
-                                <span className="text-muted">
-                                    {" · "}
-                                    {TIER_WORD[n.tier as Tier] ?? n.tier}
-                                    {g ? ` · ${STATUS[g.status]}` : " · missed"}
-                                </span>
-                            </span>
-                            <span className="font-bold">{points(g)}</span>
-                        </li>
-                    );
-                })}
-            </ul>
-        </div>
+        <p className="text-muted">
+            {p.wins} won of {p.played}
+            {p.called_its > 0 && (
+                <>
+                    {" · "}
+                    <span className="text-close">★</span> {p.called_its}
+                </>
+            )}
+            {p.streak > 0 && ` · ${p.streak} in a row`}
+            {!p.mine && (
+                <>
+                    {" · "}
+                    <Name p={p} />
+                </>
+            )}
+        </p>
     );
 }
 
-// Grid is the computer's: people by nights.
-function Grid({ data }: { data: PrudleLeaderboard }) {
+// weeks splits the nights where a week starts (Sunday), for the gaps.
+function weeks(nights: PrudleBoardNight[]): PrudleBoardNight[][] {
+    const out: PrudleBoardNight[][] = [];
+    for (const n of nights) {
+        const sunday = new Date(`${n.date}T12:00:00Z`).getUTCDay() === 0;
+        if (!out.length || sunday) out.push([]);
+        out[out.length - 1].push(n);
+    }
+    return out;
+}
+
+// Grid is the computer's: a person a row, a cell a night.
+function Grid({ data, onOpen }: { data: PrudleLeaderboard; onOpen: Open }) {
+    const ws = weeks(data.nights);
     return (
-        <div className="hidden overflow-x-auto rounded-xl bg-panel lg:block">
-            <table className="w-full border-collapse text-left">
+        <div className="hidden overflow-x-auto rounded-xl bg-panel p-4 lg:block">
+            <table className="border-separate border-spacing-y-1.5 text-left">
                 <thead>
-                    <tr className="border-b border-line text-sm text-muted">
-                        <th className="px-3 py-2 font-normal">Rank</th>
-                        <th className="px-3 py-2 font-normal">Name</th>
-                        <th className="px-3 py-2 font-normal">Points</th>
-                        {data.nights.map((n) => (
-                            <th
-                                key={n.date}
-                                className="px-2 py-2 text-center font-normal"
-                                title={`${longDate(n.date)}: ${TIER_WORD[n.tier as Tier] ?? n.tier}, worth ${n.worth}`}
-                            >
-                                <span className="block text-base text-fg">{dayOfMonth(n.date)}</span>
-                                {(TIER_WORD[n.tier as Tier] ?? n.tier).slice(0, 1)}
+                    <tr className="text-sm text-muted">
+                        <th className="pr-3 font-normal">
+                            <span className="sr-only">Rank</span>
+                        </th>
+                        <th className="pr-4 font-normal">
+                            <span className="sr-only">Name</span>
+                        </th>
+                        <th className="pr-6 font-normal">Points</th>
+                        {ws.map((w, i) => (
+                            <th key={i} className="pr-3 font-normal">
+                                <div className="flex gap-0.5">
+                                    {w.map((n) => (
+                                        <span
+                                            key={n.date}
+                                            className="flex w-7 flex-col items-center gap-0.5"
+                                            title={`${longDate(n.date)}: ${TIER_WORD[n.tier as Tier] ?? n.tier}, worth ${n.worth}`}
+                                        >
+                                            <span className="text-fg">{dayOfMonth(n.date)}</span>
+                                            <span
+                                                className={`h-[3px] w-5 rounded-full ${TIER_BAR[n.tier as Tier] ?? ""}`}
+                                            />
+                                        </span>
+                                    ))}
+                                </div>
                             </th>
                         ))}
                     </tr>
@@ -153,26 +205,28 @@ function Grid({ data }: { data: PrudleLeaderboard }) {
                     {data.people.map((p) => {
                         const games = new Map(p.nights.map((g) => [g.date, g]));
                         return (
-                            <tr key={p.user_id} className="border-b border-line last:border-0">
-                                <td className="px-3 py-2 text-muted">{ordinal(p.rank)}</td>
-                                <td className="px-3 py-2 whitespace-nowrap">
+                            <tr key={p.user_id} className="text-lg">
+                                <td className="pr-3 text-muted">{ordinal(p.rank)}</td>
+                                <td className="max-w-48 truncate pr-4 whitespace-nowrap">
                                     <Name p={p} />
                                 </td>
-                                <td className="px-3 py-2 whitespace-nowrap">
+                                <td className="pr-6">
                                     <Score p={p} />
                                 </td>
-                                {data.nights.map((n) => {
-                                    const g = games.get(n.date);
-                                    return (
-                                        <td
-                                            key={n.date}
-                                            className={`px-2 py-2 text-center whitespace-nowrap ${g ? "" : "text-subtle"}`}
-                                            title={g ? STATUS[g.status] : "missed"}
-                                        >
-                                            {points(g)}
-                                        </td>
-                                    );
-                                })}
+                                {ws.map((w, i) => (
+                                    <td key={i} className="pr-3">
+                                        <div className="flex gap-0.5">
+                                            {w.map((n) => (
+                                                <NightCell
+                                                    key={n.date}
+                                                    night={n}
+                                                    game={games.get(n.date)}
+                                                    onOpen={() => onOpen(n.date, p)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </td>
+                                ))}
                             </tr>
                         );
                     })}
