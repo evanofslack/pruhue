@@ -151,6 +151,30 @@ type Person struct {
 	PrudleStreak int `json:"prudle_streak"`
 }
 
+// ActivityItem is one thing someone did that concerns you: a reaction or
+// reply on your sighting (OwnerID is you), or a reply after yours under
+// someone else's.
+type ActivityItem struct {
+	Kind      string        `json:"kind" tstype:"'reaction' | 'reply' | 'thread_reply'"`
+	Date      schedule.Date `json:"date"`
+	OwnerID   int64         `json:"owner_id"`
+	OwnerName string        `json:"owner_name"`
+	ByID      int64         `json:"by_id"`
+	ByName    string        `json:"by_name"`
+	// Emoji is a reaction's key; Body is a reply's words.
+	Emoji  string    `json:"emoji,omitempty"`
+	Body   string    `json:"body,omitempty"`
+	At     time.Time `json:"at"`
+	Unread bool      `json:"unread"`
+}
+
+// ActivityResponse is GET /api/v1/me/activity: the latest 30, newest first,
+// and how many came since POST /api/v1/me/activity/seen.
+type ActivityResponse struct {
+	Unread int            `json:"unread"`
+	Items  []ActivityItem `json:"items"`
+}
+
 // OverrideBody is PUT /api/v1/admin/overrides/{date}: a correction to a night.
 type OverrideBody struct {
 	Colors   []schedule.ColorKey `json:"colors"`

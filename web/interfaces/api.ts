@@ -734,6 +734,34 @@ export interface Person {
   prudle_streak: number /* int */;
 }
 /**
+ * ActivityItem is one thing someone did that concerns you: a reaction or
+ * reply on your sighting (OwnerID is you), or a reply after yours under
+ * someone else's.
+ */
+export interface ActivityItem {
+  kind: 'reaction' | 'reply' | 'thread_reply';
+  date: schedule.Date;
+  owner_id: number /* int64 */;
+  owner_name: string;
+  by_id: number /* int64 */;
+  by_name: string;
+  /**
+   * Emoji is a reaction's key; Body is a reply's words.
+   */
+  emoji?: string;
+  body?: string;
+  at: string;
+  unread: boolean;
+}
+/**
+ * ActivityResponse is GET /api/v1/me/activity: the latest 30, newest first,
+ * and how many came since POST /api/v1/me/activity/seen.
+ */
+export interface ActivityResponse {
+  unread: number /* int */;
+  items: ActivityItem[];
+}
+/**
  * OverrideBody is PUT /api/v1/admin/overrides/{date}: a correction to a night.
  */
 export interface OverrideBody {

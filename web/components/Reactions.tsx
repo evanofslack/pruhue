@@ -24,7 +24,7 @@ import { swatch } from "./Prudle";
 
 let kindsPromise: Promise<ReactionKind[]> | undefined;
 
-function useKinds(): ReactionKind[] {
+export function useKinds(): ReactionKind[] {
     const [kinds, setKinds] = useState<ReactionKind[]>([]);
     useEffect(() => {
         kindsPromise ??= api<ReactionKinds>("/reactions")
@@ -40,7 +40,7 @@ function useKinds(): ReactionKind[] {
 
 const isColor = (key: string) => key.startsWith("c:");
 
-function Glyph({ kind, hidden, big }: { kind: ReactionKind; hidden?: boolean; big?: boolean }) {
+export function Glyph({ kind, hidden, big }: { kind: ReactionKind; hidden?: boolean; big?: boolean }) {
     const palette = usePalette();
     if (kind.emoji) {
         return (

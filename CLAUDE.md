@@ -127,7 +127,7 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   stay out of `openapi.yaml` (`isPrivateRoute` in `public_test.go`).
 - `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/prulights/seed.go`) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
-  half, the rest a few).
+  half, the rest a few), with some reactions and replies on the notes.
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just
   e2e` sets `BASE_URL=http://localhost:8099` so passkeys accept that origin, and `BIN` for invites.
   The e2e scripts run in parallel against one db and names are unique, so each script signs up its own names.
@@ -146,6 +146,11 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   cascades with it), members only, any night: `POST /sightings/{date}/{user_id}/comments`, `PUT|DELETE
   /me/comments/{id}` (your own), `DELETE /admin/comments/{id}`. 280 characters like notes. Each `Sighting` carries
   `comments`; the panel shows the last two and "N more". Edit/Delete are `Action`s (`components/Action.tsx`).
+- Activity (`server/activity.go`, `components/Activity.tsx`): the header's bell, signed in only. `GET /me/activity`
+  is the latest 30 reactions and replies on your sightings plus replies after yours under someone else's
+  (`thread_reply`), worked out from those tables (no event table, so take-backs drop out); `unread` counts what
+  came after `users.activity_seen_at`, set by `POST /me/activity/seen` when the bell opens. Items open
+  `/night?d=…#s-{owner_id}` (SawIt scrolls to it like `#note`). No push or email.
 - Reports (`server/reports.go`, `components/Report.tsx`): "Colors wrong?" under a night, members only, one per
   person per night, for the week before tonight and any night after (`canReport`). They change nothing on their
   own: `/admin/reports/{date}/accept` writes an override (picked colors, the night keeps its cause) and closes

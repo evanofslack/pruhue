@@ -89,12 +89,14 @@ function Members({ date }: { date: string }) {
 
     useEffect(() => setNote(mine?.note ?? ""), [mine?.note, date]);
 
-    // a calendar night with your note links here as #note: bring it into view
-    // once it's there (too late for the browser to follow the hash itself)
+    // a calendar night with your note links here as #note, and the bell to
+    // someone's sighting as #s-{user_id}: bring it into view once it's there
+    // (too late for the browser to follow the hash itself)
     const loaded = data?.date === date;
     useEffect(() => {
-        if (loaded && location.hash === "#note") {
-            document.getElementById("note")?.scrollIntoView({ block: "center" });
+        const id = location.hash.slice(1);
+        if (loaded && (id === "note" || id.startsWith("s-"))) {
+            document.getElementById(id)?.scrollIntoView({ block: "center" });
         }
     }, [loaded]);
 
@@ -157,7 +159,7 @@ function Members({ date }: { date: string }) {
                 </Button>
             )}
             {mine && (
-                <div className="flex flex-col gap-3">
+                <div id={`s-${mine.user_id}`} className="flex scroll-mt-4 flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <span className="inline-flex shrink-0 items-center gap-1.5 text-lg font-bold text-accent">
                             <IconCheck size={20} /> You saw it

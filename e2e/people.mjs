@@ -1,5 +1,5 @@
 // People and what they say to each other: Iris logs a night with a note, Otto
-// finds her row under it, reacts and replies (Iris answers, and is warned before undoing it), opens her page from her name and sees her
+// finds her row under it, reacts and replies (Iris's bell shows it, she answers, and is warned before undoing it), opens her page from her name and sees her
 // night there; Iris finds her own page from the menu.
 import { execFileSync } from "node:child_process";
 import { URL, btn, check, finish, launch, open, shot } from "./lib.mjs";
@@ -83,8 +83,22 @@ await replies.locator("text=(edited)").waitFor();
 check("he can fix it", (await replies.locator("li").first().textContent()).includes("Beautiful (edited)"));
 await shot(otto, "people-replies");
 
+// Iris's bell has a dot; it lists both and opens her night at them
+await iris.goto(URL);
+const bell = iris.locator('button[aria-label^="Activity"]');
+await iris.waitForSelector('button[aria-label="Activity, 2 new"]');
+check("Iris's bell says 2 new", true);
+await bell.click();
+const feed = iris.locator('[role=dialog] [aria-label="Activity"]');
+await feed.locator("li", { hasText: "Beautiful" }).waitFor();
+check("it lists Otto's reply and reaction", (await feed.locator("li").count()) === 2);
+await shot(iris, "people-activity");
+await feed.locator("li", { hasText: "Beautiful" }).click();
+await iris.waitForURL(/\/night\?d=.*#s-\d+/);
+await iris.waitForSelector('button[aria-label="Activity"]');
+check("opening it clears the dot", (await iris.locator("[data-unread]").count()) === 0);
+
 // Iris sees both; she answers; undoing the night warns it takes them too
-await iris.reload();
 await iris.locator('button[aria-label^="Sparkles:"]').waitFor();
 await iris.locator('[aria-label="Replies"] >> text=Beautiful').waitFor();
 await iris.locator(btn("Reply")).click();
