@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/evanofslack/prulights/schedule"
@@ -15,24 +16,51 @@ import (
 // crown's colors as blocks, and a few for the night. Members only, on any
 // night that has the sighting; they go when it does.
 
-// reactionKinds is the set, in the picker's order. A color's key is "c:" and
-// its palette key; the web draws it as a swatch.
-var reactionKinds = []ReactionKind{
-	{Key: "c:red", Color: schedule.Red, Name: "Red"},
-	{Key: "c:orange", Color: schedule.Orange, Name: "Orange"},
-	{Key: "c:gold", Color: schedule.Gold, Name: "Gold"},
-	{Key: "c:green", Color: schedule.Green, Name: "Green"},
-	{Key: "c:blue", Color: schedule.Blue, Name: "Blue"},
-	{Key: "c:purple", Color: schedule.Purple, Name: "Purple"},
-	{Key: "c:pink", Color: schedule.Pink, Name: "Pink"},
-	{Key: "c:white", Color: schedule.White, Name: "White"},
+// reactionKinds is the set, in the picker's order: every crown color (a
+// color's key is "c:" and its palette key; the web draws it as a swatch),
+// then the emoji.
+var reactionKinds = append(colorReactions(), []ReactionKind{
 	{Key: "sparkles", Emoji: "✨", Name: "Sparkles"},
 	{Key: "heart_eyes", Emoji: "😍", Name: "Love it"},
+	{Key: "star_struck", Emoji: "🤩", Name: "Wow"},
+	{Key: "wow", Emoji: "😮", Name: "Whoa"},
 	{Key: "eyes", Emoji: "👀", Name: "Saw it too"},
-	{Key: "moon", Emoji: "🌙", Name: "Moon"},
-	{Key: "tower", Emoji: "🗼", Name: "Tower"},
-	{Key: "tree", Emoji: "🎄", Name: "Tree"},
+	{Key: "heart", Emoji: "❤️", Name: "Heart"},
+	{Key: "fire", Emoji: "🔥", Name: "Fire"},
 	{Key: "clap", Emoji: "👏", Name: "Clap"},
+	{Key: "party", Emoji: "🎉", Name: "Party"},
+	{Key: "moon", Emoji: "🌙", Name: "Moon"},
+	{Key: "night", Emoji: "🌃", Name: "Night city"},
+	{Key: "glow", Emoji: "🌟", Name: "Glowing"},
+	{Key: "camera", Emoji: "📸", Name: "Picture"},
+	{Key: "tree", Emoji: "🎄", Name: "Tree"},
+}...)
+
+// spectrum is the order the colors sit in the picker.
+var spectrum = []schedule.ColorKey{
+	schedule.Red, schedule.Maroon, schedule.Orange, schedule.Gold, schedule.Yellow, schedule.Green, schedule.Teal,
+	schedule.Blue, schedule.Purple, schedule.Pink, schedule.White, schedule.Silver, schedule.Black, schedule.Rainbow,
+}
+
+// colorReactions is a reaction for every palette color, spectrum first, then
+// any color the spectrum doesn't place yet.
+func colorReactions() []ReactionKind {
+	colors := schedule.Palette()
+	slices.SortStableFunc(colors, func(a, b schedule.Color) int {
+		ia, ib := slices.Index(spectrum, a.Key), slices.Index(spectrum, b.Key)
+		if ia < 0 {
+			ia = len(spectrum)
+		}
+		if ib < 0 {
+			ib = len(spectrum)
+		}
+		return ia - ib
+	})
+	out := make([]ReactionKind, len(colors))
+	for i, c := range colors {
+		out[i] = ReactionKind{Key: "c:" + string(c.Key), Color: c.Key, Name: c.Label}
+	}
+	return out
 }
 
 func isReaction(key string) bool {

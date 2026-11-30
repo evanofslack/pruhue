@@ -40,11 +40,11 @@ function useKinds(): ReactionKind[] {
 
 const isColor = (key: string) => key.startsWith("c:");
 
-function Glyph({ kind, hidden }: { kind: ReactionKind; hidden?: boolean }) {
+function Glyph({ kind, hidden, big }: { kind: ReactionKind; hidden?: boolean; big?: boolean }) {
     const palette = usePalette();
     if (kind.emoji) {
         return (
-            <span className="text-xl leading-none" aria-hidden>
+            <span className={`leading-none ${big ? "text-[28px]" : "text-xl"}`} aria-hidden>
                 {kind.emoji}
             </span>
         );
@@ -52,7 +52,7 @@ function Glyph({ kind, hidden }: { kind: ReactionKind; hidden?: boolean }) {
     const c = kind.color ? palette?.get(kind.color) : undefined;
     return (
         <span
-            className="h-5 w-5 shrink-0 rounded-sm ring-1 ring-line"
+            className={`shrink-0 ring-1 ring-line ${big ? "h-8 w-8 rounded-md" : "h-5 w-5 rounded-sm"}`}
             style={{ background: hidden ? UNLIT : c && palette ? swatch(c, palette) : "var(--color-raised)" }}
             aria-hidden
         />
@@ -94,26 +94,35 @@ export function Reactions({
     };
 
     const offered = kinds.filter((k) => !(hidden && isColor(k.key)));
+    const cell = (k: ReactionKind) => {
+        const mine = reactions.some((r) => r.emoji === k.key && r.mine);
+        return (
+            <button
+                key={k.key}
+                type="button"
+                aria-label={k.name}
+                title={k.name}
+                aria-pressed={mine}
+                disabled={busy}
+                onClick={() => toggle(k.key, !mine)}
+                className={`flex h-11 w-11 items-center justify-center rounded-lg transition-transform hover:scale-110 active:scale-95 ${
+                    mine ? "ring-2 ring-accent" : ""
+                }`}
+            >
+                <Glyph kind={k} big />
+            </button>
+        );
+    };
+    const colors = offered.filter((k) => isColor(k.key));
     const picker = (
-        <div role="group" aria-label="Reactions" className="grid grid-cols-5 gap-2 sm:grid-cols-8">
-            {offered.map((k) => {
-                const mine = reactions.some((r) => r.emoji === k.key && r.mine);
-                return (
-                    <button
-                        key={k.key}
-                        type="button"
-                        aria-label={k.name}
-                        aria-pressed={mine}
-                        disabled={busy}
-                        onClick={() => toggle(k.key, !mine)}
-                        className={`flex h-12 items-center justify-center rounded-lg transition-colors hover:bg-panel ${
-                            mine ? "bg-panel ring-2 ring-accent" : "bg-raised"
-                        }`}
-                    >
-                        <Glyph kind={k} />
-                    </button>
-                );
-            })}
+        <div role="group" aria-label="Reactions" className="flex flex-col gap-2">
+            {colors.length > 0 && (
+                <div className="grid grid-cols-7 justify-items-center gap-1">{colors.map(cell)}</div>
+            )}
+            {colors.length > 0 && <hr className="border-line" />}
+            <div className="grid grid-cols-7 justify-items-center gap-1">
+                {offered.filter((k) => !isColor(k.key)).map(cell)}
+            </div>
         </div>
     );
     const add = (
@@ -121,7 +130,7 @@ export function Reactions({
             type="button"
             aria-label="Add a reaction"
             onClick={() => setOpen((o) => !o)}
-            className="inline-flex h-11 min-w-11 items-center justify-center rounded-full bg-raised px-3 text-muted transition-colors hover:text-fg"
+            className="inline-flex h-11 min-w-11 items-center justify-center rounded-full px-3 text-muted ring-1 ring-line transition-colors hover:text-fg"
         >
             <IconMoodPlus size={20} aria-hidden />
         </button>
@@ -148,7 +157,7 @@ export function Reactions({
                             disabled={busy || (veiled && !r.mine)}
                             onClick={() => toggle(r.emoji, !r.mine)}
                             className={`inline-flex h-11 items-center gap-1.5 rounded-full px-3 transition-colors ${
-                                r.mine ? "bg-panel ring-2 ring-accent" : "bg-raised hover:bg-panel"
+                                r.mine ? "ring-2 ring-accent" : "ring-1 ring-line hover:ring-muted"
                             }`}
                         >
                             <Glyph kind={k} hidden={veiled} />

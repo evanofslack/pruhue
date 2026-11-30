@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/evanofslack/prulights/schedule"
 )
 
 func TestReactions(t *testing.T) {
@@ -67,7 +69,15 @@ func TestReactions(t *testing.T) {
 	}
 
 	kinds := decodeAs[ReactionKinds](t, call(t, s, "GET", "/api/v1/reactions", "", evan).Body.Bytes())
-	if len(kinds.Kinds) != len(reactionKinds) || kinds.Kinds[0].Color == "" {
-		t.Errorf("kinds = %+v", kinds)
+	colors, emoji := 0, 0
+	for _, k := range kinds.Kinds {
+		if k.Color != "" {
+			colors++
+		} else {
+			emoji++
+		}
+	}
+	if colors != len(schedule.Palette()) || emoji != colors || kinds.Kinds[0].Key != "c:red" {
+		t.Errorf("kinds: %d colors, %d emoji, first %+v", colors, emoji, kinds.Kinds[0])
 	}
 }

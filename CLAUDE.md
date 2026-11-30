@@ -138,7 +138,7 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   (`/admin/overrides`) beat the scraped schedule. Embedded response structs use `tstype:",extends"` so
   tygo flattens them.
 - Reactions (`server/reactions.go`, `components/Reactions.tsx`): emoji on a sighting from a fixed set
-  (`reactionKinds`, served at `GET /reactions`; colors are `c:<palette key>` drawn as swatches), members only, any
+  (`reactionKinds`: every palette color as `c:<key>`, drawn as a swatch, then as many emoji; served at `GET /reactions`), members only, any
   night the sighting exists: `PUT|DELETE /sightings/{date}/{user_id}/reactions/{key}`. Each `Sighting` carries
   `reactions` (`addSocial`); they cascade with the sighting, so Undo warns first. On a Prudle-hidden night color
   reactions show unlit and aren't offered. The picker is a bottom `Drawer` on a phone, a `Popover` above.
