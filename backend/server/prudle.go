@@ -280,20 +280,22 @@ func turnsOf(ts []prudle.Turn) []PrudleTurn {
 	return out
 }
 
-// rowsOf is a game's guesses as marks only, good news first
-// (web/lib/prudle.ts's glyphs).
+// rowsOf is a game's guesses good news first (web/lib/prudle.ts's byMark),
+// as marks and as picks.
 func rowsOf(ts []prudle.Turn) []PrudleRow {
 	out := make([]PrudleRow, len(ts))
 	for i, t := range ts {
 		marks := []string{}
+		picks := []PrudlePick{}
 		for _, m := range []prudle.Mark{prudle.Hit, prudle.Close, prudle.Miss} {
 			for _, p := range t.Picks {
 				if p.Mark == m {
 					marks = append(marks, string(m))
+					picks = append(picks, PrudlePick{Key: p.Key, Mark: string(m), Carried: p.Carried})
 				}
 			}
 		}
-		out[i] = PrudleRow{Marks: marks, Size: t.Size, Count: string(t.Count)}
+		out[i] = PrudleRow{Marks: marks, Picks: picks, Size: t.Size, Count: string(t.Count)}
 	}
 	return out
 }

@@ -17,7 +17,8 @@ import { fullDate } from "@/lib/format";
 import { usePalette } from "@/lib/palette";
 import { type Played, type Saved, key, load, replay, save, scoreOf } from "@/lib/practice";
 import { MAX_PICKS, TRIES, guessError, lost, ordinal } from "@/lib/prudle";
-import { History, PrudleBoard, crown, swatch } from "@/components/Prudle";
+import { PrudleBoard, crown, swatch } from "@/components/Prudle";
+import { GuessRings } from "@/components/GuessRings";
 import { ResultHeading, ScoreReceipt } from "@/components/PrudleBits";
 import { PersonLink } from "@/components/PersonLink";
 import { ErrorNote, Shell } from "@/components/Shell";
@@ -348,7 +349,9 @@ function Result({
                 })}
             </ul>
             <ScoreReceipt score={score} status={status} />
-            {n > 0 && <History turns={game.turns} />}
+            {n > 0 && (
+                <GuessRings turns={game.turns} palette={palette} won={end === "won"} tries={TRIES} captions />
+            )}
             <Button size="xl" onClick={onNext} autoFocus>
                 {next}
             </Button>

@@ -31,15 +31,7 @@ export function Pips({ tier, size = 8 }: { tier: Tier; size?: number }) {
 }
 
 // TierChip is "●●○ Medium", and its worth when asked: "●●○ Medium 20".
-export function TierChip({
-    tier,
-    worth,
-    size = "md",
-}: {
-    tier: string;
-    worth?: number;
-    size?: "sm" | "md";
-}) {
+export function TierChip({ tier, worth, size = "md" }: { tier: string; worth?: number; size?: "sm" | "md" }) {
     const t = tier as Tier;
     const sm = size === "sm";
     return (
@@ -72,11 +64,23 @@ export const STATUS_WORD: Record<string, string> = { won: "Won", lost: "Out of g
 
 // ResultHeading is how a game ended in a word under a small label ("Prudle",
 // "Practice"), or the Called it chip alone when it was won in one.
-export function ResultHeading({ label, status, calledIt }: { label: string; status: string; calledIt: boolean }) {
+export function ResultHeading({
+    label,
+    status,
+    calledIt,
+}: {
+    label: string;
+    status: string;
+    calledIt: boolean;
+}) {
     return (
         <div className="flex flex-col items-start gap-1">
             <span className="text-sm text-muted">{label}</span>
-            {calledIt ? <CalledItChip /> : <p className="text-2xl font-bold">{STATUS_WORD[status] ?? status}</p>}
+            {calledIt ? (
+                <CalledItChip />
+            ) : (
+                <p className="text-2xl font-bold">{STATUS_WORD[status] ?? status}</p>
+            )}
         </div>
     );
 }
@@ -105,7 +109,9 @@ export function ScoreReceipt({ score, status }: { score: PrudleScore; status: "w
                         {l.kind === "called" && "★ "}
                         {l.label}
                     </dt>
-                    <dd className={`text-right ${l.kind === "called" ? "font-bold text-close" : ""}`}>{l.value}</dd>
+                    <dd className={`text-right ${l.kind === "called" ? "font-bold text-close" : ""}`}>
+                        {l.value}
+                    </dd>
                 </div>
             ))}
             <dt className="border-t border-line pt-2 font-bold">Points</dt>

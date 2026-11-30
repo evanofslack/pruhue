@@ -170,10 +170,10 @@ func TestPrudleNight(t *testing.T) {
 		!slices.Equal(n.Players[0].Rows[1].Marks, []string{"hit", "hit", "hit"}) {
 		t.Errorf("rows = %+v", n.Players[0].Rows)
 	}
-	for _, c := range []string{"blue", "pink", "gold", "green"} {
-		if strings.Contains(rec.Body.String(), c) {
-			t.Errorf("%s leaked: %s", c, rec.Body.String())
-		}
+	// open to Evan (he's seen the answer), so each guess comes with its colors
+	if got := n.Players[0].Rows[0].Picks; len(got) != 2 || got[0].Key != "blue" || got[0].Mark != "hit" ||
+		got[1].Key != "red" || got[1].Mark != "close" {
+		t.Errorf("picks = %+v", got)
 	}
 	if n := night(mom); n.Locked {
 		t.Error("Mom is done")

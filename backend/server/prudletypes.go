@@ -91,15 +91,17 @@ type PrudleSettings struct {
 	Off bool `json:"off"`
 }
 
-// PrudleRow is one guess as marks only, for sharing: the colors already
-// found, then the new ones good news first, and the count.
+// PrudleRow is one guess, good news first: its marks (for sharing, which
+// names no colors), the same picks with their colors (for drawing it; sent
+// only once the night is open to you, so you know the answer), and the count.
 type PrudleRow struct {
-	Marks []string `json:"marks"`
-	Size  int      `json:"size"`
-	Count string   `json:"count"`
+	Marks []string     `json:"marks"`
+	Picks []PrudlePick `json:"picks"`
+	Size  int          `json:"size"`
+	Count string       `json:"count"`
 }
 
-// PrudlePlayer is someone's finished game of a night, without its colors.
+// PrudlePlayer is someone's finished game of a night.
 type PrudlePlayer struct {
 	UserID   int64       `json:"user_id"`
 	Name     string      `json:"name"`

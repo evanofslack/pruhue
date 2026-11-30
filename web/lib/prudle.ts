@@ -111,21 +111,6 @@ export function countMark(t: Turn): string {
     return { fewer: "<", more: ">", exact: "=" }[t.count] + " " + t.size;
 }
 
-// countWords is what a turn's size said of the count, plainly: "1 is too
-// few", "3 is too many", "2 is right".
-export function countWords(t: Turn): string {
-    return `${t.size} is ` + { fewer: "too many", more: "too few", exact: "right" }[t.count];
-}
-
-// marksLabel is a turn's marks in words, for screen readers: "1 correct, 1 close".
-export function marksLabel(t: Turn): string {
-    const words: Record<Mark, string> = { hit: "correct", close: "close", miss: "wrong" };
-    return MARK_ORDER.map((m) => [m, t.picks.filter((p) => p.mark === m).length] as const)
-        .filter(([, n]) => n > 0)
-        .map(([m, n]) => `${n} ${words[m]}`)
-        .join(", ");
-}
-
 // glyphs is a turn as marks, good news first; it names no colors.
 export function glyphs(t: Turn): string {
     return byMark(t)
@@ -227,7 +212,9 @@ export interface ReceiptLine {
 // peek gives up the whole worth.
 export function receipt(s: PrudleScore, status: "won" | "lost" | "passed"): ReceiptLine[] {
     if (status !== "won") {
-        return [{ kind: "gone", label: status === "lost" ? "Out of guesses" : "Peeked", value: `−${s.worth}` }];
+        return [
+            { kind: "gone", label: status === "lost" ? "Out of guesses" : "Peeked", value: `−${s.worth}` },
+        ];
     }
     const lines: ReceiptLine[] = [];
     const cost = 2 * s.wrong;
@@ -247,6 +234,6 @@ export function receipt(s: PrudleScore, status: "won" | "lost" | "passed"): Rece
 // ordinal is 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st.
 export function ordinal(n: number): string {
     const teen = n % 100 >= 11 && n % 100 <= 13;
-    const end = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+    const end = teen ? "th" : (({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th");
     return `${n}${end}`;
 }
