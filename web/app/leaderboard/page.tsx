@@ -10,8 +10,8 @@ import { dayOfMonth, longDate } from "@/lib/format";
 import { type Tier, TIER_WORD, WORTH, ordinal } from "@/lib/prudle";
 import { Name, Score, useLeaderboard } from "@/components/Standings";
 import { ErrorNote, Shell } from "@/components/Shell";
-import { TierChip } from "@/components/PrudleBits";
-import { NightCell, PrudleMonth, TIER_BAR, useNightSheet } from "@/components/PrudleMonth";
+import { Pips, TierChip } from "@/components/PrudleBits";
+import { NightCell, PrudleMonth, Ramp, useNightSheet } from "@/components/PrudleMonth";
 
 // /leaderboard?year= is December's Prudle board in full, members only. On a
 // phone a ranked list (tap a person for their month); on a computer each
@@ -61,8 +61,8 @@ function Board() {
     );
 }
 
-// Legend is what a night is worth, in chips, and what changes it; the
-// tie-break waits behind a quiet toggle.
+// Legend is what a night is worth, in chips, what changes it, and the cells'
+// key; the tie-break waits behind a quiet toggle.
 function Legend() {
     const [open, setOpen] = useState(false);
     return (
@@ -72,19 +72,38 @@ function Legend() {
                     <TierChip key={t} tier={t} worth={WORTH[t]} />
                 ))}
             </div>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-lg text-muted">
-                <li>−2 a wrong color</li>
+            <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-muted">
+                <li>−2 per wrong color</li>
                 <li>
                     <span className="text-close">★</span> right first guess +20%
+                </li>
+                <li>
+                    <Ramp />
                 </li>
             </ul>
             <button
                 type="button"
-                className="inline-flex min-h-11 items-center self-start text-muted underline-offset-4 hover:text-fg hover:underline"
+                className="inline-flex min-h-11 items-center gap-1.5 self-start text-muted hover:text-fg"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
                 How ranking works
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    aria-hidden
+                    className={`transition-transform ${open ? "rotate-180" : ""}`}
+                >
+                    <path
+                        d="M4 6 L8 10 L12 6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
+                </svg>
             </button>
             {open && (
                 <ul className="flex list-disc flex-col gap-1 pl-6 text-lg">
@@ -191,9 +210,7 @@ function Grid({ data, onOpen }: { data: PrudleLeaderboard; onOpen: Open }) {
                                             title={`${longDate(n.date)}: ${TIER_WORD[n.tier as Tier] ?? n.tier}, worth ${n.worth}`}
                                         >
                                             <span className="text-fg">{dayOfMonth(n.date)}</span>
-                                            <span
-                                                className={`h-[3px] w-5 rounded-full ${TIER_BAR[n.tier as Tier] ?? ""}`}
-                                            />
+                                            <Pips tier={n.tier as Tier} size={6} />
                                         </span>
                                     ))}
                                 </div>

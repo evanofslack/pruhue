@@ -8,26 +8,22 @@ import type { PrudleBoardGame, PrudleBoardNight, PrudleNight, PrudleStanding } f
 import { useApi } from "@/lib/api";
 import { dayOfMonth, longDate } from "@/lib/format";
 import { usePalette } from "@/lib/palette";
-import type { Tier, Turn } from "@/lib/prudle";
+import type { Turn } from "@/lib/prudle";
 import { GuessRings } from "./GuessRings";
 import { STATUS_WORD, TierChip } from "./PrudleBits";
 
-// A December of Prudle as small square cells, one a night: shaded by how much
-// of the night's worth was won (none for a miss, an outline for 0), with the
-// points in it, ★ for Called it, and the night's tier as a bar along the
-// bottom. The leaderboard lines them up a person to a row; a person's month is
-// them as a calendar. A cell opens the night: the tier, the guesses as rings
-// and the points.
+// A December of Prudle as small square cells, one a night, brighter the more
+// of the night's worth was won: an outline for a game that scored 0, a dashed
+// one for a night missed. No numbers or marks in them (hover or tap for those);
+// the night's tier shows once, over the leaderboard's columns. The leaderboard
+// lines cells up a person to a row; a person's month is them as a calendar. A
+// cell opens the night: the tier, the guesses as rings and the points.
 
-export const TIER_BAR: Record<Tier, string> = { easy: "bg-easy", medium: "bg-medium", hard: "bg-hard" };
-
-// share is how much of the night's worth a game won, as one of 4 shades.
-function shade(g: PrudleBoardGame, worth: number): number {
-    if (g.points <= 0 || worth <= 0) return 0;
-    return Math.min(4, Math.max(1, Math.ceil((g.points / worth) * 4)));
+// glow is a cell's fill for a share of the night's worth (0 to 1).
+export function glow(share: number): string {
+    const mix = Math.round(22 + 70 * Math.min(1, Math.max(0, share)));
+    return `color-mix(in oklab, var(--color-accent) ${mix}%, var(--color-raised))`;
 }
-
-const MIX = [0, 28, 46, 64, 82];
 
 export function NightCell({
     night,
@@ -40,10 +36,10 @@ export function NightCell({
     big?: boolean;
     onOpen?: () => void;
 }) {
-    const s = game ? shade(game, night.worth) : 0;
+    const scored = !!game && game.points > 0 && night.worth > 0;
     const label = `${longDate(night.date)}: ${
         game
-            ? `${STATUS_WORD[game.status] ?? game.status}, ${game.points} points${game.called_it ? ", Called it" : ""}`
+            ? `${STATUS_WORD[game.status] ?? game.status}, ${game.points} of ${night.worth} points${game.called_it ? ", Called it" : ""}`
             : "missed"
     }`;
     return (
@@ -53,34 +49,36 @@ export function NightCell({
             disabled={!game || !onOpen}
             aria-label={label}
             title={label}
-            className={`relative flex items-center justify-center overflow-hidden rounded-md tabular-nums ${
-                big ? "aspect-square w-full text-base" : "h-7 w-7 text-xs"
-            } ${game ? "font-bold" : "border border-dashed border-line text-subtle"} ${
-                game && s === 0 ? "border border-line bg-raised text-muted" : ""
-            } ${s >= 3 ? "text-on-accent" : "text-fg"} ${onOpen && game ? "hover:ring-2 hover:ring-fg/40" : ""}`}
-            style={
-                s > 0
-                    ? {
-                          background: `color-mix(in oklab, var(--color-accent) ${MIX[s]}%, var(--color-raised))`,
-                      }
-                    : undefined
-            }
+            className={`relative rounded-md ${big ? "aspect-square w-full" : "h-7 w-7"} ${
+                !game ? "border border-dashed border-line" : scored ? "" : "border border-line bg-raised"
+            } ${onOpen && game ? "hover:ring-2 hover:ring-fg/50" : ""}`}
+            style={scored ? { background: glow(game.points / night.worth) } : undefined}
         >
             {big && (
-                <span className="absolute top-0.5 left-1 text-[0.7rem] leading-none font-normal opacity-80">
+                <span
+                    className={`absolute top-1 left-1.5 text-[0.75rem] leading-none ${
+                        scored && game.points / night.worth > 0.6 ? "text-on-accent" : "text-muted"
+                    }`}
+                >
                     {dayOfMonth(night.date)}
                 </span>
             )}
-            {game ? (
-                <span className={big ? "mt-1" : ""}>
-                    {game.called_it && "★"}
-                    {game.points}
-                </span>
-            ) : big ? null : (
-                "–"
-            )}
-            <span className={`absolute inset-x-0 bottom-0 h-[3px] ${TIER_BAR[night.tier as Tier] ?? ""}`} />
         </button>
+    );
+}
+
+// Ramp is the cells' key: dim to bright, few points to the night's worth.
+export function Ramp() {
+    return (
+        <span className="inline-flex items-center gap-2 text-muted">
+            fewer points
+            <span className="inline-flex gap-0.5" aria-hidden>
+                {[0.1, 0.35, 0.6, 0.85, 1].map((f) => (
+                    <span key={f} className="h-4 w-4 rounded" style={{ background: glow(f) }} />
+                ))}
+            </span>
+            more
+        </span>
     );
 }
 
