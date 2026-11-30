@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evanofslack/pruhue/history"
+	"github.com/evanofslack/pruhue/prudle"
 	"github.com/evanofslack/pruhue/schedule"
 	"github.com/evanofslack/pruhue/server"
 	"github.com/evanofslack/pruhue/store"
@@ -41,6 +43,10 @@ func TestSeed(t *testing.T) {
 	defer st.Close()
 	now := time.Date(2026, 11, 26, 22, 0, 0, 0, schedule.Boston)
 	tonight := schedule.Tonight(now)
+	// Dec 2024 and 2025, for Prudle games
+	if _, _, err := history.Apply(ctx, st, now); err != nil {
+		t.Fatal(err)
+	}
 
 	// someone real, whose own sightings stay out of their Lately
 	me, err := st.CreateUser(ctx, "Evan", now)
@@ -67,7 +73,37 @@ func TestSeed(t *testing.T) {
 		if i > 0 && s.Nights > first[0].Nights {
 			t.Errorf("%s (%d) logged more than %s (%d)", s.Name, s.Nights, first[0].Name, first[0].Nights)
 		}
+		if s.Games == 0 {
+			t.Errorf("%s played no Prudle", s.Name)
+		}
+		if i > 0 && s.Games > first[0].Games {
+			t.Errorf("%s (%d) played more Prudle than %s (%d)", s.Name, s.Games, first[0].Name, first[0].Games)
+		}
 	}
+	if first[0].Wins == 0 || first[0].Wins == first[0].Games {
+		t.Errorf("%s won %d of %d: want some of each", first[0].Name, first[0].Wins, first[0].Games)
+	}
+	// every game is finished, in a past December, and replays to its status
+	games, err := st.PrudleSeason(ctx, "2024-12-01", "2025-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	statuses := map[store.PrudleStatus]int{}
+	for _, g := range games {
+		statuses[g.Status]++
+		game, err := prudle.Replay(g.Answer, g.Guesses)
+		if err != nil {
+			t.Fatalf("%s %s: %v", g.Name, g.Date, err)
+		}
+		if !prudle.InSeason(g.Date) || game.Won != (g.Status == store.PrudleWon) ||
+			game.Lost() != (g.Status == store.PrudleLost) || g.FinishedAt.After(now) {
+			t.Errorf("%s %s: %s after %d guesses (won %v), finished %v", g.Name, g.Date, g.Status, len(g.Guesses), game.Won, g.FinishedAt)
+		}
+	}
+	if statuses[store.PrudleWon] == 0 || statuses[store.PrudleLost] == 0 {
+		t.Errorf("statuses = %v, want wins and losses", statuses)
+	}
+	t.Logf("Prudle: %v", statuses)
 	open, err := st.RecentSightings(ctx, me.ID, tonight.AddDays(-server.LogWindow), tonight, 1000)
 	if err != nil {
 		t.Fatal(err)

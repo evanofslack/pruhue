@@ -151,7 +151,9 @@ ICS UIDs. Don't rename them without a migration.
   host). Steps in `deploy/RUNBOOK.md`.
 - `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
-  half, the rest a few), with some reactions and replies on the notes.
+  half, the rest a few), with some reactions and replies on the notes, and Prudle games for the past nights of
+  the last three Decembers (`seedprudle.go`: played through `prudle`'s rules by a guesser with a chance of knowing
+  each color; it applies the history first, so 2024 and 2025 have nights).
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just
   e2e` sets `BASE_URL=http://localhost:8099` so passkeys accept that origin, and `BIN` for invites.
   The e2e scripts run in parallel against one db and names are unique, so each script signs up its own names.
