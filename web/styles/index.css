@@ -96,6 +96,30 @@
             width: calc(var(--scene-h) * 480 / 760);
         }
     }
+
+    /* Prudle only (PrudleBoard scene): on a phone a game shows just the top of
+       the scene, the spire to under the lit setback (0-215 of 760: spire tip at
+       30, the crown's rings 142-180, the setback to 192), so the board is in view.
+       When the game ends it opens to the whole scene as the reveal. */
+    @media (width < 40rem) {
+        /* a phone only: a size container takes no width from what's in it */
+        .scene-frame {
+            container-type: inline-size;
+        }
+        .scene-crop {
+            overflow: hidden;
+            max-height: calc(100cqw * 760 / 480);
+            transition: max-height 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+        .scene-crop[data-cropped] {
+            max-height: calc(100cqw * 215 / 480);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .scene-crop {
+            transition: none;
+        }
+    }
 }
 
 /* a visible keyboard focus ring everywhere */
