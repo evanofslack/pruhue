@@ -622,6 +622,55 @@ export interface AdminPrudle {
 export interface PrudleDifficultyBody {
   tier?: string;
 }
+/**
+ * PrudleLeaderboard is GET /api/v1/prudle/leaderboard?year=: a December's
+ * standings. Nights and points come only for nights open to you: past ones,
+ * and tonight once your game of it is over.
+ */
+export interface PrudleLeaderboard {
+  year: number /* int */;
+  tonight: schedule.Date;
+  nights: PrudleBoardNight[]; // the Prudle nights counted so far, oldest first
+  possible: number /* int */; // their worth summed
+  people: PrudleStanding[]; // best first
+}
+/**
+ * PrudleBoardNight is a counted night and what it was worth.
+ */
+export interface PrudleBoardNight {
+  date: schedule.Date;
+  tier: string;
+  worth: number /* int */;
+}
+/**
+ * PrudleStanding is one person's December: everyone who played a counted night.
+ * Ties go to fewer wrong colors, then more Called its; level people share a rank.
+ */
+export interface PrudleStanding {
+  user_id: number /* int64 */;
+  name: string;
+  mine: boolean;
+  rank: number /* int */;
+  total: number /* int */;
+  possible: number /* int */;
+  played: number /* int */;
+  wins: number /* int */;
+  called_its: number /* int */;
+  wrong: number /* int */; // wrong colors, the first tie-break
+  streak: number /* int */;
+  nights: PrudleBoardGame[]; // the nights played, oldest first; a missed one is 0
+}
+/**
+ * PrudleBoardGame is how one counted night went for someone, without colors.
+ */
+export interface PrudleBoardGame {
+  date: schedule.Date;
+  tier: string;
+  status: string; // "won", "lost" or "passed"
+  turns: number /* int */;
+  points: number /* int */;
+  called_it: boolean;
+}
 
 //////////
 // source: sightingtypes.go
@@ -798,6 +847,13 @@ export interface Person {
    */
   prudle_won: number /* int */;
   prudle_streak: number /* int */;
+  /**
+   * PrudlePoints, PrudlePossible and PrudleRank are their place on this
+   * December's leaderboard as you see it (0 when they haven't played).
+   */
+  prudle_points: number /* int */;
+  prudle_possible: number /* int */;
+  prudle_rank: number /* int */;
 }
 /**
  * ActivityItem is one thing someone did that concerns you: a reaction or

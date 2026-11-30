@@ -24,6 +24,7 @@ func (s *Server) mountPrudle(r chi.Router) {
 	r.Get("/me/prudle/{date}", s.requireUser(s.getPrudleGame))
 	r.Post("/me/prudle/{date}/guesses", s.requireUser(s.postPrudleGuess))
 	r.Post("/me/prudle/{date}/pass", s.requireUser(s.postPrudlePass))
+	r.Get("/prudle/leaderboard", s.requireUser(s.getPrudleLeaderboard))
 	r.Get("/prudle/{date}", s.requireUser(s.getPrudleNight))
 }
 

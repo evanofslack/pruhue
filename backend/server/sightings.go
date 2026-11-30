@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/evanofslack/pruhue/prudle"
 	"github.com/evanofslack/pruhue/schedule"
 	"github.com/evanofslack/pruhue/store"
 	"github.com/go-chi/chi/v5"
@@ -260,6 +261,18 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 	}
 	out := Person{ID: u.ID, Name: u.Name, Mine: u.ID == me, Joined: u.CreatedAt, Stats: statsOf(nights, tonight), Nights: nights}
 	out.PrudleWon, out.PrudleStreak = prudleRecord(games, tonight)
+	if prudle.InSeason(tonight) {
+		b, err := s.prudleBoard(r, tonight.Time().Year(), me)
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		for _, p := range b.People {
+			if p.UserID == u.ID {
+				out.PrudlePoints, out.PrudlePossible, out.PrudleRank = p.Total, p.Possible, p.Rank
+			}
+		}
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
 }

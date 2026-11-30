@@ -151,3 +151,48 @@ type AdminPrudle struct {
 type PrudleDifficultyBody struct {
 	Tier *string `json:"tier"`
 }
+
+// PrudleLeaderboard is GET /api/v1/prudle/leaderboard?year=: a December's
+// standings. Nights and points come only for nights open to you: past ones,
+// and tonight once your game of it is over.
+type PrudleLeaderboard struct {
+	Year     int                `json:"year"`
+	Tonight  schedule.Date      `json:"tonight"`
+	Nights   []PrudleBoardNight `json:"nights"`   // the Prudle nights counted so far, oldest first
+	Possible int                `json:"possible"` // their worth summed
+	People   []PrudleStanding   `json:"people"`   // best first
+}
+
+// PrudleBoardNight is a counted night and what it was worth.
+type PrudleBoardNight struct {
+	Date  schedule.Date `json:"date"`
+	Tier  string        `json:"tier"`
+	Worth int           `json:"worth"`
+}
+
+// PrudleStanding is one person's December: everyone who played a counted night.
+// Ties go to fewer wrong colors, then more Called its; level people share a rank.
+type PrudleStanding struct {
+	UserID    int64             `json:"user_id"`
+	Name      string            `json:"name"`
+	Mine      bool              `json:"mine"`
+	Rank      int               `json:"rank"`
+	Total     int               `json:"total"`
+	Possible  int               `json:"possible"`
+	Played    int               `json:"played"`
+	Wins      int               `json:"wins"`
+	CalledIts int               `json:"called_its"`
+	Wrong     int               `json:"wrong"` // wrong colors, the first tie-break
+	Streak    int               `json:"streak"`
+	Nights    []PrudleBoardGame `json:"nights"` // the nights played, oldest first; a missed one is 0
+}
+
+// PrudleBoardGame is how one counted night went for someone, without colors.
+type PrudleBoardGame struct {
+	Date     schedule.Date `json:"date"`
+	Tier     string        `json:"tier"`
+	Status   string        `json:"status"` // "won", "lost" or "passed"
+	Turns    int           `json:"turns"`
+	Points   int           `json:"points"`
+	CalledIt bool          `json:"called_it"`
+}

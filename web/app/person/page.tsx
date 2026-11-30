@@ -9,6 +9,7 @@ import { useApi, useOnSightingsChanged } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { monthTitle } from "@/lib/format";
 import { inSeason } from "@/lib/blackout";
+import { ordinal } from "@/lib/prudle";
 import { NightsLog, Tile } from "@/components/NightsLog";
 import { ErrorNote, Shell } from "@/components/Shell";
 
@@ -42,6 +43,12 @@ function PersonPage() {
         <>
             <Tile label="Prudle wins" value={String(data.prudle_won)} />
             <Tile label="Prudle streak" value={String(data.prudle_streak)} />
+            {data.prudle_rank > 0 && (
+                <Tile
+                    label={`December score, ${ordinal(data.prudle_rank)}`}
+                    value={`${data.prudle_points} of ${data.prudle_possible}`}
+                />
+            )}
         </>
     );
     return (

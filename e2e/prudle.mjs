@@ -70,6 +70,8 @@ check("tonight shows on the calendar", (await wren.locator(`${night("2026-12-10"
 check("tomorrow stays hidden", (await wren.locator(`${night("2026-12-11")} [data-mark=hidden]`).count()) === 1);
 const result = await wren.locator('[aria-label="Your Prudle"]').textContent();
 check("the result shows the night's points", /(Easy|Medium|Hard) night · 1 wrong −2 · \d+ of (10|20|30)/.test(result), result);
+await wren.waitForSelector("text=/You're 1st of \\d+ this December/");
+check("the result shows your place", true);
 await shot(wren, "prudle-won");
 
 // Opal peeks, then sees how Wren did, without colors
@@ -78,6 +80,8 @@ await opal.goto(URL);
 await opal.waitForSelector("[aria-label=\"Tonight's Prudle\"]");
 const locked = await (await opal.request.get(`${URL}/api/v1/prudle/2026-12-10`)).json();
 check("the family board waits until you've played", locked.locked && locked.players.length === 0);
+const early = await (await opal.request.get(`${URL}/api/v1/prudle/leaderboard`)).json();
+check("tonight's points wait until you've played", !early.nights.some((n) => n.date === "2026-12-10") && !early.people.some((p) => p.name === "Wren"), JSON.stringify(early));
 await opal.click("text=Just show me");
 await opal.click(btn("Show me"));
 await opal.waitForSelector("text=Prudle: you peeked");
@@ -87,7 +91,14 @@ const family = await opal.locator("#prudle").textContent();
 check("the family board shows Wren", family.includes("Wren") && family.includes("got it"), family);
 check("the family board names no colors", !/Red|Pink/.test(family), family);
 check("the family board shows points", /got it in 2 · \d+/.test(family), family);
+await opal.waitForSelector('[aria-label="December leaderboard"] >> text=Wren');
+check("the Prudle card ranks the family", /1st\s*Wren/.test(await opal.locator('[aria-label="December leaderboard"]').textContent()));
 await shot(opal, "prudle-family");
+await opal.click("text=Whole board");
+await opal.waitForSelector('[aria-label="Prudle leaderboard"]');
+const board = await opal.locator('[aria-label="Prudle leaderboard"]').textContent();
+check("the whole board lists Wren and Opal", board.includes("Wren") && board.includes("You"), board);
+await shot(opal, "prudle-leaderboard");
 
 // Opal turns Prudle off: the rest of December shows
 await opal.goto(`${URL}/settings`);
