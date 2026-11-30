@@ -3,7 +3,7 @@ package server
 import (
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // The api's response bodies. tygo turns these into web/interfaces/api.ts.

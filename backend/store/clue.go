@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // ClueRanking is the clue ranker's order of the palette for a night, most

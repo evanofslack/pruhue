@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/store"
 )
 
 const origin = "http://localhost:8080"

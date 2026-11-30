@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/clue"
-	"github.com/evanofslack/prulights/prudle"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/clue"
+	"github.com/evanofslack/pruhue/prudle"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // ranking is the palette with these colors last, in this order.

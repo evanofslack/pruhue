@@ -8,13 +8,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/evanofslack/prulights/render"
-	"github.com/evanofslack/prulights/server"
+	"github.com/evanofslack/pruhue/render"
+	"github.com/evanofslack/pruhue/server"
 )
 
 func TestFrameConfig(t *testing.T) {
 	dir := t.TempDir()
-	id := server.FrameConfig{Version: 1, Server: "https://prulights.example", DeviceID: 7, Token: "tok",
+	id := server.FrameConfig{Version: 1, Server: "https://pruhue.example", DeviceID: 7, Token: "tok",
 		ClaimCode: "K7Q-9MX", AP: server.FrameAP{SSID: "prulights-K7Q9", Password: "mxq4ad7tph"}}
 	b, _ := json.Marshal(id)
 	from := filepath.Join(dir, "frame.json")

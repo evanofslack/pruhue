@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/store"
 	"github.com/go-chi/chi/v5"
 )
 

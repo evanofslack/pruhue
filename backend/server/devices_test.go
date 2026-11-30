@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/render"
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/render"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // dev makes a request as a frame would: a bearer token, no cookie or origin.

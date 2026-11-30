@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // SightingKey names one sighting: whose, and which night.

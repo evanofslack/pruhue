@@ -1,5 +1,5 @@
 {
-    "name": "prulights-web",
+    "name": "pruhue-web",
     "private": true,
     "scripts": {
         "swagger": "mkdir -p public/swagger && cp node_modules/swagger-ui-dist/swagger-ui-bundle.js node_modules/swagger-ui-dist/swagger-ui.css public/swagger/",

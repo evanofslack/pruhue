@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/evanofslack/prulights/render"
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/render"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // renderCmd draws one of the frame's views to a png, from sample data.

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")

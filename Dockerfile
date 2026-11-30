@@ -17,7 +17,7 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
 ARG VERSION=dev
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /prulights ./cmd/prulights
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /pruhue ./cmd/pruhue
 
 FROM alpine:3.24
 RUN apk --no-cache add ca-certificates tzdata && \
@@ -25,12 +25,12 @@ RUN apk --no-cache add ca-certificates tzdata && \
     mkdir -p /data && chown appuser /data
 USER appuser
 WORKDIR /app
-COPY --from=backend /prulights ./prulights
+COPY --from=backend /pruhue ./pruhue
 COPY --from=web /app/web/out ./out
 ENV STATIC_DIR=/app/out \
     DATABASE_PATH=/data/prulights.db \
     PORT=8080
 VOLUME /data
 EXPOSE 8080
-ENTRYPOINT ["./prulights"]
+ENTRYPOINT ["./pruhue"]
 CMD ["serve"]

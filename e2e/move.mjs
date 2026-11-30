@@ -11,7 +11,7 @@ import { btn, check, finish, launch, open } from "./lib.mjs";
 const PORT = "8096";
 const OLD = `http://old.localhost:${PORT}`;
 const NEW = `http://localhost:${PORT}`;
-const db = join(mkdtempSync(join(tmpdir(), "prulights-move-")), "move.db");
+const db = join(mkdtempSync(join(tmpdir(), "pruhue-move-")), "move.db");
 const base = {
     ...process.env,
     DATABASE_PATH: db,

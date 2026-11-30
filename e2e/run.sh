@@ -13,7 +13,7 @@ set -euo pipefail
 [ -n "${CHROMIUM_PATH:-}" ] || (cd e2e && node node_modules/playwright-core/cli.js install --only-shell chromium)
 (cd web && npm run build)
 dir="$(mktemp -d)"
-(cd backend && go build -o "$dir/prulights" ./cmd/prulights)
+(cd backend && go build -o "$dir/pruhue" ./cmd/pruhue)
 # serve the scraper fixtures and load them into a fresh database
 python3 -m http.server 8098 -d backend/scrape/testdata >/dev/null 2>&1 &
 fixtures=$!
@@ -21,13 +21,13 @@ trap 'kill $fixtures' EXIT
 for _ in $(seq 50); do curl -sf localhost:8098 >/dev/null && break; sleep 0.2; done
 # BASE_URL makes passkeys accept this origin; BIN lets scripts make invites; an empty LLM_API_KEY
 # (set, so .env can't fill it) keeps the clue ranker off the network
-export DATABASE_PATH="$dir/e2e.db" METRICS_ADDR= SCRAPE_ENABLED=false LLM_API_KEY= BASE_URL=http://localhost:8099 BIN="$dir/prulights"
-"$dir/prulights" scrape -delay 0 -url http://localhost:8098/2026-tower-lightings.html -url http://localhost:8098/31-nights-of-light.html >/dev/null
-DEV=1 PORT=8099 STATIC_DIR=web/out PUBLIC_RATE_LIMIT=10000 AUTH_RATE_LIMIT=10000 SIGNUP_CODE="back bay lights" "$dir/prulights" serve >/dev/null 2>&1 &
+export DATABASE_PATH="$dir/e2e.db" METRICS_ADDR= SCRAPE_ENABLED=false LLM_API_KEY= BASE_URL=http://localhost:8099 BIN="$dir/pruhue"
+"$dir/pruhue" scrape -delay 0 -url http://localhost:8098/2026-tower-lightings.html -url http://localhost:8098/31-nights-of-light.html >/dev/null
+DEV=1 PORT=8099 STATIC_DIR=web/out PUBLIC_RATE_LIMIT=10000 AUTH_RATE_LIMIT=10000 SIGNUP_CODE="back bay lights" "$dir/pruhue" serve >/dev/null 2>&1 &
 server=$!
 # prudle.mjs gets its own server and database, its clock set to a December night
 cp "$dir/e2e.db" "$dir/prudle.db"
-DEV=1 DEV_NOW=2026-12-10T20:00:00-05:00 DATABASE_PATH="$dir/prudle.db" BASE_URL=http://localhost:8097 PORT=8097 STATIC_DIR=web/out PUBLIC_RATE_LIMIT=10000 AUTH_RATE_LIMIT=10000 SIGNUP_CODE="back bay lights" "$dir/prulights" serve >/dev/null 2>&1 &
+DEV=1 DEV_NOW=2026-12-10T20:00:00-05:00 DATABASE_PATH="$dir/prudle.db" BASE_URL=http://localhost:8097 PORT=8097 STATIC_DIR=web/out PUBLIC_RATE_LIMIT=10000 AUTH_RATE_LIMIT=10000 SIGNUP_CODE="back bay lights" "$dir/pruhue" serve >/dev/null 2>&1 &
 december=$!
 trap 'kill $fixtures $server $december' EXIT
 for _ in $(seq 50); do curl -sf localhost:8099/readyz >/dev/null && curl -sf localhost:8097/readyz >/dev/null && break; sleep 0.2; done

@@ -42,7 +42,7 @@ export function Moved() {
 
     return (
         <section aria-label="We moved" className="mb-8 flex flex-col gap-4 rounded-xl bg-panel p-5">
-            <h2 className="text-2xl font-bold">prulights has a new home</h2>
+            <h2 className="text-2xl font-bold">pruhue has a new home</h2>
             <p className="text-lg text-muted">
                 It&apos;s now at <strong className="text-fg">{host}</strong>.{" "}
                 {me
@@ -77,12 +77,6 @@ export function Moved() {
                     {error}
                 </Alert>
             )}
-            <a
-                href={to}
-                className="inline-flex min-h-11 items-center self-start text-base text-muted underline hover:text-fg"
-            >
-                Just open {host}
-            </a>
         </section>
     );
 }

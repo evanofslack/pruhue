@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 const (

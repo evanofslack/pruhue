@@ -1,6 +1,6 @@
 # Deploy runbook
 
-prulights runs as one container (`evanofslack/prulights`) on the amd64 VPS. Caddy sits in front
+pruhue runs as one container (`evanofslack/pruhue`) on the amd64 VPS. Caddy sits in front
 and handles HTTPS, and Cloudflare handles DNS. Data is a single SQLite file in the `prulights-data` volume.
 
 ## One-time setup
@@ -8,7 +8,7 @@ and handles HTTPS, and Cloudflare handles DNS. Data is a single SQLite file in t
 1. **Docker Hub secrets.** In GitHub, go to repo → Settings → Secrets and variables → Actions, and add
    `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. `publish.yml` pushes `latest` on every merge to `main`, and
    semver tags on `v*` tags.
-2. **Cloudflare DNS.** In `evanslack.dev`, add an `A` record `prulights` pointing to the VPS IP.
+2. **Cloudflare DNS.** In the `pruhue.com` zone, add an `A` record for the apex (`@`) pointing to the VPS IP.
    - **Proxied** (orange cloud) is fine. Set SSL/TLS mode to **Full (strict)**, so Cloudflare
      talks HTTPS to Caddy and Caddy's certificate is checked.
    - If Caddy fails to get a certificate through the proxy, switch the record to DNS-only (grey cloud) once until the
@@ -22,10 +22,10 @@ and handles HTTPS, and Cloudflare handles DNS. Data is a single SQLite file in t
    docker compose pull && docker compose up -d
    ```
 4. **Caddy.** Add `deploy/Caddyfile.snippet` to the Caddyfile and reload Caddy.
-5. **Check:** `curl https://prulights.evanslack.dev/readyz` should return `{"status":"ok"}`.
-6. **First admin.** Passkeys are tied to `prulights.evanslack.dev`, so do this on the real domain:
+5. **Check:** `curl https://pruhue.com/readyz` should return `{"status":"ok"}`.
+6. **First admin.** Passkeys are tied to `pruhue.com`, so do this on the real domain:
    ```sh
-   docker compose exec prulights ./prulights invite --admin
+   docker compose exec prulights ./pruhue invite --admin
    ```
    Open the printed link (or scan the QR code) on your phone and register a passkey.
 
@@ -40,11 +40,11 @@ VPS=user@host just logs
 
 The database is `/data/prulights.db` inside the volume, photos included. From your machine:
 ```sh
-VPS=user@host just backup   # writes backups/prulights-<date>.db
+VPS=user@host just backup   # writes backups/pruhue-<date>.db
 ```
-It runs `prulights backup -out FILE` in the container (sqlite's `VACUUM INTO`, a consistent copy while the
+It runs `pruhue backup -out FILE` in the container (sqlite's `VACUUM INTO`, a consistent copy while the
 server runs) and copies the result down. Don't `docker cp` the live file: it can miss writes still in the WAL.
-The scraped schedule can always be rebuilt: `prulights backfill` for what the site shows now, and the archived
+The scraped schedule can always be rebuilt: `pruhue backfill` for what the site shows now, and the archived
 2025 and Dec 2024 nights load themselves on the next start. Sightings, users and devices can't, so back them up.
 
 ## Settings (environment variables)
@@ -83,7 +83,7 @@ for the new address to the same account, so everything they've logged comes alon
 4. **Move yourself first:** open the old address, tap Move my account, make the passkey, and check that `/admin` still
    works on the new domain.
 5. **Everyone else** does the same. Each move logs `moving to the new address` and then
-   `passkey added … reinvite=true`. Anyone stuck gets `prulights invite -for-user NAME`, which works without the old
+   `passkey added … reinvite=true`. Anyone stuck gets `pruhue invite -for-user NAME`, which works without the old
    address.
 6. **Retire the old address** once everyone has moved: remove `MOVED_FROM`, deploy, then remove the old Caddy block
    and DNS record. Frames prepared before the switch have the old `server` in their config, so prepare them again.

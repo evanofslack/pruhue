@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // Night is what the ranker is told about a night: never its colors.

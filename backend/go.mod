@@ -1,4 +1,4 @@
-module github.com/evanofslack/prulights
+module github.com/evanofslack/pruhue
 
 go 1.27.3
 

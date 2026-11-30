@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // View names one of the frame's screens.
@@ -99,7 +99,7 @@ func (d *Data) sighting(day schedule.Date) Sighting {
 func (d *Data) nightURL(day schedule.Date) string {
 	base := strings.TrimRight(d.BaseURL, "/")
 	if base == "" {
-		base = "https://prulights.evanslack.dev"
+		base = "https://pruhue.com"
 	}
 	return base + "/night?d=" + string(day)
 }
@@ -206,8 +206,8 @@ func SampleData(tonight schedule.Date) Data {
 				{Date: "2026-11-26", Colors: []schedule.ColorKey{schedule.Orange, schedule.Gold}, Rating: 5},
 			},
 		},
-		BaseURL:    "https://prulights.evanslack.dev",
-		ClaimURL:   "https://prulights.evanslack.dev/claim?code=K7Q-9MX",
+		BaseURL:    "https://pruhue.com",
+		ClaimURL:   "https://pruhue.com/claim?code=K7Q-9MX",
 		ClaimCode:  "K7Q-9MX",
 		APSSID:     "prulights-K7Q9",
 		APPassword: "mxq4ad7tph",

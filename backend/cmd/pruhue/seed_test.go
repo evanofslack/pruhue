@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/server"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/server"
+	"github.com/evanofslack/pruhue/store"
 )
 
 func TestParseSeedNames(t *testing.T) {

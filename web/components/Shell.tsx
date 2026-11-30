@@ -28,7 +28,7 @@ export function Shell({ children, wide }: { children: React.ReactNode; wide?: bo
             <header className="border-b border-line bg-panel">
                 <nav className={`mx-auto flex items-center gap-0.5 px-3 py-2 sm:gap-1 sm:px-4 ${width}`}>
                     <Link href="/" className="mr-auto py-2 text-lg font-bold tracking-tight">
-                        prulights
+                        pruhue
                     </Link>
                     {links.map((l) => (
                         <Link
@@ -98,7 +98,7 @@ function Footer({ width }: { width: string }) {
                 </a>
                 <a
                     className={item}
-                    href="https://github.com/evanofslack/prulights"
+                    href="https://github.com/evanofslack/pruhue"
                     target="_blank"
                     rel="noopener"
                     aria-label="Source"

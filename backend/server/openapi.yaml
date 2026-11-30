@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: prulights
+  title: pruhue
   version: "1"
   summary: What color is the Pru tonight?
   description: |
@@ -20,13 +20,13 @@ info:
     name: MIT
     identifier: MIT
   contact:
-    name: prulights on GitHub
-    url: https://github.com/evanofslack/prulights
+    name: pruhue on GitHub
+    url: https://github.com/evanofslack/pruhue
 servers:
   - url: /api/v1
     description: This server
-  - url: https://prulights.evanslack.dev/api/v1
-    description: prulights.evanslack.dev
+  - url: https://pruhue.com/api/v1
+    description: pruhue.com
 tags:
   - name: schedule
     description: The crown's colors by night.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 func decodeAs[T any](t *testing.T, body []byte) T {

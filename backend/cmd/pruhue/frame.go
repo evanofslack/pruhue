@@ -11,22 +11,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/render"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/server"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/render"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/server"
 )
 
 // frameCmd prepares frames for flashing:
 //
-//	prulights frame new [-for-user NAME] [-out frame.json]
+//	pruhue frame new [-for-user NAME] [-out frame.json]
 //	    on the server: make a frame's identity (token, claim code, hotspot),
 //	    given to that person straight away
-//	prulights frame config -from frame.json -wifi "SSID:password" [-wifi …] -out dir
+//	pruhue frame config -from frame.json -wifi "SSID:password" [-wifi …] -out dir
 //	    anywhere, no database: the files to flash, with your Wi-Fi networks
 func frameCmd(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: prulights frame new|config [flags]")
+		return errors.New("usage: pruhue frame new|config [flags]")
 	}
 	switch args[0] {
 	case "new":
@@ -91,7 +91,7 @@ const maxNetworks = 5
 
 func frameConfig(args []string) error {
 	fs := flag.NewFlagSet("frame config", flag.ExitOnError)
-	from := fs.String("from", "", "the frame's identity, from prulights frame new or the admin page")
+	from := fs.String("from", "", "the frame's identity, from pruhue frame new or the admin page")
 	out := fs.String("out", "", "directory to write config.json and the first pictures into")
 	var wifi urlList
 	fs.Var(&wifi, "wifi", `a network, "SSID:password" (split at the first colon; repeat for more, up to 5)`)

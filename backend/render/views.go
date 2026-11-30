@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // margin is the page's edge.

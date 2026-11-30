@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/metrics"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/metrics"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // The span of nights the loop looks at: everything kept.

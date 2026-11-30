@@ -15,8 +15,8 @@ import (
 	"path"
 	"time"
 
-	"github.com/evanofslack/prulights/scrape"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/scrape"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // Name marks the import in the database. Change it when the manifest

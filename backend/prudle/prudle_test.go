@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 var glyph = map[Mark]string{Hit: "✓", Close: "~", Miss: "✗"}

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/clue"
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/history"
-	"github.com/evanofslack/prulights/prudle"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/clue"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/history"
+	"github.com/evanofslack/pruhue/prudle"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 func clueLoop(cfg config.Config, st *store.Store) *clue.Loop {

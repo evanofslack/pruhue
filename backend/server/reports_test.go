@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // seeded's clock is 7pm on Dec 12, 2026; the 12th is Blue · Pink · Gold.

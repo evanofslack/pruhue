@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // Activity kinds: someone reacted to your sighting, replied under it, or

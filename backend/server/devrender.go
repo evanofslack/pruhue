@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/evanofslack/prulights/render"
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/render"
+	"github.com/evanofslack/pruhue/schedule"
 	"github.com/go-chi/chi/v5"
 )
 

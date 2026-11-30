@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 const src = "https://www.prudentialcenter.com/experiences/events/31-nights-of-light/"

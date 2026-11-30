@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/evanofslack/prulights/metrics"
+	"github.com/evanofslack/pruhue/metrics"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 

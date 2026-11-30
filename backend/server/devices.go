@@ -16,10 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/evanofslack/prulights/metrics"
-	"github.com/evanofslack/prulights/render"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/metrics"
+	"github.com/evanofslack/pruhue/render"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
 )
@@ -941,7 +941,7 @@ func (s *Server) prepareFrame(w http.ResponseWriter, r *http.Request) {
 }
 
 // PrepareFrame makes a new frame's identity, for the admin page and the
-// "prulights frame new" command, and gives it to forUserID unless that's 0.
+// "pruhue frame new" command, and gives it to forUserID unless that's 0.
 // The claim code in the config is the one it was made with; a frame given
 // to someone no longer needs it.
 func (s *Server) PrepareFrame(ctx context.Context, forUserID int64) (FrameConfig, error) {

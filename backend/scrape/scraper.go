@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evanofslack/prulights/metrics"
-	"github.com/evanofslack/prulights/schedule"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/metrics"
+	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 	// SitemapPath lists the site's event pages with their last-modified times.
 	SitemapPath = "/event-sitemap.xml"
 	// UserAgent says who we are, with a link, no email.
-	UserAgent = "prulights/1.0 (+https://prulights.evanslack.dev)"
+	UserAgent = "pruhue/1.0 (+https://pruhue.com)"
 	// CrawlDelay is what the site's robots.txt asks for between requests.
 	CrawlDelay = 10 * time.Second
 	// maxBody caps a page download.

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/evanofslack/prulights/schedule"
+	"github.com/evanofslack/pruhue/schedule"
 )
 
 // A report's status: open until an admin accepts or dismisses it.

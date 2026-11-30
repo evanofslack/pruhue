@@ -8,9 +8,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/evanofslack/prulights/config"
-	"github.com/evanofslack/prulights/server"
-	"github.com/evanofslack/prulights/store"
+	"github.com/evanofslack/pruhue/config"
+	"github.com/evanofslack/pruhue/server"
+	"github.com/evanofslack/pruhue/store"
 	"github.com/mdp/qrterminal/v3"
 )
 
