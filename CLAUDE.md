@@ -126,8 +126,9 @@ ICS UIDs. Don't rename them without a migration.
   dev/build; don't bundle swagger-ui through next, its OpenAPI 3.1 support breaks), `/emulator` (frame
   previews; only when `/meta` says `dev`, settings live in the url), `/claim?code=` (a frame's setup QR
   lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
-  below), `/leaderboard?year=` (December's Prudle board, members), `/person?id=` (someone's page: `GET /users/{id}`, the stats and nights of `NightsLog.tsx`, Prudle wins and
-  December score, practice rounds; names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
+  cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, in two sections, Sightings (the stats and
+  nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).

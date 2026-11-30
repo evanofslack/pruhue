@@ -107,6 +107,14 @@ check("the board has a cell for Wren's night", (await opal.locator('[aria-label=
 check("the board shows tiers as chips, not letters", (await opal.locator("text=How ranking works").count()) === 1);
 await shot(opal, "prudle-leaderboard");
 
+// Wren's page: sightings and Prudle apart, December as a month
+const lb = await (await opal.request.get(`${URL}/api/v1/prudle/leaderboard`)).json();
+await opal.goto(`${URL}/person?id=${lb.people.find((p) => p.name === "Wren").user_id}`);
+await opal.waitForSelector('section[aria-label="Prudle"] [aria-label="December 2026"]');
+check("a person's page has a Sightings section", (await opal.locator('section[aria-label="Sightings"]').count()) === 1);
+check("a person's Prudle month has their night", (await opal.locator('section[aria-label="Prudle"] button[aria-label*="December 10: Won"]').count()) === 1);
+await shot(opal, "prudle-person");
+
 // Opal turns Prudle off: the rest of December shows
 await opal.goto(`${URL}/settings`);
 await opal.click(`label:has-text("Play Prudle")`);
