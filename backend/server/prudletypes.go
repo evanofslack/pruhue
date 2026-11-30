@@ -151,3 +151,123 @@ type AdminPrudle struct {
 type PrudleDifficultyBody struct {
 	Tier *string `json:"tier"`
 }
+
+// PrudleLeaderboard is GET /api/v1/prudle/leaderboard?year=: a December's
+// standings. Nights and points come only for nights open to you: past ones,
+// and tonight once your game of it is over.
+type PrudleLeaderboard struct {
+	Year     int                `json:"year"`
+	Tonight  schedule.Date      `json:"tonight"`
+	Nights   []PrudleBoardNight `json:"nights"`   // the Prudle nights counted so far, oldest first
+	Possible int                `json:"possible"` // their worth summed
+	People   []PrudleStanding   `json:"people"`   // best first
+}
+
+// PrudleBoardNight is a counted night and what it was worth.
+type PrudleBoardNight struct {
+	Date  schedule.Date `json:"date"`
+	Tier  string        `json:"tier"`
+	Worth int           `json:"worth"`
+}
+
+// PrudleStanding is one person's December: everyone who played a counted night.
+// Ties go to fewer wrong colors, then more Called its; level people share a rank.
+type PrudleStanding struct {
+	UserID    int64             `json:"user_id"`
+	Name      string            `json:"name"`
+	Mine      bool              `json:"mine"`
+	Rank      int               `json:"rank"`
+	Total     int               `json:"total"`
+	Possible  int               `json:"possible"`
+	Played    int               `json:"played"`
+	Wins      int               `json:"wins"`
+	CalledIts int               `json:"called_its"`
+	Wrong     int               `json:"wrong"` // wrong colors, the first tie-break
+	Streak    int               `json:"streak"`
+	Nights    []PrudleBoardGame `json:"nights"` // the nights played, oldest first; a missed one is 0
+}
+
+// PrudleBoardGame is how one counted night went for someone, without colors.
+type PrudleBoardGame struct {
+	Date     schedule.Date `json:"date"`
+	Tier     string        `json:"tier"`
+	Status   string        `json:"status"` // "won", "lost" or "passed"
+	Turns    int           `json:"turns"`
+	Points   int           `json:"points"`
+	CalledIt bool          `json:"called_it"`
+}
+
+// PracticeRound is GET /api/v1/prudle/practice/rounds/{round}: a practice
+// round's five past nights, colors and all (past answers are public). Dealt
+// the first time anyone asks for it, the round after the last one dealt.
+type PracticeRound struct {
+	Round  int             `json:"round"`
+	Nights []PracticeNight `json:"nights"`
+}
+
+// PracticeNight is one night of a round. The page shows its tier only on the result.
+type PracticeNight struct {
+	Slot   int                 `json:"slot"`
+	Date   schedule.Date       `json:"date"`
+	Cause  string              `json:"cause"`
+	Colors []schedule.ColorKey `json:"colors"`
+	Tier   string              `json:"tier"`
+	Worth  int                 `json:"worth"`
+}
+
+// PracticeGameBody is PUT /api/v1/me/prudle/practice/{round}/{slot}: a
+// finished game, sent whole. The server replays it; the first one kept stands.
+type PracticeGameBody struct {
+	Date    schedule.Date         `json:"date"` // the night played, in case the slot was swapped
+	Guesses [][]schedule.ColorKey `json:"guesses"`
+	Shown   bool                  `json:"shown"` // "Show me": 0 points
+}
+
+// PracticeSlotResult is how one night of a round went.
+type PracticeSlotResult struct {
+	Slot     int           `json:"slot"`
+	Date     schedule.Date `json:"date"`
+	Tier     string        `json:"tier"`
+	Worth    int           `json:"worth"`
+	Status   string        `json:"status"` // "won", "lost" or "passed"
+	Turns    int           `json:"turns"`
+	Points   int           `json:"points"`
+	CalledIt bool          `json:"called_it"`
+}
+
+// PracticeRoundResult is one of your rounds: its points so far, and once
+// finished your place among everyone who finished it.
+type PracticeRoundResult struct {
+	Round    int                  `json:"round"`
+	Points   int                  `json:"points"`
+	Possible int                  `json:"possible"` // the worth of the nights played
+	Rank     int                  `json:"rank,omitempty"`
+	Players  int                  `json:"players,omitempty"`
+	Nights   []PracticeSlotResult `json:"nights"` // by slot
+}
+
+// PracticeSummary is GET /api/v1/me/prudle/practice (and the answer to a
+// PUT): your rounds, newest first, and the round to play.
+type PracticeSummary struct {
+	Next   int                   `json:"next"`
+	Rounds []PracticeRoundResult `json:"rounds"`
+}
+
+// PracticePlayer is someone's finished round.
+type PracticePlayer struct {
+	UserID   int64                `json:"user_id"`
+	Name     string               `json:"name"`
+	Mine     bool                 `json:"mine"`
+	Rank     int                  `json:"rank"`
+	Points   int                  `json:"points"`
+	Possible int                  `json:"possible"`
+	Nights   []PracticeSlotResult `json:"nights"`
+}
+
+// PracticeResults is GET /api/v1/prudle/practice/rounds/{round}/results:
+// everyone who finished a round, best first. Locked until you've finished it.
+type PracticeResults struct {
+	Round   int              `json:"round"`
+	Locked  bool             `json:"locked"`
+	Players []PracticePlayer `json:"players"`
+}

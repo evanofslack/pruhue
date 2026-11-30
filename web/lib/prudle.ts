@@ -201,7 +201,7 @@ export function guess(g: Game, picks: ColorKey[]): Game {
 // The server scores December; practice scores here.
 export type Tier = "easy" | "medium" | "hard";
 export const WORTH: Record<Tier, number> = { easy: 10, medium: 20, hard: 30 };
-const TIER_WORD: Record<Tier, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
+export const TIER_WORD: Record<Tier, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 
 export function score(turns: Turn[], won: boolean, tier: Tier): PrudleScore {
     const worth = WORTH[tier];
@@ -220,4 +220,11 @@ export function scoreText(s: PrudleScore): string {
     const base = s.points - s.bonus;
     if (base === 0 || !s.wrong) return `${head} · ${base} of ${s.worth}`;
     return `${head} · ${s.wrong} wrong −${s.worth - base} · ${base} of ${s.worth}`;
+}
+
+// ordinal is 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st.
+export function ordinal(n: number): string {
+    const teen = n % 100 >= 11 && n % 100 <= 13;
+    const end = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+    return `${n}${end}`;
 }

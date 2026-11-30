@@ -149,6 +149,15 @@ type Person struct {
 	// PrudleWon and PrudleStreak are this December's games, as in PrudleSummary.
 	PrudleWon    int `json:"prudle_won"`
 	PrudleStreak int `json:"prudle_streak"`
+	// PrudlePoints, PrudlePossible and PrudleRank are their place on this
+	// December's leaderboard as you see it (0 when they haven't played).
+	PrudlePoints   int `json:"prudle_points"`
+	PrudlePossible int `json:"prudle_possible"`
+	PrudleRank     int `json:"prudle_rank"`
+	// PracticeRounds is how many practice rounds they finished, PracticeBest
+	// their best round's points.
+	PracticeRounds int `json:"practice_rounds"`
+	PracticeBest   int `json:"practice_best"`
 }
 
 // ActivityItem is one thing someone did that concerns you: a reaction or

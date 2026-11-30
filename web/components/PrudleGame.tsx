@@ -10,6 +10,7 @@ import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
 import { type Mark, type Turn, GLYPH, guessError, scoreText, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
+import { Rank, Standings } from "./Standings";
 import { History, MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
 
 // Prudle on the home page, December only. PrudleBoard is tonight's game, in
@@ -163,6 +164,7 @@ export function PrudleResult({ date }: { date: string }) {
                     <span>{scoreText(data.score)}</span>
                 </p>
             )}
+            <Rank />
             {n > 0 && <History turns={turns} />}
             {n > 0 && (
                 <Button variant="default" size="md" className="self-start" onClick={share}>
@@ -193,6 +195,7 @@ export function PrudleSection({ tonight }: { tonight: string }) {
                 </span>
             </div>
             {summary.done && <Family date={tonight} />}
+            <Standings />
         </section>
     );
 }

@@ -1,10 +1,10 @@
-// Practice Prudle (/prudle), signed out, on a phone: the home card says what
-// the game is (a Play now! sticker) and leads here, under Your nights when
-// signed in; the page opens on a
-// game. Easy start deals one-color nights first; their colors win, Next night
-// deals another, Skip moves on without showing colors, six wrong guesses lose
-// and show the answer, Random deals any night. No dealt night is a December
-// 2026 cause. The December server has no practice card.
+// Practice Prudle (/prudle) on a phone. Signed out: the home card says what
+// the game is and leads to Round 1, five past nights ramped by size (1, 1, 2,
+// 2, 3 colors), never a December 2026 cause. A right first guess is Called it;
+// Show me is 0; six wrong guesses lose. The round ends on its total, the same
+// five nights for anyone else, kept over a reload. Signing in sends the round
+// to the server: "Your rounds" lists it and the next round is Round 2. The
+// December server has no practice card.
 import { URL, btn, check, finish, launch, open, shot, sideways, views } from "./lib.mjs";
 
 const DECEMBER = process.env.PRUDLE_URL || "http://localhost:8097";
@@ -20,11 +20,12 @@ const december = (await get("/lightings?from=2026-12-01&to=2026-12-31&fill=false
 );
 const board = "p:has-text('Practice ·')";
 
-// the night on the board: "Practice · March 14, 2026" → its lighting
+// the night on the board: "Practice · Round 1 · Night 2 of 5 · March 14, 2026"
 async function dealt() {
     const head = await p.locator(board).first().textContent();
-    const date = new Date(`${head.split("·")[1].trim()} 12:00 UTC`).toISOString().slice(0, 10);
-    return get(`/lightings/${date}`);
+    const parts = head.split("·").map((s) => s.trim());
+    const date = new Date(`${parts.at(-1)} 12:00 UTC`).toISOString().slice(0, 10);
+    return { head, ...(await get(`/lightings/${date}`)) };
 }
 async function next(button) {
     const before = await p.locator(board).first().textContent();
@@ -35,6 +36,7 @@ async function next(button) {
     }, before);
     return dealt();
 }
+const points = async () => p.locator("[aria-label=Points]").textContent();
 
 // home: Prudle, what it is, Play now!
 await p.goto(URL);
@@ -45,36 +47,39 @@ check("the card says what the game is", (await card.textContent()).includes("Gue
 check("the card says Play now!", await card.locator("text=Play now!").isVisible());
 await shot(p, "practice-card");
 
-// straight to a game, Easy start: one color first
+// Round 1, night 1: one color; the right guess first time is Called it
 await card.click();
 await p.waitForSelector(board);
-check("practice opens on a game", await p.locator(btn("Skip")).isVisible());
 check("practice has no sideways scroll", !(await sideways(p)));
-const first = await dealt();
-check("a past night, not in December", first.date < tonight && first.date.slice(5, 7) !== "12", first.date);
-check("easy start begins with one color", first.colors.length === 1, first.colors.join("+"));
+const nights = [await dealt()];
+check("round 1, night 1 of 5", nights[0].head.includes("Round 1 · Night 1 of 5"), nights[0].head);
+check(
+    "a past night, not in December",
+    nights[0].date < tonight && nights[0].date.slice(5, 7) !== "12",
+    nights[0].date,
+);
+check("no skipping inside a round", (await p.locator(btn("Skip")).count()) === 0);
 await shot(p, "practice-board");
-for (const k of first.colors) await p.click(`button[aria-label="${label(k)}"]`);
+for (const k of nights[0].colors) await p.click(`button[aria-label="${label(k)}"]`);
 await p.click(btn("Guess 1 color"));
 await p.waitForSelector("text=Got it in 1 guess");
-check("the right colors win", true);
+check("right first time is Called it", (await points()).includes("★ Called it"), await points());
 await shot(p, "practice-won");
 
-// skip: another night, no colors shown
-const causes = [first.cause];
-const skipped = await next("Next night");
-causes.push(skipped.cause);
-check("next night is a different night", skipped.date !== first.date, `${first.date} ${skipped.date}`);
-const second = await next("Skip");
-causes.push(second.cause);
-check("skip moves on", second.date !== skipped.date, `${skipped.date} ${second.date}`);
+// night 2: Show me is 0
+nights.push(await next("Next night"));
 check(
-    "skip shows no colors",
-    (await p.locator("p:text-is('The colors')").count()) === 0 && (await p.locator(btn("Skip")).isVisible()),
+    "night 2 of 5",
+    nights[1].head.includes("Night 2 of 5") && nights[1].date !== nights[0].date,
+    nights[1].head,
 );
+await p.click("text=Show me");
+await p.waitForSelector("p:text-is('The colors')");
+check("show me is 0", /· 0 of (10|20|30)/.test(await points()), await points());
 
-// six wrong guesses lose and show the answer
-const wrong = palette.map((c) => c.key).filter((k) => !second.colors.includes(k));
+// night 3: six wrong guesses lose and show the answer
+nights.push(await next("Next night"));
+const wrong = palette.map((c) => c.key).filter((k) => !nights[2].colors.includes(k));
 for (let i = 0; i < 6; i++) {
     await p.click(`button[aria-label="${label(wrong[i])}"]`);
     await p.click(btn("Guess 1 color"));
@@ -82,26 +87,57 @@ for (let i = 0; i < 6; i++) {
 }
 await p.waitForSelector("text=Out of guesses");
 const shown = await p.locator("ul li").allTextContents();
-check("losing shows the colors", second.colors.every((k) => shown.some((t) => t.includes(label(k)))), shown.join("|"));
+check(
+    "losing shows the colors",
+    nights[2].colors.every((k) => shown.some((t) => t.includes(label(k)))),
+    shown.join("|"),
+);
 await shot(p, "practice-lost");
 
-// random: any night, none of them a cause December will show
-await p.click("label:has-text('Random')");
-await p.waitForSelector(board);
-for (let i = 0; i < 4; i++) causes.push((await next("Skip")).cause);
+// nights 4 and 5, then the round's total
+for (let i = 3; i < 5; i++) {
+    nights.push(await next("Next night"));
+    await p.click("text=Show me");
+    await p.waitForSelector("p:text-is('The colors')");
+}
+check(
+    "the nights ramp 1, 1, 2, 2, 3",
+    nights.map((n) => n.colors.length).join() === "1,1,2,2,3",
+    nights.map((n) => n.colors.length).join(),
+);
 check(
     "no dealt night is a December cause",
-    !causes.some((c) => december.includes(c.toLowerCase())),
-    causes.join(" | "),
+    !nights.some((n) => december.includes(n.cause.toLowerCase())),
+    nights.map((n) => n.cause).join(" | "),
 );
+await p.click(btn("See the round"));
+await p.waitForSelector("text=Round 1 done");
+const done = await p.locator("[aria-label='Round done']").textContent();
+const total = done.match(/(\d+) of (\d+)/);
+check(
+    "the round ends on its total",
+    total && Number(total[1]) > 0 && Number(total[1]) <= Number(total[2]),
+    done,
+);
+await shot(p, "practice-round");
+
+// anyone else gets the same five nights
+const other = await open(browser, views.phone);
+const theirs = await (await other.request.get(`${URL}/api/v1/prudle/practice/rounds/1`)).json();
+check(
+    "round 1 is the same for everyone",
+    theirs.nights.map((n) => n.date).join() === nights.map((n) => n.date).join(),
+    JSON.stringify(theirs.nights.map((n) => n.date)),
+);
+
+// kept over a reload
 await p.reload();
-await p.waitForSelector(board);
-check("the mode is kept", await p.locator("input[value=random]").isChecked());
+await p.waitForSelector("text=Round 1 done");
+check("the round is kept", true);
 check("no console errors", p.errors.length === 0, p.errors.join(" | "));
 
-// signed in: the card comes right after Your nights
-const me = await open(browser, views.phone);
-const cdp = await me.context().newCDPSession(me);
+// signing in sends the round: Your rounds lists it, and Round 2 is next
+const cdp = await p.context().newCDPSession(p);
 await cdp.send("WebAuthn.enable");
 await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
@@ -113,19 +149,38 @@ await cdp.send("WebAuthn.addVirtualAuthenticator", {
         automaticPresenceSimulation: true,
     },
 });
-await me.goto(`${URL}/join?code=back%20bay%20lights`);
-await me.waitForSelector("input[data-signup-code]");
-await me.fill("input[autocomplete=given-name]", "Practicer");
-await me.click(btn("Create passkey"));
-await me.waitForSelector("[aria-label=Account]");
-await me.goto(URL);
-await me.waitForSelector("#nights");
-await me.waitForSelector("a[href='/prudle']");
+await p.goto(`${URL}/join?code=back%20bay%20lights`);
+await p.waitForSelector("input[data-signup-code]");
+await p.fill("input[autocomplete=given-name]", "Practicer");
+await p.click(btn("Create passkey"));
+await p.waitForSelector("[aria-label=Account]");
+await p.goto(`${URL}/prudle`);
+await p.waitForSelector("[aria-label='Your rounds'] >> text=Round 1");
 check(
-    "signed in, the card follows Your nights",
-    await me.evaluate(() => document.querySelector("#nights")?.nextElementSibling?.matches("a[href='/prudle']")),
+    "signed in, your rounds list round 1",
+    (await p.locator("[aria-label='Your rounds']").textContent()).includes(`${total[1]} of ${total[2]}`),
 );
-await shot(me, "practice-card-signed-in");
+await p.waitForSelector(board);
+check(
+    "signed in, round 2 is next",
+    (await p.locator(board).first().textContent()).includes("Round 2 · Night 1 of 5"),
+);
+await p.click("[aria-label='Your rounds'] button");
+await p.waitForSelector("[aria-label='Your rounds'] >> text=You");
+check("a round opens to everyone's nights", true);
+await shot(p, "practice-your-rounds");
+
+// signed in, the card comes before Your nights
+await p.goto(URL);
+await p.waitForSelector("#nights");
+await p.waitForSelector("a[href='/prudle']");
+check(
+    "signed in, the card comes before Your nights",
+    await p.evaluate(() =>
+        document.querySelector("#nights")?.previousElementSibling?.matches("a[href='/prudle']"),
+    ),
+);
+await shot(p, "practice-card-signed-in");
 
 // December has the real game: no practice card
 const dec = await open(browser, views.phone);

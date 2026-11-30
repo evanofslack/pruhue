@@ -111,6 +111,12 @@ func (s *Store) PrudleNight(ctx context.Context, date schedule.Date) ([]PrudleGa
 	return s.prudleGames(ctx, `where g.date = ? and g.status != 'playing' order by g.finished_at, g.user_id`, date)
 }
 
+// PrudleSeason lists everyone's finished games between two nights, by night
+// then person: the leaderboard's.
+func (s *Store) PrudleSeason(ctx context.Context, from, to schedule.Date) ([]PrudleGame, error) {
+	return s.prudleGames(ctx, `where g.date between ? and ? and g.status != 'playing' order by g.date, g.user_id`, from, to)
+}
+
 // PrudleOff is whether a user turned Prudle off.
 func (s *Store) PrudleOff(ctx context.Context, userID int64) (bool, error) {
 	var off bool

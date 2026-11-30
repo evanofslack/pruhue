@@ -622,6 +622,138 @@ export interface AdminPrudle {
 export interface PrudleDifficultyBody {
   tier?: string;
 }
+/**
+ * PrudleLeaderboard is GET /api/v1/prudle/leaderboard?year=: a December's
+ * standings. Nights and points come only for nights open to you: past ones,
+ * and tonight once your game of it is over.
+ */
+export interface PrudleLeaderboard {
+  year: number /* int */;
+  tonight: schedule.Date;
+  nights: PrudleBoardNight[]; // the Prudle nights counted so far, oldest first
+  possible: number /* int */; // their worth summed
+  people: PrudleStanding[]; // best first
+}
+/**
+ * PrudleBoardNight is a counted night and what it was worth.
+ */
+export interface PrudleBoardNight {
+  date: schedule.Date;
+  tier: string;
+  worth: number /* int */;
+}
+/**
+ * PrudleStanding is one person's December: everyone who played a counted night.
+ * Ties go to fewer wrong colors, then more Called its; level people share a rank.
+ */
+export interface PrudleStanding {
+  user_id: number /* int64 */;
+  name: string;
+  mine: boolean;
+  rank: number /* int */;
+  total: number /* int */;
+  possible: number /* int */;
+  played: number /* int */;
+  wins: number /* int */;
+  called_its: number /* int */;
+  wrong: number /* int */; // wrong colors, the first tie-break
+  streak: number /* int */;
+  nights: PrudleBoardGame[]; // the nights played, oldest first; a missed one is 0
+}
+/**
+ * PrudleBoardGame is how one counted night went for someone, without colors.
+ */
+export interface PrudleBoardGame {
+  date: schedule.Date;
+  tier: string;
+  status: string; // "won", "lost" or "passed"
+  turns: number /* int */;
+  points: number /* int */;
+  called_it: boolean;
+}
+/**
+ * PracticeRound is GET /api/v1/prudle/practice/rounds/{round}: a practice
+ * round's five past nights, colors and all (past answers are public). Dealt
+ * the first time anyone asks for it, the round after the last one dealt.
+ */
+export interface PracticeRound {
+  round: number /* int */;
+  nights: PracticeNight[];
+}
+/**
+ * PracticeNight is one night of a round. The page shows its tier only on the result.
+ */
+export interface PracticeNight {
+  slot: number /* int */;
+  date: schedule.Date;
+  cause: string;
+  colors: schedule.ColorKey[];
+  tier: string;
+  worth: number /* int */;
+}
+/**
+ * PracticeGameBody is PUT /api/v1/me/prudle/practice/{round}/{slot}: a
+ * finished game, sent whole. The server replays it; the first one kept stands.
+ */
+export interface PracticeGameBody {
+  date: schedule.Date; // the night played, in case the slot was swapped
+  guesses: schedule.ColorKey[][];
+  shown: boolean; // "Show me": 0 points
+}
+/**
+ * PracticeSlotResult is how one night of a round went.
+ */
+export interface PracticeSlotResult {
+  slot: number /* int */;
+  date: schedule.Date;
+  tier: string;
+  worth: number /* int */;
+  status: string; // "won", "lost" or "passed"
+  turns: number /* int */;
+  points: number /* int */;
+  called_it: boolean;
+}
+/**
+ * PracticeRoundResult is one of your rounds: its points so far, and once
+ * finished your place among everyone who finished it.
+ */
+export interface PracticeRoundResult {
+  round: number /* int */;
+  points: number /* int */;
+  possible: number /* int */; // the worth of the nights played
+  rank?: number /* int */;
+  players?: number /* int */;
+  nights: PracticeSlotResult[]; // by slot
+}
+/**
+ * PracticeSummary is GET /api/v1/me/prudle/practice (and the answer to a
+ * PUT): your rounds, newest first, and the round to play.
+ */
+export interface PracticeSummary {
+  next: number /* int */;
+  rounds: PracticeRoundResult[];
+}
+/**
+ * PracticePlayer is someone's finished round.
+ */
+export interface PracticePlayer {
+  user_id: number /* int64 */;
+  name: string;
+  mine: boolean;
+  rank: number /* int */;
+  points: number /* int */;
+  possible: number /* int */;
+  nights: PracticeSlotResult[];
+}
+/**
+ * PracticeResults is GET /api/v1/prudle/practice/rounds/{round}/results:
+ * everyone who finished a round, best first. Locked until you've finished it.
+ */
+export interface PracticeResults {
+  round: number /* int */;
+  locked: boolean;
+  players: PracticePlayer[];
+}
 
 //////////
 // source: sightingtypes.go
@@ -798,6 +930,19 @@ export interface Person {
    */
   prudle_won: number /* int */;
   prudle_streak: number /* int */;
+  /**
+   * PrudlePoints, PrudlePossible and PrudleRank are their place on this
+   * December's leaderboard as you see it (0 when they haven't played).
+   */
+  prudle_points: number /* int */;
+  prudle_possible: number /* int */;
+  prudle_rank: number /* int */;
+  /**
+   * PracticeRounds is how many practice rounds they finished, PracticeBest
+   * their best round's points.
+   */
+  practice_rounds: number /* int */;
+  practice_best: number /* int */;
 }
 /**
  * ActivityItem is one thing someone did that concerns you: a reaction or
