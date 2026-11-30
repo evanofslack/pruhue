@@ -587,6 +587,30 @@ export interface Sighting {
    * Reactions are everyone's emoji on it, by emoji, in the order each first came.
    */
   reactions: ReactionCount[];
+  /**
+   * Comments are the replies under it, oldest first.
+   */
+  comments: Comment[];
+}
+/**
+ * Comment is a reply under a sighting. POST
+ * /api/v1/sightings/{date}/{user_id}/comments adds one; PUT or DELETE
+ * /api/v1/me/comments/{id} changes or takes back yours.
+ */
+export interface Comment {
+  id: number /* int64 */;
+  user_id: number /* int64 */;
+  name: string;
+  body: string;
+  at: string;
+  edited: boolean;
+  mine: boolean;
+}
+/**
+ * CommentRequest is a reply's words, up to 280 characters.
+ */
+export interface CommentRequest {
+  body: string;
 }
 /**
  * ReactionKind is one emoji you can put on a sighting: an emoji, or one of the

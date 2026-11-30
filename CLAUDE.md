@@ -142,6 +142,10 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   night the sighting exists: `PUT|DELETE /sightings/{date}/{user_id}/reactions/{key}`. Each `Sighting` carries
   `reactions` (`addSocial`); they cascade with the sighting, so Undo warns first. On a Prudle-hidden night color
   reactions show unlit and aren't offered. The picker is a bottom `Drawer` on a phone, a `Popover` above.
+- Replies (`server/comments.go`, `components/Replies.tsx`): flat comments under a sighting (`comments` table,
+  cascades with it), members only, any night: `POST /sightings/{date}/{user_id}/comments`, `PUT|DELETE
+  /me/comments/{id}` (your own), `DELETE /admin/comments/{id}`. 280 characters like notes. Each `Sighting` carries
+  `comments`; the panel shows the last two and "N more". Edit/Delete are `Action`s (`components/Action.tsx`).
 - Reports (`server/reports.go`, `components/Report.tsx`): "Colors wrong?" under a night, members only, one per
   person per night, for the week before tonight and any night after (`canReport`). They change nothing on their
   own: `/admin/reports/{date}/accept` writes an override (picked colors, the night keeps its cause) and closes

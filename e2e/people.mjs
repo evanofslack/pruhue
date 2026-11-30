@@ -1,5 +1,5 @@
 // People and what they say to each other: Iris logs a night with a note, Otto
-// finds her row under it, reacts (Iris is warned before undoing it), opens her page from her name and sees her
+// finds her row under it, reacts and replies (Iris answers, and is warned before undoing it), opens her page from her name and sees her
 // night there; Iris finds her own page from the menu.
 import { execFileSync } from "node:child_process";
 import { URL, btn, check, finish, launch, open, shot } from "./lib.mjs";
@@ -69,11 +69,34 @@ await row.locator('button[aria-label^="Red:"]').click();
 await row.locator('button[aria-label^="Red:"]').waitFor({ state: "detached" });
 check("tapping his own chip takes it back", true);
 
-// Iris sees it; undoing the night warns it takes the reaction too
+// Otto replies, then fixes a word
+await row.locator(btn("Reply")).click();
+await otto.fill('[aria-label="Reply to Iris"]', "Beautifull");
+await otto.click(btn("Send"));
+const replies = row.locator('[aria-label="Replies"]');
+await replies.locator("text=Beautifull").waitFor();
+check("Otto's reply shows under Iris's night", true);
+await replies.locator('button[aria-label="Edit"]').click();
+await otto.fill('[aria-label="Your reply"]', "Beautiful");
+await otto.click(btn("Save"));
+await replies.locator("text=(edited)").waitFor();
+check("he can fix it", (await replies.locator("li").first().textContent()).includes("Beautiful (edited)"));
+await shot(otto, "people-replies");
+
+// Iris sees both; she answers; undoing the night warns it takes them too
 await iris.reload();
 await iris.locator('button[aria-label^="Sparkles:"]').waitFor();
+await iris.locator('[aria-label="Replies"] >> text=Beautiful').waitFor();
+await iris.locator(btn("Reply")).click();
+await iris.fill('[aria-label="Reply to your night"]', "Thanks Otto!");
+await iris.click(btn("Send"));
+await iris.locator('[aria-label="Replies"] >> text=Thanks Otto!').waitFor();
+check("Iris answers under her own night", true);
 await iris.click('button[aria-label="Undo"]');
-check("undo warns about the reaction", await iris.locator("text=It also removes 1 reaction").isVisible());
+check(
+    "undo warns about the replies and reaction",
+    await iris.locator("text=It also removes 2 replies and 1 reaction").isVisible(),
+);
 await iris.click(btn("Keep it"));
 await iris.locator("text=It also removes").waitFor({ state: "detached" });
 

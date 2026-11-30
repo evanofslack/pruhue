@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Button, Rating, Textarea, Tooltip } from "@mantine/core";
+import { Button, Rating, Textarea } from "@mantine/core";
 import {
     IconArrowBackUp,
     IconCheck,
@@ -18,8 +18,10 @@ import { useAuth } from "@/lib/auth";
 import { usePrudle } from "@/lib/blackout";
 import { MyPhoto, Thumb } from "./Photos";
 import { ReportModal, useReports } from "./Report";
+import { Action } from "./Action";
 import { PersonLink } from "./PersonLink";
 import { Reactions } from "./Reactions";
+import { Replies } from "./Replies";
 import { Swatches } from "./Swatches";
 
 // SawIt is the "I saw it" panel under a night: first you (mark it seen, rate
@@ -210,6 +212,7 @@ function Members({ date }: { date: string }) {
                     )}
                     <MyPhoto mine={mine} canAdd={data.can_log} onChange={changed} />
                     <Reactions sighting={mine} hidden={hidden} onChange={reload} />
+                    <Replies sighting={mine} onChange={reload} />
                 </div>
             )}
             {myReport && (
@@ -320,7 +323,10 @@ function Members({ date }: { date: string }) {
                                     </span>
                                 )}
                                 {x.sighting && (
-                                    <Reactions sighting={x.sighting} hidden={hidden} onChange={reload} />
+                                    <>
+                                        <Reactions sighting={x.sighting} hidden={hidden} onChange={reload} />
+                                        <Replies sighting={x.sighting} onChange={reload} />
+                                    </>
                                 )}
                             </span>
                         </li>
@@ -345,11 +351,15 @@ function Members({ date }: { date: string }) {
 
 // Thinks is someone's "Colors wrong?" report, short: a flag and the colors
 // they say it was.
-// attachedTo says what other people put on a sighting ("2 reactions"), which
+// attachedTo says what people put on a sighting ("1 reply and 2 reactions"), which
 // goes with it when it's taken back; empty when there's nothing.
 function attachedTo(x: Sighting): string {
-    const n = (x.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
-    return n === 0 ? "" : n === 1 ? "1 reaction" : `${n} reactions`;
+    const count = (n: number, one: string, many: string) =>
+        n === 0 ? "" : n === 1 ? `1 ${one}` : `${n} ${many}`;
+    const reactions = (x.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
+    return [count((x.comments ?? []).length, "reply", "replies"), count(reactions, "reaction", "reactions")]
+        .filter(Boolean)
+        .join(" and ");
 }
 
 function Thinks({ report }: { report: Report }) {
@@ -359,33 +369,5 @@ function Thinks({ report }: { report: Report }) {
             <span className="sr-only">says it was</span>
             <Swatches colors={report.colors} />
         </span>
-    );
-}
-
-// Action is a quiet button for a take-back: the icon and a word on a phone,
-// the icon alone with a tooltip on a computer.
-function Action({
-    icon,
-    word,
-    hint,
-    onClick,
-}: {
-    icon: React.ReactNode;
-    word: string;
-    hint: string;
-    onClick: () => void;
-}) {
-    return (
-        <Tooltip label={hint} withArrow openDelay={200}>
-            <button
-                type="button"
-                aria-label={word}
-                onClick={onClick}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-muted transition-colors hover:bg-raised hover:text-fg"
-            >
-                {icon}
-                <span className="sm:hidden">{word}</span>
-            </button>
-        </Tooltip>
     );
 }

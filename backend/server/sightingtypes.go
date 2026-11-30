@@ -29,6 +29,26 @@ type Sighting struct {
 	Photo *SightingPhoto `json:"photo,omitempty"`
 	// Reactions are everyone's emoji on it, by emoji, in the order each first came.
 	Reactions []ReactionCount `json:"reactions"`
+	// Comments are the replies under it, oldest first.
+	Comments []Comment `json:"comments"`
+}
+
+// Comment is a reply under a sighting. POST
+// /api/v1/sightings/{date}/{user_id}/comments adds one; PUT or DELETE
+// /api/v1/me/comments/{id} changes or takes back yours.
+type Comment struct {
+	ID     int64     `json:"id"`
+	UserID int64     `json:"user_id"`
+	Name   string    `json:"name"`
+	Body   string    `json:"body"`
+	At     time.Time `json:"at"`
+	Edited bool      `json:"edited"`
+	Mine   bool      `json:"mine"`
+}
+
+// CommentRequest is a reply's words, up to 280 characters.
+type CommentRequest struct {
+	Body string `json:"body"`
 }
 
 // ReactionKind is one emoji you can put on a sighting: an emoji, or one of the

@@ -166,7 +166,7 @@ func reactionCounts(xs []store.Reaction, me int64) []ReactionCount {
 	return out
 }
 
-// addSocial fills in the sightings' reactions.
+// addSocial fills in the sightings' reactions and replies.
 func (s *Server) addSocial(ctx context.Context, me int64, xs ...*Sighting) error {
 	keys := make([]store.SightingKey, len(xs))
 	for i, x := range xs {
@@ -176,8 +176,16 @@ func (s *Server) addSocial(ctx context.Context, me int64, xs ...*Sighting) error
 	if err != nil {
 		return err
 	}
+	comments, err := s.store.Comments(ctx, keys)
+	if err != nil {
+		return err
+	}
 	for i, x := range xs {
 		x.Reactions = reactionCounts(reactions[keys[i]], me)
+		x.Comments = []Comment{}
+		for _, c := range comments[keys[i]] {
+			x.Comments = append(x.Comments, commentOf(c, me))
+		}
 	}
 	return nil
 }

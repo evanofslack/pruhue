@@ -72,6 +72,7 @@ func (s *Server) mountAccount(r chi.Router) {
 
 		s.mountSightings(r)
 		s.mountReactions(r)
+		s.mountComments(r)
 		s.mountReports(r)
 		s.mountPhotos(r)
 		s.mountPrudle(r)
@@ -84,6 +85,7 @@ func (s *Server) mountAccount(r chi.Router) {
 			s.mountAdmin(r)
 			s.mountAdminReports(r)
 			s.mountAdminPhotos(r)
+			s.mountAdminComments(r)
 			s.mountAdminDevices(r)
 			s.mountAdminFeedback(r)
 		})

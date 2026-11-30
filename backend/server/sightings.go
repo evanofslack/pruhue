@@ -71,7 +71,7 @@ func dateParam(w http.ResponseWriter, r *http.Request) (schedule.Date, bool) {
 
 func sightingOf(x store.Sighting, me int64) Sighting {
 	out := Sighting{Date: x.Date, UserID: x.UserID, Name: x.Name, Mine: x.UserID == me, Rating: x.Rating, Note: x.Note,
-		At: x.CreatedAt, Reactions: []ReactionCount{}}
+		At: x.CreatedAt, Reactions: []ReactionCount{}, Comments: []Comment{}}
 	if x.Photo != nil {
 		out.Photo = &SightingPhoto{SHA256: x.Photo.SHA256, Width: x.Photo.Width, Height: x.Photo.Height}
 	}
