@@ -68,14 +68,14 @@ check("a guess is a try", await wren.locator("text=1/6 guesses").isVisible());
 const playing = await (await wren.request.get(`${URL}/api/v1/me/prudle/2026-12-10`)).json();
 check("no tier or points while playing", playing.score === undefined && !("tier" in playing));
 await wren.click(btn("Guess 1 color"));
-await wren.waitForSelector("text=Prudle: got it in 2 guesses");
+await wren.waitForSelector('[aria-label="Your Prudle"] p:text-is("Won")');
 check("solving shows tonight's colors", (await wren.locator("h1").first().textContent()).includes("Red"));
 check("tonight shows on the calendar", (await wren.locator(`${night("2026-12-10")} [data-mark=hidden]`).count()) === 0);
 check("tomorrow stays hidden", (await wren.locator(`${night("2026-12-11")} [data-mark=hidden]`).count()) === 1);
-const result = await wren.locator('[aria-label="Your Prudle"]').textContent();
-check("the result shows the night's points", /(Easy|Medium|Hard) night · 1 wrong −2 · \d+ of (10|20|30)/.test(result), result);
-await wren.waitForSelector("text=/You're 1st of \\d+ this December/");
-check("the result shows your place", true);
+const result = await wren.locator('[aria-label="Your Prudle"] [aria-label=Points]').textContent();
+check("the result works out the night's points", /^(Easy|Medium|Hard)\s*(10|20|30)\s*1 wrong color\s*−2\s*Points\s*\d+$/.test(result), result);
+await wren.waitForSelector('#prudle [aria-label^="1st of "]');
+check("the Prudle card shows your place", true);
 await shot(wren, "prudle-won");
 
 // Opal peeks, then sees how Wren did, without colors
@@ -88,21 +88,33 @@ const early = await (await opal.request.get(`${URL}/api/v1/prudle/leaderboard`))
 check("tonight's points wait until you've played", !early.nights.some((n) => n.date === "2026-12-10") && !early.people.some((p) => p.name === "Wren"), JSON.stringify(early));
 await opal.click("text=Just show me");
 await opal.click(btn("Show me"));
-await opal.waitForSelector("text=Prudle: you peeked");
+await opal.waitForSelector('[aria-label="Your Prudle"] p:text-is("Peeked")');
 check("peeking shows the colors", (await opal.locator("h1").first().textContent()).includes("Red"));
 await opal.waitForSelector('[aria-label="Tonight, everyone"]');
 const family = await opal.locator("#prudle").textContent();
-check("the family board shows Wren", family.includes("Wren") && family.includes("got it"), family);
-check("the family board names no colors", !/Red|Pink/.test(family), family);
-check("the family board shows points", /got it in 2 · \d+/.test(family), family);
+check("the family board shows Wren", family.includes("Wren") && family.includes("Won"), family);
+check("the family board shows points", /Won · \d+ pts/.test(family), family);
+const rings = await opal.locator('[aria-label="Tonight, everyone"] li:has-text("Wren") svg[role=img]').count();
+check("Wren's game is two rings", rings === 2, String(rings));
 await opal.waitForSelector('[aria-label="December leaderboard"] >> text=Wren');
 check("the Prudle card ranks the family", /1st\s*Wren/.test(await opal.locator('[aria-label="December leaderboard"]').textContent()));
+check("the Prudle card leads to practice", (await opal.locator('#prudle a[href="/prudle"]').count()) === 1);
 await shot(opal, "prudle-family");
 await opal.click("text=Whole board");
 await opal.waitForSelector('[aria-label="Prudle leaderboard"]');
 const board = await opal.locator('[aria-label="Prudle leaderboard"]').textContent();
 check("the whole board lists Wren and Opal", board.includes("Wren") && board.includes("You"), board);
+check("the board has a cell for Wren's night", (await opal.locator('[aria-label="Prudle leaderboard"] button[aria-label*="December 10: Won"]').count()) > 0);
+check("the board shows tiers as chips, not letters", (await opal.locator("text=How ranking works").count()) === 1);
 await shot(opal, "prudle-leaderboard");
+
+// Wren's page: sightings and Prudle apart, December as a month
+const lb = await (await opal.request.get(`${URL}/api/v1/prudle/leaderboard`)).json();
+await opal.goto(`${URL}/person?id=${lb.people.find((p) => p.name === "Wren").user_id}`);
+await opal.waitForSelector('section[aria-label="Prudle"] [aria-label="December 2026"]');
+check("a person's page has a Sightings section", (await opal.locator('section[aria-label="Sightings"]').count()) === 1);
+check("a person's Prudle month has their night", (await opal.locator('section[aria-label="Prudle"] button[aria-label*="December 10: Won"]').count()) === 1);
+await shot(opal, "prudle-person");
 
 // Opal turns Prudle off: the rest of December shows
 await opal.goto(`${URL}/settings`);

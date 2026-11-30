@@ -60,8 +60,13 @@ func seedCmd(ctx context.Context, args []string) error {
 		return err
 	}
 	defer st.Close()
+	// the server's clock: DEV_NOW when it's set, so a December server has games
+	now := time.Now()
+	if !cfg.DevNow.IsZero() {
+		now = cfg.DevNow
+	}
 	// past Decembers' schedule, for their Prudle games (serve does this too)
-	if _, _, err := history.Apply(ctx, st, time.Now()); err != nil {
+	if _, _, err := history.Apply(ctx, st, now); err != nil {
 		return fmt.Errorf("history: %w", err)
 	}
 
@@ -69,7 +74,7 @@ func seedCmd(ctx context.Context, args []string) error {
 	if n == 0 {
 		n = uint64(time.Now().UnixNano())
 	}
-	out, err := seed(ctx, st, names, *reset, rand.New(rand.NewPCG(n, n)), time.Now())
+	out, err := seed(ctx, st, names, *reset, rand.New(rand.NewPCG(n, n)), now)
 	if err != nil {
 		return err
 	}

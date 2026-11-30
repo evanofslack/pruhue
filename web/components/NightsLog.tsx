@@ -20,12 +20,10 @@ export function NightsLog({
     stats: st,
     nights,
     own,
-    extra,
 }: {
     stats: MyStats;
     nights: LoggedNight[];
     own?: boolean;
-    extra?: React.ReactNode;
 }) {
     const palette = usePalette();
     const { hidden } = usePrudle();
@@ -66,7 +64,6 @@ export function NightsLog({
                             : "–"}
                     </dd>
                 </div>
-                {extra}
             </dl>
             <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl bg-panel">
                 {shown.map((n) => (

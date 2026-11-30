@@ -552,16 +552,18 @@ export interface PrudleSettings {
   off: boolean;
 }
 /**
- * PrudleRow is one guess as marks only, for sharing: the colors already
- * found, then the new ones good news first, and the count.
+ * PrudleRow is one guess, good news first: its marks (for sharing, which
+ * names no colors), the same picks with their colors (for drawing it; sent
+ * only once the night is open to you, so you know the answer), and the count.
  */
 export interface PrudleRow {
   marks: string[];
+  picks: PrudlePick[];
   size: number /* int */;
   count: string;
 }
 /**
- * PrudlePlayer is someone's finished game of a night, without its colors.
+ * PrudlePlayer is someone's finished game of a night.
  */
 export interface PrudlePlayer {
   user_id: number /* int64 */;

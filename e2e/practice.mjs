@@ -62,7 +62,7 @@ check("no skipping inside a round", (await p.locator(btn("Skip")).count()) === 0
 await shot(p, "practice-board");
 for (const k of nights[0].colors) await p.click(`button[aria-label="${label(k)}"]`);
 await p.click(btn("Guess 1 color"));
-await p.waitForSelector("text=Got it in 1 guess");
+await p.waitForSelector("text=★ Called it");
 check("right first time is Called it", (await points()).includes("★ Called it"), await points());
 await shot(p, "practice-won");
 
@@ -74,8 +74,8 @@ check(
     nights[1].head,
 );
 await p.click("text=Show me");
-await p.waitForSelector("p:text-is('The colors')");
-check("show me is 0", /· 0 of (10|20|30)/.test(await points()), await points());
+await p.waitForSelector("p:text-is('Peeked')");
+check("show me is 0", /Peeked\s*−(10|20|30)\s*Points\s*0$/.test(await points()), await points());
 
 // night 3: six wrong guesses lose and show the answer
 nights.push(await next("Next night"));
@@ -98,7 +98,7 @@ await shot(p, "practice-lost");
 for (let i = 3; i < 5; i++) {
     nights.push(await next("Next night"));
     await p.click("text=Show me");
-    await p.waitForSelector("p:text-is('The colors')");
+    await p.waitForSelector("p:text-is('Peeked')");
 }
 check(
     "the nights ramp 1, 1, 2, 2, 3",

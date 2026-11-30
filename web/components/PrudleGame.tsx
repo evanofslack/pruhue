@@ -8,10 +8,12 @@ import type { Color, ColorKey } from "@/interfaces/schedule";
 import { api, json, useApi } from "@/lib/api";
 import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
-import { type Mark, type Turn, GLYPH, guessError, scoreText, shareText } from "@/lib/prudle";
+import { type Mark, type Turn, guessError, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
+import { GuessRings } from "./GuessRings";
+import { ResultHeading, STATUS_WORD, ScoreReceipt } from "./PrudleBits";
 import { Rank, Standings } from "./Standings";
-import { History, MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
+import { MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
 
 // Prudle on the home page, December only. PrudleBoard is tonight's game, in
 // the place of tonight's colors until it's over; the server grades each guess
@@ -132,6 +134,7 @@ function Game({ initial, palette }: { initial: PrudleState; palette: Map<ColorKe
 // PrudleResult is how tonight's game went, under tonight's colors.
 export function PrudleResult({ date }: { date: string }) {
     const { data } = useApi<PrudleState>(`/me/prudle/${date}`);
+    const palette = usePalette();
     const [shared, setShared] = useState(false);
     if (!data || data.status === "playing") return null;
     const n = data.turns.length;
@@ -147,25 +150,17 @@ export function PrudleResult({ date }: { date: string }) {
     };
     return (
         <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left" aria-label="Your Prudle">
-            <div className="text-xl font-bold">
-                {status === "won"
-                    ? `Prudle: got it in ${n} ${n === 1 ? "guess" : "guesses"}`
-                    : status === "lost"
-                      ? "Prudle: out of guesses"
-                      : "Prudle: you peeked"}
-            </div>
-            {data.score && (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lg">
-                    {data.score.called_it && (
-                        <span className="rounded-full bg-raised px-3 py-1 font-bold text-close">
-                            ★ Called it
-                        </span>
-                    )}
-                    <span>{scoreText(data.score)}</span>
-                </p>
+            <ResultHeading label="Tonight's Prudle" status={status} calledIt={!!data.score?.called_it} />
+            {n > 0 && palette && (
+                <GuessRings
+                    turns={turns}
+                    palette={palette}
+                    won={status === "won"}
+                    tries={data.tries}
+                    captions
+                />
             )}
-            <Rank />
-            {n > 0 && <History turns={turns} />}
+            {data.score && <ScoreReceipt score={data.score} status={status} />}
             {n > 0 && (
                 <Button variant="default" size="md" className="self-start" onClick={share}>
                     {shared ? "Copied" : "Share"}
@@ -175,8 +170,9 @@ export function PrudleResult({ date }: { date: string }) {
     );
 }
 
-// PrudleSection is a small card: your wins and streak, and once you've played
-// tonight, how the family did, marks only.
+// PrudleSection is a small card: your place, wins and streak, once you've
+// played tonight how the family did, the top of the board, and the way to
+// practice and your past rounds.
 export function PrudleSection({ tonight }: { tonight: string }) {
     const { summary } = usePrudle();
     if (!summary?.season || summary.off) return null;
@@ -190,49 +186,58 @@ export function PrudleSection({ tonight }: { tonight: string }) {
             <div className="flex flex-wrap items-baseline gap-x-4">
                 <h2 className="text-2xl font-bold">Prudle</h2>
                 <span className="text-lg text-muted">
+                    <Rank />
                     {summary.won} won
                     {summary.streak > 0 && ` · ${summary.streak} in a row`}
                 </span>
             </div>
             {summary.done && <Family date={tonight} />}
             <Standings />
+            <Button
+                component={Link}
+                href="/prudle"
+                variant="default"
+                size="lg"
+                className="w-full sm:w-auto sm:self-start"
+            >
+                Practice &amp; past rounds
+            </Button>
         </section>
     );
 }
 
-const STATUS: Record<string, string> = { won: "got it", lost: "out of guesses", passed: "peeked" };
-
-// Family is how everyone did tonight as badges, never colors.
+// Family is how everyone did tonight: a card each with their guesses as rings
+// (the night is open to you, so the colors give nothing away) and their points.
 function Family({ date }: { date: string }) {
     const { data } = useApi<PrudleNight>(`/prudle/${date}`, 5 * 60_000);
-    if (!data || data.locked || data.players.length === 0) return null;
+    const palette = usePalette();
+    if (!data || data.locked || data.players.length === 0 || !palette) return null;
     return (
-        <ul className="flex flex-wrap gap-2" aria-label="Tonight, everyone">
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Tonight, everyone">
             {data.players.map((p) => (
-                <li
-                    key={p.user_id}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-panel py-1.5 pr-4 pl-3"
-                >
-                    <span className="font-mono text-sm tracking-widest" aria-hidden>
-                        {p.rows
-                            .at(-1)
-                            ?.marks.map((m) => GLYPH[m as Mark])
-                            .join("")}
-                    </span>
-                    <span>
+                <li key={p.user_id} className="flex flex-col gap-2 rounded-xl bg-panel px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-lg">
                         {p.mine ? (
                             <span className="font-bold">You</span>
                         ) : (
                             <PersonLink id={p.user_id} name={p.name} />
-                        )}{" "}
-                        {STATUS[p.status]}
-                        {p.status === "won" && <span className="text-muted"> in {p.rows.length}</span>}
+                        )}
                         <span className="text-muted">
+                            {p.called_it ? (
+                                <span className="font-bold text-close">★ Called it</span>
+                            ) : (
+                                STATUS_WORD[p.status]
+                            )}
                             {" · "}
-                            {p.called_it && "★ "}
-                            {p.points}
+                            <span className="font-bold text-fg">{p.points}</span> pts
                         </span>
-                    </span>
+                    </div>
+                    <GuessRings
+                        turns={p.rows as Turn[]}
+                        palette={palette}
+                        won={p.status === "won"}
+                        size={26}
+                    />
                 </li>
             ))}
         </ul>

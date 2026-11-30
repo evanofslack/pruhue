@@ -16,8 +16,10 @@ import { useAuth } from "@/lib/auth";
 import { fullDate } from "@/lib/format";
 import { usePalette } from "@/lib/palette";
 import { type Played, type Saved, key, load, replay, save, scoreOf } from "@/lib/practice";
-import { MAX_PICKS, TRIES, guessError, lost, ordinal, scoreText } from "@/lib/prudle";
-import { History, PrudleBoard, crown, swatch } from "@/components/Prudle";
+import { MAX_PICKS, TRIES, guessError, lost, ordinal } from "@/lib/prudle";
+import { PrudleBoard, crown, swatch } from "@/components/Prudle";
+import { GuessRings } from "@/components/GuessRings";
+import { ResultHeading, ScoreReceipt } from "@/components/PrudleBits";
 import { PersonLink } from "@/components/PersonLink";
 import { ErrorNote, Shell } from "@/components/Shell";
 
@@ -323,15 +325,10 @@ function Result({
 }) {
     const n = game.turns.length;
     const score = scoreOf(night, played);
+    const status = end === "shown" ? "passed" : end;
     return (
         <div className="flex flex-col gap-4" aria-live="polite">
-            <p className="text-2xl font-bold">
-                {end === "won"
-                    ? `Got it in ${n} ${n === 1 ? "guess" : "guesses"}`
-                    : end === "lost"
-                      ? "Out of guesses"
-                      : "The colors"}
-            </p>
+            <ResultHeading label="Practice" status={status} calledIt={score.called_it} />
             <ul className="flex flex-wrap gap-2">
                 {game.answer.map((k) => {
                     const c = palette.get(k);
@@ -351,13 +348,10 @@ function Result({
                     );
                 })}
             </ul>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lg" aria-label="Points">
-                {score.called_it && (
-                    <span className="rounded-full bg-raised px-3 py-1 font-bold text-close">★ Called it</span>
-                )}
-                <span>{scoreText(score)}</span>
-            </p>
-            {n > 0 && <History turns={game.turns} />}
+            <ScoreReceipt score={score} status={status} />
+            {n > 0 && (
+                <GuessRings turns={game.turns} palette={palette} won={end === "won"} tries={TRIES} captions />
+            )}
             <Button size="xl" onClick={onNext} autoFocus>
                 {next}
             </Button>
@@ -424,7 +418,7 @@ function YourRounds({ summary }: { summary: PracticeSummary }) {
     const finished = summary.rounds.filter((r) => r.nights.length === 5);
     if (!finished.length) return null;
     return (
-        <section aria-label="Your rounds" className="mt-10 flex flex-col gap-3">
+        <section id="rounds" aria-label="Your rounds" className="mt-10 flex scroll-mt-4 flex-col gap-3">
             <h2 className="text-2xl font-bold">Your rounds</h2>
             <ol className="flex flex-col divide-y divide-line rounded-xl bg-panel">
                 {finished.map((r) => (

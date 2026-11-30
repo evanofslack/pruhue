@@ -20,12 +20,12 @@ export function Name({ p }: { p: PrudleStanding }) {
     return p.mine ? <span className="font-bold">You</span> : <PersonLink id={p.user_id} name={p.name} />;
 }
 
-// Score is "412 of 610".
-export function Score({ p }: { p: PrudleStanding }) {
+// Score is "412 of 610", or "412 pts" compact (the home card).
+export function Score({ p, compact }: { p: PrudleStanding; compact?: boolean }) {
     return (
-        <span>
+        <span className="whitespace-nowrap tabular-nums">
             <span className="font-bold">{p.total}</span>
-            <span className="text-muted"> of {p.possible}</span>
+            <span className="text-muted">{compact ? " pts" : ` of ${p.possible}`}</span>
         </span>
     );
 }
@@ -50,7 +50,7 @@ export function Standings() {
                         <span className="min-w-0 flex-1 truncate">
                             <Name p={p} />
                         </span>
-                        <Score p={p} />
+                        <Score p={p} compact />
                     </li>
                 ))}
             </ol>
@@ -64,18 +64,16 @@ export function Standings() {
     );
 }
 
-// Rank is "You're 2nd of 5 this December", once you're on the board.
+// Rank is your place, "2nd of 5 · ", ahead of the Prudle card's other stats,
+// once you're on the board.
 export function Rank() {
     const { data } = useLeaderboard();
     const me = data?.people.find((p) => p.mine);
     if (!data || !me) return null;
     return (
-        <p className="text-lg">
-            You&apos;re {ordinal(me.rank)} of {data.people.length} this December
-            <span className="text-muted">
-                {" · "}
-                {me.total} of {me.possible}
-            </span>
-        </p>
+        <span aria-label={`${ordinal(me.rank)} of ${data.people.length}`}>
+            <span className="font-bold text-fg">{ordinal(me.rank)}</span> of {data.people.length}
+            {" · "}
+        </span>
     );
 }

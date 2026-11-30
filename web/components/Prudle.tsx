@@ -5,18 +5,8 @@ import type { Color, ColorKey } from "@/interfaces/schedule";
 import { bandsOf, soft } from "@/lib/palette";
 import { longDate } from "@/lib/format";
 import { UNLIT } from "@/lib/blackout";
-import {
-    type Mark,
-    type Turn,
-    GRID,
-    byMark,
-    canPick,
-    countWords,
-    marksLabel,
-    countText,
-    known,
-    warm,
-} from "@/lib/prudle";
+import { type Mark, type Turn, GRID, byMark, canPick, countText, known, warm } from "@/lib/prudle";
+import { GuessRings } from "./GuessRings";
 import { Tower } from "./Tower";
 
 // The Prudle board, played on / (PrudleGame.tsx) and /prudle (practice). It's laid out like tonight on /: the tower on the left (on a
@@ -206,7 +196,7 @@ export function PrudleBoard(p: BoardProps) {
                             {p.aside}
                         </div>
 
-                        {p.turns.length > 1 && <History turns={p.turns} />}
+                        {p.turns.length > 1 && <GuessRings turns={p.turns} palette={p.palette} captions />}
                     </>
                 )}
                 {p.foot}
@@ -386,25 +376,6 @@ function LastGuess({ turn, palette }: { turn: Turn; palette: Map<ColorKey, Color
                     " Close: another color in its row is in tonight's colors."}
             </p>
         </div>
-    );
-}
-
-// History is the guesses as rows of marks with what their size said of the count.
-export function History({ turns }: { turns: Turn[] }) {
-    return (
-        <ol className="flex flex-col gap-1 text-base">
-            {turns.map((t, i) => (
-                <li key={i} className="flex items-center gap-3">
-                    <span className="w-16 shrink-0 text-muted">Guess {i + 1}</span>
-                    <span className="flex items-center gap-1.5" role="img" aria-label={marksLabel(t)}>
-                        {byMark(t).map((p, j) => (
-                            <MarkIcon key={j} mark={p.mark} size={18} />
-                        ))}
-                    </span>
-                    <span className="ml-auto text-muted">{countWords(t)}</span>
-                </li>
-            ))}
-        </ol>
     );
 }
 
