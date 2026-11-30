@@ -95,7 +95,7 @@ interface BoardProps {
     date: string;
     label: string; // "Tonight's Prudle"
     when?: string; // the date as shown, else longDate (practice says the year)
-    scene?: boolean; // the whole scene at tonight's size on / (practice)
+    scene?: boolean; // the scene at tonight's size on / (practice); on a phone only its top until the game ends
     cause: string;
     bands: string[];
     palette: Map<ColorKey, Color>;
@@ -125,6 +125,7 @@ export function PrudleBoard(p: BoardProps) {
     const hints = warm(p.out);
     const size = p.on.length + p.picks.length;
     const g = { on: p.on, out: p.out, won: p.over };
+    const title = p.over ? "The Prudential Tower" : "The Prudential Tower, its colors still to guess";
     return (
         <div
             className={`flex flex-col gap-5 sm:flex-row sm:items-start ${p.scene ? "sm:gap-10" : "sm:gap-8"}`}
@@ -136,18 +137,21 @@ export function PrudleBoard(p: BoardProps) {
                         : ""
                 }`}
             >
-                <Tower
-                    bands={p.bands}
-                    night={p.date}
-                    className={
-                        p.scene
-                            ? "scene block"
-                            : "block h-[34dvh] min-h-[220px] w-full sm:h-[clamp(420px,64dvh,620px)] sm:w-[calc(clamp(420px,64dvh,620px)*480/760)]"
-                    }
-                    title={
-                        p.over ? "The Prudential Tower" : "The Prudential Tower, its colors still to guess"
-                    }
-                />
+                {p.scene ? (
+                    // on a phone, only the crown while playing (.scene-crop in index.css)
+                    <div className="scene-frame">
+                        <div className="scene-crop" data-cropped={p.over ? undefined : ""}>
+                            <Tower bands={p.bands} night={p.date} className="scene block" title={title} />
+                        </div>
+                    </div>
+                ) : (
+                    <Tower
+                        bands={p.bands}
+                        night={p.date}
+                        className="block h-[34dvh] min-h-[220px] w-full sm:h-[clamp(420px,64dvh,620px)] sm:w-[calc(clamp(420px,64dvh,620px)*480/760)]"
+                        title={title}
+                    />
+                )}
             </div>
 
             <div className="flex w-full min-w-0 flex-col gap-4 sm:pt-4">

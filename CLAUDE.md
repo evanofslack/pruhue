@@ -103,7 +103,9 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
   nights get a dot, a noted one links to `/night?d=…#note`). On a computer (`wide`, `lg:`) it's two columns under
   tonight: the week over the calendar on the left, Prudle, your nights and lately on the right (signed out, the
-  calendar takes the right). The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760); on a computer it's
+  calendar takes the right). The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
+  phone a game (`PrudleBoard scene`, tonight's December board and practice) shows only the top (`.scene-crop`,
+  spire to setback) and opens to the whole scene when the game ends. On a computer it's
   about the window's height and sticky, so it stays in view beside long notes. In
   "This week", a run of white nights or of Prudle-hidden nights is one row. Then `/night?d=`, `/display` (always-on, no chrome, tonight only; Esc leaves),
   `/docs` (stock Swagger UI from `swagger-ui-dist`, copied to `public/swagger` by `npm run swagger` before
