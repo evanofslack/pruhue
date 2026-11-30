@@ -63,6 +63,21 @@ type PrudleState struct {
 	// Out are the colors guessed and not on, with their mark.
 	Out    []PrudlePick        `json:"out"`
 	Answer []schedule.ColorKey `json:"answer,omitempty"`
+	// Score is the night's difficulty and your points, only once the game is
+	// over (like the answer): a tier would hint at the colors.
+	Score *PrudleScore `json:"score,omitempty"`
+}
+
+// PrudleScore is a game's points with their working: the night's worth, less
+// 2 for each wrong color, at least 1 for a win, plus Called it's bonus. A loss
+// or "just show me" is 0.
+type PrudleScore struct {
+	Tier     string `json:"tier"` // "easy", "medium" or "hard"
+	Worth    int    `json:"worth"`
+	Wrong    int    `json:"wrong"` // wrong colors, close ones included
+	CalledIt bool   `json:"called_it"`
+	Bonus    int    `json:"bonus"`
+	Points   int    `json:"points"`
 }
 
 // PrudleGuess is POST /api/v1/me/prudle/{date}/guesses: the new colors of a
@@ -86,11 +101,13 @@ type PrudleRow struct {
 
 // PrudlePlayer is someone's finished game of a night, without its colors.
 type PrudlePlayer struct {
-	UserID int64       `json:"user_id"`
-	Name   string      `json:"name"`
-	Mine   bool        `json:"mine"`
-	Status string      `json:"status"`
-	Rows   []PrudleRow `json:"rows"`
+	UserID   int64       `json:"user_id"`
+	Name     string      `json:"name"`
+	Mine     bool        `json:"mine"`
+	Status   string      `json:"status"`
+	Rows     []PrudleRow `json:"rows"`
+	Points   int         `json:"points"`
+	CalledIt bool        `json:"called_it"`
 }
 
 // PrudleNight is GET /api/v1/prudle/{date}: how everyone did. Locked (and
@@ -99,4 +116,31 @@ type PrudleNight struct {
 	Date    schedule.Date  `json:"date"`
 	Locked  bool           `json:"locked"`
 	Players []PrudlePlayer `json:"players"`
+	// Tier and Worth are the night's, once unlocked.
+	Tier  string `json:"tier,omitempty"`
+	Worth int    `json:"worth,omitempty"`
+}
+
+// AdminPrudleNight is a December night's difficulty: its lights par, the tier
+// it plays at, and where that comes from: "override" or "lights".
+type AdminPrudleNight struct {
+	Date      schedule.Date `json:"date"`
+	Cause     string        `json:"cause"`
+	LightsPar int           `json:"lights_par"`
+	Tier      string        `json:"tier"`
+	Source    string        `json:"source"`
+	Override  string        `json:"override,omitempty"` // the admin's tier, if set
+	Auto      string        `json:"auto"`               // the tier without it
+}
+
+// AdminPrudle is GET /api/v1/admin/prudle?year=: a December's nights.
+type AdminPrudle struct {
+	Year   int                `json:"year"`
+	Nights []AdminPrudleNight `json:"nights"`
+}
+
+// PrudleDifficultyBody is PUT /api/v1/admin/prudle/difficulty/{date}: a tier,
+// or null to go back to the pars.
+type PrudleDifficultyBody struct {
+	Tier *string `json:"tier"`
 }

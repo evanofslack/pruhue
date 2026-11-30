@@ -184,7 +184,14 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   close (same family) or off; colors found on ride along in the next guess; the count is never shown, only "more
   than"/"fewer than" each guess (`countText`), and a number once a guess was that size; 6 guesses. Rules in
   `backend/prudle` (pure; `testdata/games.json` pins them; the server grades every guess, `web/lib/prudle.ts` only
-  draws the board and checks a guess before sending). `server/prudle.go`: `/me/prudle`
+  draws the board and checks a guess before sending). Scoring (`backend/prudle/score.go`, mirrored by `score()` in
+  `lib/prudle.ts`): a night is Easy/Medium/Hard (10/20/30) by its par (wrong colors guessing in a fixed order until
+  done); lights par's order is how often each color lit the listed nights before Dec 1 of that year (all years back), cutoffs 0–2/3–5/6+;
+  an admin's tier (`PUT /admin/prudle/difficulty/{date}`, `prudle_difficulty`, the closed "Prudle difficulty"
+  section on `/admin`) beats it. `Score`: worth − 2 per wrong color (close too), at least 1 for a win, Called it
+  (one guess) +20%, a loss or peek 0, worked out from the stored guesses and the game's kept answer. Tier and points
+  come only once the game is over (`score` in `/me/prudle/{date}`, `tier` and `points` on `/prudle/{date}`).
+  `server/prudle.go`: `/me/prudle`
   (summary), `/me/prudle/{date}` (never the answer before the game ends), `…/guesses`, `…/pass` ("just show me"),
   `/me/prudle/settings` (`users.prudle_off`), `/prudle/{date}` (family marks, no colors, locked until you've
   played). The answer is kept from the first guess (`prudle_games`). The blackout is web only

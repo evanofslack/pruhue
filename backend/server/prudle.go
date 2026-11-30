@@ -157,7 +157,7 @@ func (s *Server) getPrudleGame(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	s.writePrudle(w, l, g, tonight)
+	s.writePrudle(w, r, l, g, tonight)
 }
 
 func (s *Server) postPrudleGuess(w http.ResponseWriter, r *http.Request) {
@@ -207,7 +207,7 @@ func (s *Server) postPrudleGuess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("prudle guess", "user", me.ID, "date", l.Date, "turn", len(g.Guesses), "status", g.Status)
-	s.writePrudle(w, l, g, tonight)
+	s.writePrudle(w, r, l, g, tonight)
 }
 
 // postPrudlePass is "just show me": tonight's game ends, colors shown.
@@ -234,10 +234,10 @@ func (s *Server) postPrudlePass(w http.ResponseWriter, r *http.Request) {
 		}
 		slog.Info("prudle pass", "user", me.ID, "date", l.Date)
 	}
-	s.writePrudle(w, l, g, tonight)
+	s.writePrudle(w, r, l, g, tonight)
 }
 
-func (s *Server) writePrudle(w http.ResponseWriter, l schedule.Lighting, g store.PrudleGame, tonight schedule.Date) {
+func (s *Server) writePrudle(w http.ResponseWriter, r *http.Request, l schedule.Lighting, g store.PrudleGame, tonight schedule.Date) {
 	game, err := prudle.Replay(g.Answer, g.Guesses)
 	if err != nil {
 		s.internalError(w, err)
@@ -251,6 +251,12 @@ func (s *Server) writePrudle(w http.ResponseWriter, l schedule.Lighting, g store
 	out.CanPlay = !over
 	if over {
 		out.Answer = game.Answer
+		d, err := s.prudleDifficulty(r.Context(), l.Date, game.Answer)
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		out.Score = scoreOf(prudle.Score(game, d.Tier))
 	}
 	for k, m := range game.Out {
 		out.Out = append(out.Out, PrudlePick{Key: k, Mark: string(m)})
@@ -314,14 +320,33 @@ func (s *Server) getPrudleNight(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, err)
 			return
 		}
+		order, err := s.lightsOrder(r.Context(), d)
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		overrides, err := s.store.PrudleDifficulties(r.Context(), d, d)
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		// the night's tier on its colors now; each game scores on the answer it kept
+		if l, ok, err := s.prudleNight(r, d); err != nil {
+			s.internalError(w, err)
+			return
+		} else if ok {
+			t := difficultyOf(order, overrides, d, l.Colors).Tier
+			out.Tier, out.Worth = string(t), t.Worth()
+		}
 		for _, g := range games {
 			game, err := prudle.Replay(g.Answer, g.Guesses)
 			if err != nil {
 				s.internalError(w, err)
 				return
 			}
+			p := prudle.Score(game, difficultyOf(order, overrides, d, game.Answer).Tier)
 			out.Players = append(out.Players, PrudlePlayer{UserID: g.UserID, Name: g.Name, Mine: g.UserID == me.ID,
-				Status: string(g.Status), Rows: rowsOf(game.Turns)})
+				Status: string(g.Status), Rows: rowsOf(game.Turns), Points: p.Total, CalledIt: p.CalledIt})
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")

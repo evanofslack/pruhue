@@ -514,6 +514,24 @@ export interface PrudleState {
    */
   out: PrudlePick[];
   answer?: schedule.ColorKey[];
+  /**
+   * Score is the night's difficulty and your points, only once the game is
+   * over (like the answer): a tier would hint at the colors.
+   */
+  score?: PrudleScore;
+}
+/**
+ * PrudleScore is a game's points with their working: the night's worth, less
+ * 2 for each wrong color, at least 1 for a win, plus Called it's bonus. A loss
+ * or "just show me" is 0.
+ */
+export interface PrudleScore {
+  tier: string; // "easy", "medium" or "hard"
+  worth: number /* int */;
+  wrong: number /* int */; // wrong colors, close ones included
+  called_it: boolean;
+  bonus: number /* int */;
+  points: number /* int */;
 }
 /**
  * PrudleGuess is POST /api/v1/me/prudle/{date}/guesses: the new colors of a
@@ -546,6 +564,8 @@ export interface PrudlePlayer {
   mine: boolean;
   status: string;
   rows: PrudleRow[];
+  points: number /* int */;
+  called_it: boolean;
 }
 /**
  * PrudleNight is GET /api/v1/prudle/{date}: how everyone did. Locked (and
@@ -555,6 +575,38 @@ export interface PrudleNight {
   date: schedule.Date;
   locked: boolean;
   players: PrudlePlayer[];
+  /**
+   * Tier and Worth are the night's, once unlocked.
+   */
+  tier?: string;
+  worth?: number /* int */;
+}
+/**
+ * AdminPrudleNight is a December night's difficulty: its lights par, the tier
+ * it plays at, and where that comes from: "override" or "lights".
+ */
+export interface AdminPrudleNight {
+  date: schedule.Date;
+  cause: string;
+  lights_par: number /* int */;
+  tier: string;
+  source: string;
+  override?: string; // the admin's tier, if set
+  auto: string; // the tier without it
+}
+/**
+ * AdminPrudle is GET /api/v1/admin/prudle?year=: a December's nights.
+ */
+export interface AdminPrudle {
+  year: number /* int */;
+  nights: AdminPrudleNight[];
+}
+/**
+ * PrudleDifficultyBody is PUT /api/v1/admin/prudle/difficulty/{date}: a tier,
+ * or null to go back to the pars.
+ */
+export interface PrudleDifficultyBody {
+  tier?: string;
 }
 
 //////////
