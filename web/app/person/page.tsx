@@ -75,7 +75,7 @@ function PrudlePart({ person }: { person: Person }) {
                             label="December"
                             value={
                                 person.prudle_rank > 0
-                                    ? `${ordinal(person.prudle_rank)} · ${person.prudle_points}`
+                                    ? `${ordinal(person.prudle_rank)} · ${person.prudle_points} pts`
                                     : "–"
                             }
                         />
