@@ -61,6 +61,11 @@ export interface MetaResponse {
    * frame emulator's previews are available.
    */
   dev: boolean;
+  /**
+   * MovedTo is the site's new address, set only when this request came to
+   * its old one.
+   */
+  moved_to?: string;
 }
 /**
  * NightStatsResponse is GET /api/v1/lightings/{date}/stats: how many people

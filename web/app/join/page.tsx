@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Skeleton, TextInput } from "@mantine/core";
 import { IconFingerprint } from "@tabler/icons-react";
 import type { SignupInfo } from "@/interfaces/api";
-import { useApi } from "@/lib/api";
+import { useApi, useMeta } from "@/lib/api";
 import { nextPath, passkeyError, useAuth } from "@/lib/auth";
 import { Shell } from "@/components/Shell";
 
@@ -16,6 +16,7 @@ import { Shell } from "@/components/Shell";
 function Join() {
     const params = useSearchParams();
     const { data: info } = useApi<SignupInfo>("/auth/signup");
+    const meta = useMeta();
     const { me, register } = useAuth();
     const router = useRouter();
     const [code, setCode] = useState(params.get("code") ?? "");
@@ -24,6 +25,20 @@ function Join() {
     const [error, setError] = useState<string>();
 
     if (!info) return <Skeleton height={300} radius="lg" />;
+    if (!info.open && meta?.moved_to) {
+        return (
+            <div className="flex flex-col gap-3">
+                <h1 className="text-3xl font-bold">We moved</h1>
+                <p className="text-lg text-muted">
+                    Sign up at{" "}
+                    <a className="underline" href={`${meta.moved_to}/join${window.location.search}`}>
+                        {meta.moved_to.replace(/^https?:\/\//, "")}
+                    </a>
+                    .
+                </p>
+            </div>
+        );
+    }
     if (!info.open) {
         return (
             <div className="flex flex-col gap-3">

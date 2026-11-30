@@ -55,6 +55,9 @@ type MetaResponse struct {
 	// Dev is true when the server runs with DEV=1, so dev tools like the
 	// frame emulator's previews are available.
 	Dev bool `json:"dev"`
+	// MovedTo is the site's new address, set only when this request came to
+	// its old one.
+	MovedTo string `json:"moved_to,omitempty"`
 }
 
 // apiError is the body of every error response.

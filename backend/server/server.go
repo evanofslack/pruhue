@@ -36,6 +36,7 @@ type Server struct {
 	now func() time.Time
 
 	wa         *webauthn.WebAuthn
+	oldWA      *webauthn.WebAuthn // passkeys of MOVED_FROM, nil without one
 	ceremonies ceremonies
 
 	// scrape checks the source pages now; scraping is set while it runs.
@@ -55,6 +56,11 @@ func New(cfg config.Config, st *store.Store) *Server {
 		panic(fmt.Sprintf("passkeys: bad RP_ID or RP_ORIGINS: %v", err))
 	}
 	s := &Server{cfg: cfg, store: st, router: chi.NewRouter(), now: time.Now, wa: wa}
+	if cfg.MovedFrom != "" {
+		if s.oldWA, err = newWebAuthn(cfg.MovedHost, []string{cfg.MovedFrom}); err != nil {
+			panic(fmt.Sprintf("passkeys: bad MOVED_FROM: %v", err))
+		}
+	}
 	if cfg.Dev && !cfg.DevNow.IsZero() {
 		start, at := time.Now(), cfg.DevNow
 		s.now = func() time.Time { return at.Add(time.Since(start)) }

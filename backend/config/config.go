@@ -35,6 +35,13 @@ type Config struct {
 
 	SignupCode string // SIGNUP_CODE: a shared code anyone can sign up with at /join, empty for invite only
 
+	// MovedFrom (MOVED_FROM) is the site's old origin, served by this same
+	// server while people move their passkeys to BASE_URL. Its host
+	// (MovedHost) still signs people in with old passkeys and offers to move
+	// them; it takes no new accounts.
+	MovedFrom string
+	MovedHost string
+
 	// Prudle's clue ranker (backend/clue): an OpenAI-style chat completions
 	// api, OpenRouter by default. Without a key and a model nothing is ranked
 	// and every night plays at its lights par.
@@ -86,6 +93,7 @@ func Load() Config {
 	envDuration("SCRAPE_INTERVAL", &c.ScrapeInterval)
 	envString("RP_ID", &c.RPID)
 	c.SignupCode = strings.TrimSpace(os.Getenv("SIGNUP_CODE"))
+	c.MovedFrom = strings.TrimRight(strings.TrimSpace(os.Getenv("MOVED_FROM")), "/")
 	envString("LLM_ENDPOINT", &c.LLMEndpoint)
 	c.LLMEndpoint = strings.TrimRight(c.LLMEndpoint, "/")
 	c.LLMAPIKey = strings.TrimSpace(os.Getenv("LLM_API_KEY"))
@@ -104,18 +112,26 @@ func Load() Config {
 // Fill derives the passkey settings from BASE_URL when they aren't set.
 func (c *Config) Fill() {
 	if c.RPID == "" {
-		host := c.BaseURL
-		if i := strings.Index(host, "://"); i >= 0 {
-			host = host[i+3:]
-		}
-		if i := strings.IndexAny(host, ":/"); i >= 0 {
-			host = host[:i]
-		}
-		c.RPID = host
+		c.RPID = hostOf(c.BaseURL)
 	}
 	if len(c.RPOrigins) == 0 {
 		c.RPOrigins = []string{c.BaseURL}
 	}
+	if c.MovedFrom != "" && c.MovedHost == "" {
+		c.MovedHost = hostOf(c.MovedFrom)
+	}
+}
+
+// hostOf is the host of an origin, without scheme or port.
+func hostOf(origin string) string {
+	host := origin
+	if i := strings.Index(host, "://"); i >= 0 {
+		host = host[i+3:]
+	}
+	if i := strings.IndexAny(host, ":/"); i >= 0 {
+		host = host[:i]
+	}
+	return host
 }
 
 func envString(key string, v *string) {

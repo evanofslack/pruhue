@@ -25,7 +25,7 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
 - `just e2e` installs its own chromium at the pinned `playwright-core` version (`e2e/run.sh`). Never
   `npx playwright install`: an unpinned playwright sweeps the shared browser cache. An old pin can break on
   a new Node (1.57's installer hangs on Node 26), so bump `e2e/package.json` when the install fails.
-- Ports are fixed (:8080, :3000, :8099, :8097), so run `just start` or `just e2e` in one worktree at a time.
+- Ports are fixed (:8080, :3000, :8099, :8097, :8096), so run `just start` or `just e2e` in one worktree at a time.
 
 ## Architecture
 - `backend/config`: everything read from the environment, in one `Config`.
@@ -136,6 +136,12 @@ is in `plans/prulights.md`, build plan in `plans/build.md`.
   json body (`sameOrigin`). `GET /api/v1/me` is 204 when signed out. Passkey prompts in flight
   (ceremonies) live in memory for 5 minutes. Private routes (`/me`, `/auth`, `/admin`, `/devices`, `/sightings`, `/reports`, `/photos`)
   stay out of `openapi.yaml` (`isPrivateRoute` in `public_test.go`).
+- Moving domains (`MOVED_FROM`, the old origin, served by the same process): a request whose `Host` is
+  the old host (`s.moved(r)`) signs in with the old passkeys (`s.oldWA`), refuses sign-ups, and
+  gets `moved_to` in `/meta`. `components/Moved.tsx` (in `Shell`) offers "Move my account": `POST
+  /auth/move` makes a 15-minute `ForUser` invite on `BASE_URL`, so the invite page adds a new-domain
+  passkey to the same account. e2e `move.mjs` (its own server on :8096, `old.localhost` as the old
+  host). Steps in `deploy/RUNBOOK.md`.
 - `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/prulights/seed.go`) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
   half, the rest a few), with some reactions and replies on the notes.
