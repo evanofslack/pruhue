@@ -376,6 +376,7 @@ components:
         attribution: { type: string }
         version: { type: string }
         dev: { type: boolean, description: True when the server runs in dev mode. }
+        moved_to: { type: string, description: "The site's new address, present only when the request came to its old one." }
 
     NightStatsResponse:
       type: object

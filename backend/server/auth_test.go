@@ -253,3 +253,88 @@ func TestSignupCode(t *testing.T) {
 		}
 	}
 }
+
+const oldOrigin = "https://prulights.old.example"
+
+// movedServer serves BASE_URL with oldOrigin as the site's old address.
+func movedServer(t *testing.T) *Server {
+	t.Helper()
+	s := newTestServer(t)
+	cfg := s.cfg
+	cfg.MovedFrom, cfg.MovedHost = oldOrigin, ""
+	return New(cfg, s.store)
+}
+
+// callAt is call made to the site at origin o.
+func callAt(t *testing.T, s *Server, o, method, path, body, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, o+path, strings.NewReader(body))
+	req.Header.Set("Origin", o)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
+	}
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestMove(t *testing.T) {
+	s := movedServer(t)
+	mom, token := person(t, s, "Mom", false)
+
+	meta := func(o string) MetaResponse {
+		var m MetaResponse
+		json.Unmarshal(callAt(t, s, o, "GET", "/api/v1/meta", "", "").Body.Bytes(), &m)
+		return m
+	}
+	if m := meta(oldOrigin); m.MovedTo != origin {
+		t.Errorf("old address moved_to = %q", m.MovedTo)
+	}
+	if m := meta(origin); m.MovedTo != "" {
+		t.Errorf("new address moved_to = %q", m.MovedTo)
+	}
+
+	if rec := callAt(t, s, oldOrigin, "POST", "/api/v1/auth/move", "", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("signed out move = %d", rec.Code)
+	}
+	if rec := callAt(t, s, origin, "POST", "/api/v1/auth/move", "", token); rec.Code != http.StatusNotFound {
+		t.Errorf("move on the new address = %d", rec.Code)
+	}
+	rec := callAt(t, s, oldOrigin, "POST", "/api/v1/auth/move", "", token)
+	var link InviteLink
+	json.Unmarshal(rec.Body.Bytes(), &link)
+	invite, ok := strings.CutPrefix(link.URL, origin+"/invite?t=")
+	if rec.Code != http.StatusCreated || !ok || link.ExpiresAt.After(s.now().Add(moveTTL+time.Minute)) {
+		t.Fatalf("move = %d %+v", rec.Code, link)
+	}
+	var info InviteInfo
+	json.Unmarshal(callAt(t, s, origin, "GET", "/api/v1/auth/invites/"+invite, "", "").Body.Bytes(), &info)
+	if info.ForUser != mom.Name || info.IsAdmin {
+		t.Errorf("move invite = %+v", info)
+	}
+
+	// the old address takes no new people or passkeys
+	var signup SignupInfo
+	json.Unmarshal(callAt(t, s, oldOrigin, "GET", "/api/v1/auth/signup", "", "").Body.Bytes(), &signup)
+	if signup.Open {
+		t.Error("signup open on the old address")
+	}
+	if rec := callAt(t, s, oldOrigin, "POST", "/api/v1/auth/register/begin", `{"invite":"`+invite+`"}`, ""); rec.Code != http.StatusConflict {
+		t.Errorf("register on the old address = %d", rec.Code)
+	}
+	// but signs people in with old passkeys
+	rec = callAt(t, s, oldOrigin, "POST", "/api/v1/auth/login/begin", `{}`, "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"rpId":"prulights.old.example"`) {
+		t.Errorf("old login = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = callAt(t, s, origin, "POST", "/api/v1/auth/login/begin", `{}`, "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"rpId":"localhost"`) {
+		t.Errorf("new login = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := callAt(t, s, "https://evil.example", "POST", "/api/v1/auth/move", "", token); rec.Code != http.StatusForbidden {
+		t.Errorf("other origin = %d", rec.Code)
+	}
+}

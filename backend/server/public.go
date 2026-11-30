@@ -244,6 +244,9 @@ func (s *Server) getMeta(w http.ResponseWriter, r *http.Request) {
 		Version:          s.cfg.Version,
 		Dev:              s.cfg.Dev,
 	}
+	if s.moved(r) {
+		out.MovedTo = s.cfg.BaseURL
+	}
 	if last, err := s.store.LastSuccess(ctx); err == nil && !last.IsZero() {
 		out.LastScrape = &last
 	}

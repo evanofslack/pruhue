@@ -59,5 +59,31 @@ The scraped schedule can always be rebuilt: `prulights backfill` for what the si
 | `LOG_LEVEL` | `info` | `debug`, `warn`, `error` |
 | `PUBLIC_RATE_LIMIT` | `60` | Public api requests per minute per client |
 | `AUTH_RATE_LIMIT` | `30` | Sign-in attempts per minute per client |
+| `MOVED_FROM` | empty | The site's old origin while people move to `BASE_URL` (below). Old passkeys still sign in there, with a "Move my account" banner; no new accounts. |
 | `SIGNUP_CODE` | empty | The family code: anyone with it signs up at `/join` (or `/join?code=…`). Set it in `.env`; empty is invite only. Case and spacing don't matter. |
 | `RP_ID` / `RP_ORIGINS` | from `BASE_URL` | Only for unusual setups |
+
+## Moving to a new domain
+
+Passkeys belong to one domain, so a new domain needs a new passkey for everyone. The old address keeps
+signing people in with their old passkey and shows "Move my account": a 15-minute link that adds a passkey
+for the new address to the same account, so everything they've logged comes along.
+
+1. **DNS.** Add the new domain to Cloudflare with an `A` record for the VPS (same settings as above). Keep the
+   old record.
+2. **Caddy.** Copy the site block for the new domain, so both domains proxy to `prulights:8080`.
+   Caddy passes `Host` through, which is how the server tells the two apart.
+3. **Switch.** In `~/prulights/.env` on the VPS set
+   ```sh
+   BASE_URL=https://NEW-DOMAIN
+   MOVED_FROM=https://prulights.evanslack.dev
+   ```
+   then `VPS=user@host just deploy`. Check that `curl https://prulights.evanslack.dev/api/v1/meta` has
+   `moved_to` and `https://NEW-DOMAIN/readyz` is ok.
+4. **Move yourself first:** open the old address, tap Move my account, make the passkey, and check that `/admin` still
+   works on the new domain.
+5. **Everyone else** does the same. Each move logs `moving to the new address` and then
+   `passkey added … reinvite=true`. Anyone stuck gets `prulights invite -for-user NAME`, which works without the old
+   address.
+6. **Retire the old address** once everyone has moved: remove `MOVED_FROM`, deploy, then remove the old Caddy block
+   and DNS record. Frames prepared before the switch have the old `server` in their config, so prepare them again.

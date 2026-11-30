@@ -6,7 +6,9 @@ services:
     container_name: prulights
     restart: unless-stopped
     environment:
-      BASE_URL: https://prulights.evanslack.dev
+      BASE_URL: ${BASE_URL:-https://prulights.evanslack.dev}
+      # the old address while people move their passkeys (RUNBOOK: Moving to a new domain)
+      MOVED_FROM: ${MOVED_FROM:-}
       TRUST_PROXY: "true"
       LOG_LEVEL: info
       # the family code for /join, from .env; unset is invite only

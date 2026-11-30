@@ -8,6 +8,7 @@ import { IconApi, IconBrandGithub, IconInfoCircle, IconMaximize } from "@tabler/
 import { useMeta } from "@/lib/api";
 import { Account } from "./Account";
 import { Activity } from "./Activity";
+import { Moved } from "./Moved";
 import { SchemeToggle } from "./SchemeToggle";
 
 // Shell is the page frame: a slim header, the page, and a one-line footer of
@@ -46,7 +47,10 @@ export function Shell({ children, wide }: { children: React.ReactNode; wide?: bo
                     <Account />
                 </nav>
             </header>
-            <main className={`mx-auto w-full flex-1 px-4 pt-8 pb-14 ${width}`}>{children}</main>
+            <main className={`mx-auto w-full flex-1 px-4 pt-8 pb-14 ${width}`}>
+                <Moved />
+                {children}
+            </main>
             <Footer width={width} />
         </div>
     );

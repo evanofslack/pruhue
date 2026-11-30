@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -29,6 +30,8 @@ const (
 	sessionRefresh = 24 * time.Hour
 	// InviteTTL is how long an invite link works.
 	InviteTTL = 7 * 24 * time.Hour
+	// moveTTL is how long a "Move my account" link works.
+	moveTTL = 15 * time.Minute
 	// ceremonyTTL is how long a passkey prompt can take.
 	ceremonyTTL = 5 * time.Minute
 	maxNameLen  = 40
@@ -45,6 +48,26 @@ func newWebAuthn(rpID string, origins []string) (*webauthn.WebAuthn, error) {
 		RPDisplayName: "prulights",
 		RPOrigins:     origins,
 	})
+}
+
+// moved is whether r came to the site's old address (MOVED_FROM).
+func (s *Server) moved(r *http.Request) bool {
+	if s.oldWA == nil {
+		return false
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.EqualFold(host, s.cfg.MovedHost)
+}
+
+// webauthn is the passkey setup for the address r came to.
+func (s *Server) webauthn(r *http.Request) *webauthn.WebAuthn {
+	if s.moved(r) {
+		return s.oldWA
+	}
+	return s.wa
 }
 
 // mountAccount adds sign-in and the signed-in api. Every request learns who's
@@ -68,6 +91,7 @@ func (s *Server) mountAccount(r chi.Router) {
 			r.Post("/login/begin", s.loginBegin)
 			r.Post("/login/finish", s.loginFinish)
 			r.Post("/logout", s.logout)
+			r.Post("/move", s.requireUser(s.postMove))
 		})
 
 		s.mountSightings(r)
@@ -166,7 +190,7 @@ func (s *Server) sameOrigin(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if !slices.Contains(s.cfg.RPOrigins, r.Header.Get("Origin")) {
+		if o := r.Header.Get("Origin"); !slices.Contains(s.cfg.RPOrigins, o) && (s.oldWA == nil || o != s.cfg.MovedFrom) {
 			writeError(w, http.StatusForbidden, "cross-origin request refused")
 			return
 		}
@@ -355,6 +379,10 @@ func (s *Server) registerBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, now := r.Context(), s.now()
+	if s.moved(r) {
+		writeError(w, http.StatusConflict, "prulights has moved to "+s.cfg.BaseURL)
+		return
+	}
 	var inv store.Invite
 	cer := ceremony{invite: req.Invite, expires: now.Add(ceremonyTTL)}
 	if req.Code != "" {
@@ -435,7 +463,7 @@ func (s *Server) signupCodeIs(code string) bool {
 
 // getSignup says whether /join is open (a family code is set).
 func (s *Server) getSignup(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, SignupInfo{Open: normalCode(s.cfg.SignupCode) != ""})
+	writeJSON(w, http.StatusOK, SignupInfo{Open: normalCode(s.cfg.SignupCode) != "" && !s.moved(r)})
 }
 
 func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {
@@ -455,6 +483,10 @@ func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, err)
 			return
 		}
+	}
+	if s.moved(r) {
+		writeError(w, http.StatusConflict, "prulights has moved to "+s.cfg.BaseURL)
+		return
 	}
 	cred, err := s.wa.FinishRegistration(user, cer.session, r)
 	if err != nil {
@@ -490,7 +522,7 @@ func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) loginBegin(w http.ResponseWriter, r *http.Request) {
-	assertion, session, err := s.wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationPreferred))
+	assertion, session, err := s.webauthn(r).BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationPreferred))
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -506,7 +538,7 @@ func (s *Server) loginFinish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "that took too long, try again")
 		return
 	}
-	found, cred, err := s.wa.FinishPasskeyLogin(func(_, handle []byte) (webauthn.User, error) {
+	found, cred, err := s.webauthn(r).FinishPasskeyLogin(func(_, handle []byte) (webauthn.User, error) {
 		u, err := s.store.UserByHandle(ctx, handle)
 		if err != nil {
 			return nil, err
@@ -527,6 +559,24 @@ func (s *Server) loginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.signIn(w, r, found.(*waUser).u)
+}
+
+// postMove is the old address's "Move my account": a short invite that adds a
+// passkey for the new address to the person signed in.
+func (s *Server) postMove(w http.ResponseWriter, r *http.Request) {
+	if !s.moved(r) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	me, now := userFrom(r.Context()), s.now()
+	inv := store.Invite{CreatedBy: &me.ID, ForUser: &me.ID, CreatedAt: now, ExpiresAt: now.Add(moveTTL)}
+	token, err := s.store.CreateInvite(r.Context(), inv)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	slog.Info("moving to the new address", "user", me.ID, "name", me.Name)
+	writeJSON(w, http.StatusCreated, InviteLink{URL: InviteURL(s.cfg.BaseURL, token), ExpiresAt: inv.ExpiresAt})
 }
 
 // --- admin

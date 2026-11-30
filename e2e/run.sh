@@ -4,6 +4,7 @@
 set -euo pipefail
 ! curl -s localhost:8099 >/dev/null || { echo "port 8099 is already in use"; exit 1; }
 ! curl -s localhost:8097 >/dev/null || { echo "port 8097 is already in use"; exit 1; }
+! curl -s localhost:8096 >/dev/null || { echo "port 8096 is already in use"; exit 1; }
 # install when missing or when the pinned playwright-core changed (worktrees copy node_modules)
 (cd e2e && { [ "$(node -p "require('./node_modules/playwright-core/package.json').version" 2>/dev/null)" = \
     "$(node -p "require('./package.json').devDependencies['playwright-core']")" ] || npm ci; })
