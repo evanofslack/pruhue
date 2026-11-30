@@ -150,7 +150,7 @@ ICS UIDs. Don't rename them without a migration.
   /auth/move` makes a 15-minute `ForUser` invite on `BASE_URL`, so the invite page adds a new-domain
   passkey to the same account. e2e `move.mjs` (its own server on :8096, `old.localhost` as the old
   host). Steps in `deploy/RUNBOOK.md`.
-- `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`) fills the
+- `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`, at `DEV_NOW` when set) fills the
   dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
   half, the rest a few), with some reactions and replies on the notes, and Prudle games for the past nights of
   the last three Decembers (`seedprudle.go`: played through `prudle`'s rules by a guesser with a chance of knowing
