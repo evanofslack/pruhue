@@ -1,6 +1,6 @@
 // Prudle end to end, on its own server whose clock says Dec 10, 2026 (Red,
-// for Dress for Success): signed out you see the colors and an invite to play;
-// signed in tonight is a game and December's colors are hidden; red and pink
+// for Dress for Success): signed out tonight is a game played in the browser,
+// sent on sign-up, or "every night" shows the colors; signed in tonight is a game and December's colors are hidden; red and pink
 // doesn't win, red alone does and shows them; someone else peeks and sees the
 // first player's marks, never colors; turning Prudle off shows the rest of
 // December.
@@ -37,13 +37,6 @@ async function person(browser, name) {
 }
 
 const browser = await launch();
-
-// signed out: tonight's colors, and an invite to play
-const guest = await person(browser);
-await guest.goto(URL);
-await guest.waitForSelector("h1");
-check("signed out sees tonight's colors", (await guest.locator("h1").first().textContent()).includes("Red"));
-check("signed out is asked to play", await guest.locator("text=Sign in to play").isVisible());
 
 // Wren plays: the game stands in for tonight
 const wren = await person(browser, "Wren");
@@ -141,6 +134,49 @@ await opal.waitForSelector(night("2026-12-25"));
 await opal.waitForFunction(() => document.querySelectorAll("[data-mark=hidden]").length === 0);
 check("off shows every color", true);
 
-check("no console errors", ![guest, wren, opal].some((p) => p.errors.length), [guest, wren, opal].flatMap((p) => p.errors).join("; "));
+// last, so Gus's win doesn't move the board above: signed out, tonight is a game played here, its colors hidden till it's over
+const guest = await person(browser);
+await guest.goto(URL);
+await guest.waitForSelector("[aria-label=\"Tonight's Prudle\"]");
+check("signed out, tonight is a game", (await guest.locator("h1").first().textContent()).includes("Dress for Success"));
+await guest.waitForSelector(`${night("2026-12-11")} [data-mark=hidden]`);
+check("signed out, later nights are hidden", (await guest.locator(`${night("2026-12-10")} [data-mark=hidden]`).count()) === 1);
+check("signed out, no colors named in the week", !(await guest.locator("#week").textContent()).includes("Red"));
+await guest.click('button[aria-label="Red"]');
+await guest.click(btn("Guess 1 color"));
+await guest.waitForSelector('[aria-label="Your Prudle"]');
+check("a guest's win shows the colors", (await guest.locator("h1").first().textContent()).includes("Red"));
+const ways = [await guest.locator('a[href="/join?next=/"]').count(), await guest.locator("text=Sign in to log").count()];
+check("one way in", ways[0] === 1 && ways[1] === 0, JSON.stringify(ways));
+check("tomorrow stays hidden for a guest", (await guest.locator(`${night("2026-12-11")} [data-mark=hidden]`).count()) === 1);
+await shot(guest, "prudle-guest-won");
+// signing up sends the game: it counts, with points
+await guest.goto(`${URL}/join?code=back%20bay%20lights&next=/`);
+await guest.waitForSelector("input[data-signup-code]");
+await guest.fill("input[autocomplete=given-name]", "Gus");
+await guest.click(btn("Create passkey"));
+await guest.waitForSelector("[aria-label=Account]");
+await guest.waitForSelector('[aria-label="Your Prudle"] [aria-label=Points]');
+const sent = await (await guest.request.get(`${URL}/api/v1/me/prudle/2026-12-10`)).json();
+check("the guest game is kept on sign-up", sent.status === "won" && sent.turns.length === 1, JSON.stringify(sent));
+await guest.close();
+
+// a guest who just wants the colors: every night, kept, and undone
+const looker = await person(browser);
+await looker.goto(URL);
+await looker.waitForSelector("[aria-label=\"Tonight's Prudle\"]");
+await looker.click(btn("Just show me"));
+await looker.click(btn("Every night"));
+await looker.waitForSelector('h1:has-text("Red")');
+check("every night shows the week", (await looker.locator(`${night("2026-12-11")} [data-mark=hidden]`).count()) === 0);
+await looker.reload();
+await looker.waitForSelector('h1:has-text("Red")');
+check("every night is kept", (await looker.locator("[aria-label=\"Tonight's Prudle\"]").count()) === 0);
+await looker.click(btn("Hide colors to play Prudle"));
+await looker.waitForSelector("[aria-label=\"Tonight's Prudle\"]");
+check("hiding them brings the game back", true);
+await looker.close();
+
+check("no console errors", ![guest, looker, wren, opal].some((p) => p.errors.length), [guest, looker, wren, opal].flatMap((p) => p.errors).join("; "));
 await browser.close();
 finish();
