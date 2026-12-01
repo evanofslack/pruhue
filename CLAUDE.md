@@ -254,7 +254,7 @@ ICS UIDs. Don't rename them without a migration.
   fewer wrong colors then more Called its; a night counts once it's open to you as on `/prudle/{date}`, so tonight
   stays out of every total until you've finished it). The answer is kept from the first guess (`prudle_games`). The blackout is web only
   (`lib/blackout.tsx`, `usePrudle().hidden(date)`): December nights from tonight on stay hidden until
-  tonight's game ends, signed in or out. Signed out, tonight is played in the browser (`GuestBoard`, graded by
+  tonight's game ends, signed in or out. Out of season `/prudle` (where a hidden week row links) offers "Show December's colors" (`ShowColors`: signed out the browser's "Every night", signed in Prudle off) and takes it back. Signed out, tonight is played in the browser (`GuestBoard`, graded by
   `lib/prudle.ts` on `/tonight`'s colors, kept in `lib/guest.ts`'s `prulights.prudle.*` keys) and ends in one
   "Sign up" prompt (`GuestResult`; SawIt's "Sign in to log" stays out); sign-in sends it with `PUT /me/prudle/{date}`
   (tonight only, replayed on the server's answer, a kept game stands) before `/me/prudle` loads. "Just show me" offers

@@ -122,7 +122,7 @@ export function NightSkeleton() {
 
 // Upcoming lists nights as rows: crown, day, colors and cause. A run of plain
 // white nights is one row, so the special ones stand out, and so is a run of
-// nights hidden for Prudle. Each opens that night (a hidden run, the game).
+// nights hidden for Prudle. Each opens that night (a hidden run, /prudle).
 export function Upcoming({ nights, tonight }: { nights: Lighting[]; tonight?: string }) {
     const palette = usePalette();
     const { hidden } = usePrudle();
@@ -149,7 +149,7 @@ export function Upcoming({ nights, tonight }: { nights: Lighting[]; tonight?: st
                     >
                         {/* the whole row opens the night; the cause's own link sits above it */}
                         <Link
-                            href={masked ? "/#prudle" : `/night?d=${l.date}`}
+                            href={masked ? "/prudle" : `/night?d=${l.date}`}
                             aria-label={`${longDate(l.date)}: ${masked ? HIDDEN_NAME : colorNames(l.colors, palette)}`}
                             className="absolute inset-0"
                         />

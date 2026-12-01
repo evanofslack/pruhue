@@ -59,6 +59,14 @@ for (const [kind, view] of Object.entries(views)) {
     await p.click(btn("Show December's colors"));
     await p.waitForSelector("h1:text-is('Red')");
     check(`${kind}: dec 10 is red`, (await p.locator("h1").textContent()) === "Red");
+    // /prudle takes it back and shows them again, before December too
+    await p.goto(`${URL}/prudle`);
+    await p.click(btn("Hide them to play Prudle"));
+    await p.click(btn("Show December's colors"));
+    await p.waitForSelector(btn("Hide them to play Prudle"));
+    check(`${kind}: /prudle shows december's colors`, true);
+    await p.goto(`${URL}/night?d=2026-12-10`);
+    await p.waitForSelector("h1:text-is('Red')");
     await p.click("a[href='/night?d=2026-12-11']");
     await p.waitForURL(/d=2026-12-11/);
     await p.waitForSelector("text=Pawsitively 4Pink");
