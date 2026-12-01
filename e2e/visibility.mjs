@@ -18,8 +18,11 @@ async function join(browser, name, code) {
         },
     });
     await p.goto(`${URL}/join`);
-    await p.waitForSelector("input[data-signup-code]");
-    if (code) await p.fill("input[data-signup-code]", code);
+    await p.waitForSelector("input[autocomplete=given-name]");
+    if (code) {
+        await p.click(btn("Have a code?"));
+        await p.fill("input[data-signup-code]", code);
+    }
     await p.fill("input[autocomplete=given-name]", name);
     await p.click(btn("Create passkey"));
     await p.waitForSelector("[aria-label=Account]");
@@ -63,31 +66,41 @@ const sees = async (p, name) => {
 check("Fay doesn't see Pete", !(await sees(fay, "Pete")));
 check("Pete doesn't see Fay", !(await sees(pete, "Fay")));
 
-// Fay joins the public
+// Fay shows herself to everyone
+const everyone = (p) => p.getByRole("switch", { name: "Show me to everyone" });
+const photos = (p) => p.getByRole("switch", { name: "Include my photos" });
 await fay.goto(`${URL}/settings`);
-const joinSwitch = fay.getByRole("switch", { name: "Join the public" });
-await joinSwitch.waitFor();
-check("family has Join the public, off", !(await joinSwitch.isChecked()));
-check("and no Private switch", (await fay.getByRole("switch", { name: "Private" }).count()) === 0);
-await joinSwitch.click({ force: true });
-await fay.waitForSelector("text=Everyone on the site sees your nights");
-await settled(joinSwitch);
-check("the switch stays on", await joinSwitch.isChecked());
+await everyone(fay).waitFor();
+check("family starts off", !(await everyone(fay).isChecked()));
+check("with no photos switch while off", (await photos(fay).count()) === 0);
+await everyone(fay).click({ force: true });
+await fay.waitForSelector("text=and you see theirs");
+await settled(everyone(fay));
+check("the switch stays on", await everyone(fay).isChecked());
+await photos(fay).waitFor();
+check("family's photos start in the family", !(await photos(fay).isChecked()));
+await fay.waitForSelector("text=Only family sees your photos.");
+await photos(fay).click({ force: true });
+await fay.waitForSelector("text=Your photos go along with your nights.");
+await settled(photos(fay));
+check("Include my photos turns on", (await me(fay)).photos === true);
 await shot(fay, "visibility-family");
 check("Fay sees Pete", await sees(fay, "Pete"));
 check("Pete sees Fay", await sees(pete, "Fay"));
 const row = pete.locator('[aria-label="Everyone else"] li', { hasText: "Fay" });
 check("Pete can react to Fay", (await row.locator('button[aria-label="Add a reaction"]').count()) === 1);
 
-// Pete goes private
+// Pete hides himself
 await pete.goto(`${URL}/settings`);
-const priv = pete.getByRole("switch", { name: "Private" });
-await priv.waitFor();
-check("public has Private, off", !(await priv.isChecked()));
-await priv.click({ force: true });
+await everyone(pete).waitFor();
+check("public starts on", await everyone(pete).isChecked());
+check("with photos on", await photos(pete).isChecked());
+await everyone(pete).click({ force: true });
 await pete.waitForSelector("text=No one sees your nights");
-await settled(priv);
-check("Private stays on", await priv.isChecked());
+await settled(everyone(pete));
+check("off stays off", !(await everyone(pete).isChecked()));
+check("and the photos switch goes", (await photos(pete).count()) === 0);
+check("off is private", (await me(pete)).private === true);
 await shot(pete, "visibility-private");
 check("Fay no longer sees Pete", !(await sees(fay, "Pete")));
 check("Pete still sees Fay", await sees(pete, "Fay"));

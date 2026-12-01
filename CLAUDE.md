@@ -145,12 +145,18 @@ ICS UIDs. Don't rename them without a migration.
   admin work); a person page you can't see is 404. `TestVisibility` and `TestVisibilityRoutes` pin it: add a
   route that shows people to the latter. Adding to a sighting (react, reply) needs you and its owner to see each
   other (`sightingParam(…, write)`): 404 if you can't see it, 403 if you're private; taking your own back always works.
-  You choose in `/settings` ("Who sees you", `PUT /me/visibility`): a closed group's people (`group_open` false,
-  family) get one switch, "Join the public" (`open`); an open group's (public) get "Private". Private people see
-  no add buttons on others' nights (`Reactions`, `Replies`). `/admin` moves people (a group picker per person,
+  Photos have one more rule (`CanSeePhotos`/`v.SeesPhotos("u")`, `users.photos`, null = the group's `open`): you
+  see someone's photos when you see them and they share photos, or you're both in their closed group; so family's
+  photos stay in the family unless shared, and an unshared public photo is its owner's alone. The sighting shows
+  either way, without its photo (`UserSightings` takes the viewer too). `TestPhotoVisibility`, `TestPhotoSharing`.
+  You choose in `/settings` ("Who sees you", `PUT /me/visibility`): the same two switches in both groups. "Show me
+  to everyone" is `open` for a closed group (family, off by default) and not `private` for an open one (public, on);
+  while it's on, "Include my photos" (`photos`) sits under it. Private people see no add buttons on others' nights
+  (`Reactions`, `Replies`). `/admin` moves people (a group picker per person,
   `GET /admin/groups`) and invites to a group.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or `/join`: with
-  `SIGNUP_CODE` set anyone who has it joins family (`?code=` prefills; case and spaces ignored; never an admin),
+  `SIGNUP_CODE` set anyone who has it joins family (`?code=` prefills and shows it; with public signup the field
+  waits behind a quiet "Have a code?" and never says family; case and spaces ignored; never an admin),
   and with `PUBLIC_SIGNUP=1` anyone joins the public with no code (a wrong code is still refused, never public).
   `GET /auth/signup` says whether it's open (`code`, `public`). Every signed-in write is rate limited per person
   (`WRITE_RATE_LIMIT`, 120/min); admins remove a person and all they logged (`DELETE /admin/users/{id}`, "Remove"

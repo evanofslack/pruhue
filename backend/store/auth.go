@@ -35,6 +35,9 @@ type User struct {
 	Open    bool
 	OpenSet bool
 	Private bool // nobody else sees them
+	// Photos is whether people outside a closed group see their photos (their
+	// choice, else their group's open): "Include my photos".
+	Photos bool
 }
 
 // NewToken makes a random url-safe token and its hash. Only the hash is
@@ -55,14 +58,15 @@ func HashToken(token string) []byte {
 // userCols are a user's columns from users u joined to their group g
 // (userFrom).
 const userCols = `u.id, u.handle, u.name, u.is_admin, u.created_at, g.id, g.slug, g.open,
-	coalesce(u.open, g.open), u.open is not null, u.private`
+	coalesce(u.open, g.open), u.open is not null, u.private,
+	coalesce(u.photos, g.open)`
 
 const userFrom = ` from users u join groups g on g.id = coalesce(u.group_id, 1) `
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var created string
-	err := row.Scan(&u.ID, &u.Handle, &u.Name, &u.IsAdmin, &created, &u.GroupID, &u.Group, &u.GroupOpen, &u.Open, &u.OpenSet, &u.Private)
+	err := row.Scan(&u.ID, &u.Handle, &u.Name, &u.IsAdmin, &created, &u.GroupID, &u.Group, &u.GroupOpen, &u.Open, &u.OpenSet, &u.Private, &u.Photos)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, ErrNotFound
 	}
@@ -319,7 +323,8 @@ func (s *Store) SessionByToken(ctx context.Context, token string, now time.Time)
 		from sessions s join users u on u.id = s.user_id join groups g on g.id = coalesce(u.group_id, 1)
 		where s.token_hash = ?`, HashToken(token)).
 		Scan(&sess.User.ID, &sess.User.Handle, &sess.User.Name, &sess.User.IsAdmin, &created,
-			&sess.User.GroupID, &sess.User.Group, &sess.User.GroupOpen, &sess.User.Open, &sess.User.OpenSet, &sess.User.Private, &seen, &expires)
+			&sess.User.GroupID, &sess.User.Group, &sess.User.GroupOpen, &sess.User.Open, &sess.User.OpenSet, &sess.User.Private, &sess.User.Photos,
+			&seen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sess, ErrNotFound
 	}

@@ -128,7 +128,9 @@ function Claim() {
                 <p className="text-lg text-muted">
                     Sign in to connect this frame to your account.{" "}
                     {signup?.open
-                        ? "New here? Join with a code first."
+                        ? signup.public
+                            ? "New here? Sign up first."
+                            : "New here? Join with a code first."
                         : "New here? Ask the person who gave it to you for an invite."}
                 </p>
             ) : (
@@ -139,7 +141,7 @@ function Claim() {
             </Button>
             {signup?.open && (
                 <Button component={Link} href={`/join?next=${back}`} size="lg" variant="default">
-                    Join with a code
+                    {signup.public ? "Sign up" : "Join with a code"}
                 </Button>
             )}
         </div>

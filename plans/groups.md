@@ -14,6 +14,9 @@ built yet.
   owner can't read).
 - **Public default:** sees public, is seen by public.
 - **Public's switch: "Private".** On, nobody sees them, but they still see public (and family who joined).
+- **Later (groups-photos):** both groups get the same switch, "Show me to everyone" (family's `open`, public's not
+  `private`), and under it "Include my photos": off, family's photos stay in the family and public's are the
+  owner's alone. Defaults: family off, public on (`users.photos`, null = the group's `open`).
 - **Admins see everything** and can move anyone to another group.
 - **Stats only count people you can see.** The anonymous public api (`/lightings/{date}/stats`) counts
   only people visible to the public (public who aren't private, plus family who joined). Family-only
@@ -130,7 +133,7 @@ Unaffected: your own nights (`/me/...`), frames and the device api, the public s
 - `/settings`: a "Who sees you" section near the top. Family: one switch, **Join the public** ("Public
   members can see your nights and you can see theirs"). Public: one switch, **Private** ("No one sees
   your nights, photos or notes; you still see everyone else"). Large type, plain words, one switch.
-- `/join`: the code field becomes optional ("Have a family code?"). Signed-out pages need a plain
+- `/join`: the code field becomes optional (a quiet "Have a code?" that opens it; never "family"). Signed-out pages need a plain
   "Sign up" next to "Sign in".
 - `/admin`: a group picker per user.
 - Copy that says "family" when it means "people you can see" (Prudle's family badges, Lately, the

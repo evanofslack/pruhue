@@ -106,15 +106,22 @@ export interface MeResponse {
    * open up (Open); an open group's may go private (Private).
    */
   group_open: boolean;
+  /**
+   * Photos: people outside a closed group see their photos ("Include my
+   * photos"); off, family's stay in the family and public's are theirs alone.
+   */
+  photos: boolean;
 }
 /**
  * VisibilityRequest is PUT /api/v1/me/visibility: who sees you. Open is
  * for people in a closed group (family's "Join the public"), Private for an
- * open group's (public's "Private"). The answer is the MeResponse.
+ * open group's (public's "Private"), Photos for anyone. The answer is the
+ * MeResponse.
  */
 export interface VisibilityRequest {
   open?: boolean;
   private?: boolean;
+  photos?: boolean;
 }
 /**
  * InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
@@ -1062,6 +1069,7 @@ export interface UserInfo {
   group: string;
   open: boolean;
   private: boolean;
+  photos: boolean;
   created_at: string;
   sightings: number /* int */;
 }

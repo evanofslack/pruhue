@@ -28,7 +28,7 @@ func TestPhotos(t *testing.T) {
 	if err := s.SavePhoto(ctx, mom.ID, "2026-12-12", photo("bbb"), now); err != nil {
 		t.Fatal(err)
 	}
-	mine, _ := s.UserSightings(ctx, mom.ID, "2026-12-01", "2026-12-31")
+	mine, _ := s.UserSightings(ctx, Everyone, mom.ID, "2026-12-01", "2026-12-31")
 	if len(mine) != 2 || mine[0].Photo == nil || mine[0].Photo.SHA256 != "bbb" || mine[1].Rating != 4 ||
 		mine[1].Photo == nil || mine[1].Photo.Width != 1600 {
 		t.Fatalf("mine = %+v", mine)

@@ -74,6 +74,9 @@ func (s *Server) putVisibility(w http.ResponseWriter, r *http.Request) {
 	if req.Private != nil && err == nil {
 		err = s.store.SetPrivate(r.Context(), me.ID, *req.Private)
 	}
+	if req.Photos != nil && err == nil {
+		err = s.store.SetPhotos(r.Context(), me.ID, *req.Photos)
+	}
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -83,7 +86,7 @@ func (s *Server) putVisibility(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	slog.Info("visibility", "user", u.ID, "group", u.Group, "open", u.Open, "private", u.Private)
+	slog.Info("visibility", "user", u.ID, "group", u.Group, "open", u.Open, "private", u.Private, "photos", u.Photos)
 	writeJSON(w, http.StatusOK, meOf(u))
 }
 

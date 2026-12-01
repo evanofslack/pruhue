@@ -12,8 +12,9 @@ import { Shell } from "@/components/Shell";
 
 // Join signs someone up: a name, then a passkey. With the family code
 // (SIGNUP_CODE) they join family; with PUBLIC_SIGNUP anyone can leave it empty
-// and join the public. ?code= fills the code in, so a link or QR is all it
-// takes; ?next= is where to go after, as on /login.
+// and join the public, so the code waits behind a quiet "Have a code?" and
+// never says family. ?code= fills the code in and shows it, so a link or QR
+// is all it takes; ?next= is where to go after, as on /login.
 function Join() {
     const params = useSearchParams();
     const { data: info } = useApi<SignupInfo>("/auth/signup");
@@ -21,6 +22,7 @@ function Join() {
     const { me, register } = useAuth();
     const router = useRouter();
     const [code, setCode] = useState(params.get("code") ?? "");
+    const [showCode, setShowCode] = useState(!!params.get("code"));
     const [name, setName] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
@@ -75,24 +77,6 @@ function Join() {
                     new person.
                 </Alert>
             )}
-            {info.code && (
-                <TextInput
-                    size="lg"
-                    label={info.public ? "Family code" : "Code"}
-                    description={
-                        info.public
-                            ? "Only if you were given one. Leave it empty to join everyone."
-                            : undefined
-                    }
-                    value={code}
-                    onChange={(e) => setCode(e.currentTarget.value)}
-                    required={!info.public}
-                    autoCapitalize="none"
-                    autoComplete="off"
-                    spellCheck={false}
-                    data-signup-code
-                />
-            )}
             <TextInput
                 size="lg"
                 label="Your name"
@@ -103,6 +87,31 @@ function Join() {
                 required
                 autoComplete="given-name"
             />
+            {info.code && (!info.public || showCode) ? (
+                <TextInput
+                    size="lg"
+                    label="Code"
+                    description={info.public ? "Leave it empty if you don't have one." : undefined}
+                    value={code}
+                    onChange={(e) => setCode(e.currentTarget.value)}
+                    required={!info.public}
+                    autoFocus={info.public && !params.get("code")}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    data-signup-code
+                />
+            ) : (
+                info.code && (
+                    <button
+                        type="button"
+                        onClick={() => setShowCode(true)}
+                        className="min-h-11 self-start text-muted underline"
+                    >
+                        Have a code?
+                    </button>
+                )
+            )}
             <Button type="submit" size="lg" leftSection={<IconFingerprint />} loading={busy}>
                 Create passkey
             </Button>

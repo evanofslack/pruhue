@@ -48,7 +48,7 @@ func TestSightings(t *testing.T) {
 
 	// updating keeps one row and clears the rating
 	s.SaveSighting(ctx, mom.ID, "2026-12-12", 0, "changed my mind", now.Add(time.Hour))
-	mine, _ := s.UserSightings(ctx, mom.ID, "2026-12-01", "2026-12-31")
+	mine, _ := s.UserSightings(ctx, Everyone, mom.ID, "2026-12-01", "2026-12-31")
 	if len(mine) != 2 || mine[0].Date != "2026-12-12" || mine[0].Rating != 0 || mine[0].Note != "changed my mind" ||
 		!mine[0].UpdatedAt.After(mine[0].CreatedAt) {
 		t.Errorf("mine = %+v", mine)

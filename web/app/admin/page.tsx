@@ -159,6 +159,11 @@ function People() {
                                                     </Badge>
                                                 )
                                             )}
+                                            {!u.private && u.open && !u.photos && (
+                                                <Badge size="sm" variant="light" color="gray">
+                                                    photos kept
+                                                </Badge>
+                                            )}
                                         </div>
                                     </Table.Td>
                                     <Table.Td>{shortDate(u.created_at.slice(0, 10))}</Table.Td>

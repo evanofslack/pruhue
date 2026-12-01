@@ -207,7 +207,7 @@ func (s *Server) withLightings(r *http.Request, xs []store.Sighting, me int64) (
 // lighting, as the viewer (me) sees it.
 func (s *Server) myNights(r *http.Request, userID, me int64) ([]LoggedNight, error) {
 	tonight := schedule.Tonight(s.now())
-	xs, err := s.store.UserSightings(r.Context(), userID, "0001-01-01", tonight)
+	xs, err := s.store.UserSightings(r.Context(), viewerFrom(r.Context()), userID, "0001-01-01", tonight)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +353,7 @@ func (s *Server) getUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]UserInfo, len(users))
 	for i, u := range users {
-		out[i] = UserInfo{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private,
+		out[i] = UserInfo{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private, Photos: u.Photos,
 			CreatedAt: u.CreatedAt, Sightings: counts[u.ID]}
 	}
 	writeJSON(w, http.StatusOK, out)

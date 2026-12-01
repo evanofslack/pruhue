@@ -59,13 +59,16 @@ func (s *Store) DeleteSighting(ctx context.Context, userID int64, date schedule.
 	return err
 }
 
-const sightingCols = `s.user_id, u.name, s.date, coalesce(s.half_stars, 0) / 2.0, s.note, s.created_at, s.updated_at,
+// sightingCols are a sighting with its photo when v sees the person's photos.
+func sightingCols(v Viewer) string {
+	return `s.user_id, u.name, s.date, coalesce(s.half_stars, 0) / 2.0, s.note, s.created_at, s.updated_at,
 	coalesce(p.sha256, ''), coalesce(p.width, 0), coalesce(p.height, 0)
 	from sightings s join users u on u.id = s.user_id
-	left join photos p on p.user_id = s.user_id and p.date = s.date`
+	left join photos p on p.user_id = s.user_id and p.date = s.date and ` + v.SeesPhotos("u")
+}
 
-func (s *Store) sightings(ctx context.Context, query string, args ...any) ([]Sighting, error) {
-	rows, err := s.DB.QueryContext(ctx, `select `+sightingCols+` `+query, args...)
+func (s *Store) sightings(ctx context.Context, v Viewer, query string, args ...any) ([]Sighting, error) {
+	rows, err := s.DB.QueryContext(ctx, `select `+sightingCols(v)+` `+query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -88,20 +91,21 @@ func (s *Store) sightings(ctx context.Context, query string, args ...any) ([]Sig
 	return out, rows.Err()
 }
 
-// UserSightings lists a user's sightings between two nights, newest first.
-func (s *Store) UserSightings(ctx context.Context, userID int64, from, to schedule.Date) ([]Sighting, error) {
-	return s.sightings(ctx, `where s.user_id = ? and s.date between ? and ? order by s.date desc`, userID, from, to)
+// UserSightings lists a user's sightings between two nights, newest first,
+// as v sees them (their photos only when v sees those).
+func (s *Store) UserSightings(ctx context.Context, v Viewer, userID int64, from, to schedule.Date) ([]Sighting, error) {
+	return s.sightings(ctx, v, `where s.user_id = ? and s.date between ? and ? order by s.date desc`, userID, from, to)
 }
 
 // NightSightings lists everyone v sees who saw a night, first to say so first.
 func (s *Store) NightSightings(ctx context.Context, v Viewer, date schedule.Date) ([]Sighting, error) {
-	return s.sightings(ctx, `where s.date = ? and `+v.Sees("u")+` order by s.created_at, s.user_id`, date)
+	return s.sightings(ctx, v, `where s.date = ? and `+v.Sees("u")+` order by s.created_at, s.user_id`, date)
 }
 
 // RecentSightings lists the sightings of everyone else v sees between two
 // nights, newest night first, at most limit of them.
 func (s *Store) RecentSightings(ctx context.Context, v Viewer, from, to schedule.Date, limit int) ([]Sighting, error) {
-	return s.sightings(ctx, `where s.user_id != ? and s.date between ? and ? and `+v.Sees("u")+`
+	return s.sightings(ctx, v, `where s.user_id != ? and s.date between ? and ? and `+v.Sees("u")+`
 		order by s.date desc, s.created_at desc, s.user_id limit ?`, v.ID, from, to, limit)
 }
 

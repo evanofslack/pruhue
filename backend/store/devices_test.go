@@ -129,7 +129,7 @@ func TestMarkSeen(t *testing.T) {
 	if fresh, _ := s.MarkSeen(ctx, mom.ID, "2026-12-11", now); !fresh {
 		t.Error("new night not new")
 	}
-	xs, _ := s.UserSightings(ctx, mom.ID, "2026-12-01", "2026-12-31")
+	xs, _ := s.UserSightings(ctx, Everyone, mom.ID, "2026-12-01", "2026-12-31")
 	if len(xs) != 2 || xs[0].Rating != 4 || xs[0].Note != "pretty" {
 		t.Errorf("sightings = %+v", xs)
 	}

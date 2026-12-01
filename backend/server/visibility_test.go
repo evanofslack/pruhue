@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/evanofslack/pruhue/store"
@@ -213,5 +214,76 @@ func TestVisibilitySettings(t *testing.T) {
 	}
 	if rec := call(t, s, "PUT", "/api/v1/me/visibility", `{"open":true}`, ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("signed out = %d", rec.Code)
+	}
+}
+
+// TestPhotoSharing: "Include my photos" decides who outside a closed group
+// gets a photo, on a night's list, a person's page and the picture itself.
+// The sighting shows either way.
+func TestPhotoSharing(t *testing.T) {
+	s := seeded(t)
+	momU, mom := person(t, s, "Mom", false)
+	_, dad := person(t, s, "Dad", false)
+	annU, ann := personIn(t, s, "Ann", false, store.GroupPublic)
+	_, bob := personIn(t, s, "Bob", false, store.GroupPublic)
+	const night = "2026-12-12"
+	upload(t, s, night, "image/jpeg", testJPEG(t, 100, 100), mom)
+	upload(t, s, night, "image/jpeg", testJPEG(t, 120, 100), ann)
+	if rec := call(t, s, "PUT", "/api/v1/me/visibility", `{"open":true}`, mom); rec.Code != 200 {
+		t.Fatalf("mom joins the public = %d", rec.Code)
+	}
+	shas := map[string]string{}
+	for _, x := range decodeAs[NightSightings](t, call(t, s, "GET", "/api/v1/sightings/"+night, "", mom).Body.Bytes()).Sightings {
+		if x.Photo != nil {
+			shas[x.Name] = x.Photo.SHA256
+		}
+	}
+	if len(shas) != 2 {
+		t.Fatalf("mom sees photos %v", shas)
+	}
+	ids := map[string]int64{"Mom": momU.ID, "Ann": annU.ID}
+	// whose photos a token gets, on every route that has them
+	photos := func(token string) string {
+		var out []string
+		for _, name := range []string{"Ann", "Mom"} {
+			var list, page bool
+			for _, x := range decodeAs[NightSightings](t, call(t, s, "GET", "/api/v1/sightings/"+night, "", token).Body.Bytes()).Sightings {
+				list = list || (x.Name == name && x.Photo != nil)
+			}
+			p := decodeAs[Person](t, call(t, s, "GET", "/api/v1/users/"+strconv.FormatInt(ids[name], 10), "", token).Body.Bytes())
+			for _, n := range p.Nights {
+				page = page || n.Photo != nil
+			}
+			got := call(t, s, "GET", "/api/v1/photos/"+shas[name]+"/thumb.jpg", "", token).Code == 200
+			if list != page || list != got {
+				t.Errorf("%s's photo: list %v, page %v, picture %v", name, list, page, got)
+			}
+			if got {
+				out = append(out, name)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	expect := func(when string, want map[string]string) {
+		t.Helper()
+		for who, token := range map[string]string{"Mom": mom, "Dad": dad, "Ann": ann, "Bob": bob} {
+			if got := photos(token); got != want[who] {
+				t.Errorf("%s: %s gets photos of %q, want %q", when, who, got, want[who])
+			}
+		}
+	}
+	// family's stay in the family; public's go to everyone who sees Ann
+	expect("defaults", map[string]string{"Mom": "Ann Mom", "Dad": "Mom", "Ann": "Ann", "Bob": "Ann"})
+	if rec := call(t, s, "PUT", "/api/v1/me/visibility", `{"photos":true}`, mom); rec.Code != 200 || !decodeAs[MeResponse](t, rec.Body.Bytes()).Photos {
+		t.Fatalf("mom shares photos = %d %s", rec.Code, rec.Body)
+	}
+	expect("mom shares", map[string]string{"Mom": "Ann Mom", "Dad": "Mom", "Ann": "Ann Mom", "Bob": "Ann Mom"})
+	if rec := call(t, s, "PUT", "/api/v1/me/visibility", `{"photos":false}`, ann); rec.Code != 200 {
+		t.Fatalf("ann keeps photos = %d", rec.Code)
+	}
+	expect("ann keeps hers", map[string]string{"Mom": "Mom", "Dad": "Mom", "Ann": "Ann Mom", "Bob": "Mom"})
+	// the sighting itself still shows
+	if n := len(decodeAs[NightSightings](t, call(t, s, "GET", "/api/v1/sightings/"+night, "", bob).Body.Bytes()).Sightings); n != 2 {
+		t.Errorf("bob sees %d sightings, want 2", n)
 	}
 }

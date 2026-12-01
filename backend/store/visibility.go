@@ -62,3 +62,28 @@ func (v Viewer) Sees(alias string) string {
 	}
 	return fmt.Sprintf("(%[1]s.id = %[2]d or (%[1]s.private = 0 and (%[3]s)))", alias, v.ID, cond)
 }
+
+// CanSeePhotos is the rule for someone's photos: you see them, and they
+// share their photos ("Include my photos") or you're both in their closed
+// group (family's photos stay in the family). In an open group (public) a
+// photo that isn't shared is only its owner's.
+func (v Viewer) CanSeePhotos(u User) bool {
+	if !v.CanSee(u) {
+		return false
+	}
+	return v.Admin || (v.ID != 0 && v.ID == u.ID) || u.Photos ||
+		(v.ID != 0 && u.GroupID == v.Group && !u.GroupOpen)
+}
+
+// SeesPhotos is CanSeePhotos as sql, for the person aliased as alias.
+func (v Viewer) SeesPhotos(alias string) string {
+	if v.Admin {
+		return "1"
+	}
+	group := fmt.Sprintf("(select g.open from groups g where g.id = coalesce(%s.group_id, 1))", alias)
+	cond := fmt.Sprintf("%[1]s.id = %[2]d or coalesce(%[1]s.photos, %[3]s) = 1", alias, v.ID, group)
+	if v.ID != 0 {
+		cond += fmt.Sprintf(" or (coalesce(%[1]s.group_id, 1) = %[2]d and %[3]s = 0)", alias, v.Group, group)
+	}
+	return fmt.Sprintf("(%s and (%s))", v.Sees(alias), cond)
+}

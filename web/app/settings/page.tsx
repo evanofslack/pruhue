@@ -187,14 +187,16 @@ function NameSetting() {
     );
 }
 
-// VisibilitySetting is who sees your nights, notes, photos and games. A closed
-// group (family) keeps to itself unless you join the public; an open group's
-// people (public) can go private.
+// VisibilitySetting is who sees your nights, notes, photos and games: one
+// "Show me to everyone" switch for both groups (family's turns on joining the
+// public, public's off goes private), and under it, while it's on, "Include
+// my photos" (off, family's stay in the family and public's are yours alone).
 function VisibilitySetting() {
     const { me, setVisibility } = useAuth();
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     if (!me) return null;
+    const everyone = me.group_open ? !me.private : me.open;
     const set = async (v: VisibilityRequest) => {
         setSaving(true);
         setError("");
@@ -209,38 +211,45 @@ function VisibilitySetting() {
     return (
         <section aria-label="Who sees you" className="flex flex-col gap-3 rounded-xl bg-panel p-5">
             <h2 className="text-2xl font-bold">Who sees you</h2>
-            {me.group_open ? (
-                <>
+            <Switch
+                size="lg"
+                checked={everyone}
+                disabled={saving}
+                onChange={(e) =>
+                    set(me.group_open ? { private: !e.currentTarget.checked } : { open: e.currentTarget.checked })
+                }
+                label="Show me to everyone"
+                classNames={{ label: "text-lg font-semibold" }}
+                className="self-start"
+            />
+            <p className="-mt-1 text-muted">
+                {everyone
+                    ? me.group_open
+                        ? "Everyone on the site sees your nights, notes and games."
+                        : "Everyone on the site sees your nights, notes and games, and you see theirs."
+                    : me.group_open
+                      ? "No one sees your nights, notes, photos or games. You still see everyone else's."
+                      : "Only family sees your nights, notes, photos and games."}
+            </p>
+            {everyone && (
+                <div className="ml-3 flex flex-col gap-2 border-l-2 border-line pl-5">
                     <Switch
                         size="lg"
-                        checked={me.private}
+                        checked={me.photos}
                         disabled={saving}
-                        onChange={(e) => set({ private: e.currentTarget.checked })}
-                        label="Private"
+                        onChange={(e) => set({ photos: e.currentTarget.checked })}
+                        label="Include my photos"
+                        classNames={{ label: "text-lg" }}
                         className="self-start"
                     />
-                    <p className="text-muted">
-                        {me.private
-                            ? "No one sees your nights, notes, photos or games. You still see everyone else's."
-                            : "Everyone on the site can see your nights, notes, photos and games."}
+                    <p className="-mt-1 text-muted">
+                        {me.photos
+                            ? "Your photos go along with your nights."
+                            : me.group_open
+                              ? "Only you see your photos."
+                              : "Only family sees your photos."}
                     </p>
-                </>
-            ) : (
-                <>
-                    <Switch
-                        size="lg"
-                        checked={me.open}
-                        disabled={saving}
-                        onChange={(e) => set({ open: e.currentTarget.checked })}
-                        label="Join the public"
-                        className="self-start"
-                    />
-                    <p className="text-muted">
-                        {me.open
-                            ? "Everyone on the site sees your nights, notes, photos and games, and you see theirs."
-                            : "Only family sees your nights, notes, photos and games. Turn this on to share with everyone on the site and see theirs."}
-                    </p>
-                </>
+                </div>
             )}
             {error && (
                 <Alert color="red" variant="light">

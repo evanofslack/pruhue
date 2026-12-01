@@ -70,7 +70,7 @@ func (s *Store) DeletePhotosBySHA(ctx context.Context, sha string) (int, error) 
 }
 
 // PhotoImage is a photo's jpeg by its hash: the thumbnail, or the full
-// picture. It's ErrNotFound unless someone v sees posted it.
+// picture. It's ErrNotFound unless v sees the photos of someone who posted it.
 func (s *Store) PhotoImage(ctx context.Context, v Viewer, sha string, thumb bool) ([]byte, error) {
 	col := "full"
 	if thumb {
@@ -78,7 +78,7 @@ func (s *Store) PhotoImage(ctx context.Context, v Viewer, sha string, thumb bool
 	}
 	var b []byte
 	err := s.DB.QueryRowContext(ctx, `select p.`+col+` from photos p join users u on u.id = p.user_id
-		where p.sha256 = ? and `+v.Sees("u")+` limit 1`, sha).Scan(&b)
+		where p.sha256 = ? and `+v.SeesPhotos("u")+` limit 1`, sha).Scan(&b)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

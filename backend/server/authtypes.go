@@ -20,14 +20,19 @@ type MeResponse struct {
 	// GroupOpen is the group's default for Open. A closed group's people may
 	// open up (Open); an open group's may go private (Private).
 	GroupOpen bool `json:"group_open"`
+	// Photos: people outside a closed group see their photos ("Include my
+	// photos"); off, family's stay in the family and public's are theirs alone.
+	Photos bool `json:"photos"`
 }
 
 // VisibilityRequest is PUT /api/v1/me/visibility: who sees you. Open is
 // for people in a closed group (family's "Join the public"), Private for an
-// open group's (public's "Private"). The answer is the MeResponse.
+// open group's (public's "Private"), Photos for anyone. The answer is the
+// MeResponse.
 type VisibilityRequest struct {
 	Open    *bool `json:"open,omitempty"`
 	Private *bool `json:"private,omitempty"`
+	Photos  *bool `json:"photos,omitempty"`
 }
 
 // InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
