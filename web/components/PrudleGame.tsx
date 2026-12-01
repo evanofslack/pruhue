@@ -187,26 +187,24 @@ export function PrudleCard() {
     if (summary?.off || me === undefined) return null;
     const n = (c: PracticeRoundCard) => played(c, saved, !!me);
     const list = cards.data?.rounds ?? [];
-    const left = list.filter((c) => n(c) < c.nights.length).length;
     const next = me ? mine.data?.next : nextRound(list, n)?.round;
     const total = mine.data?.total ?? 0;
     const season = !!summary?.season;
     const tonightFirst = season && !!summary?.playable && !summary?.done;
     // the board changes once tonight's game ends: load it again then
     const done = summary?.done ? "done" : "playing";
-    const status = season
-        ? undefined
-        : !cards.data
-          ? ""
-          : total > 0
-            ? `${total} practice points · ${left} rounds left`
-            : `${left} rounds to play`;
+    const status = season || total === 0 ? undefined : `${total} practice points`;
     return (
         <section
             id={summary?.done || !summary?.playable ? "prudle" : "prudle-card"}
             aria-label="Prudle"
-            className="flex scroll-mt-4 flex-col gap-3"
+            className="relative flex scroll-mt-4 flex-col gap-3 rounded-xl bg-panel p-4"
         >
+            {next && !tonightFirst && (
+                <span className="sticker pointer-events-none absolute -top-4 right-3 z-10 rounded-lg bg-pop px-3 py-1 text-base font-extrabold text-on-pop shadow-lg ring-2 ring-surface">
+                    Play now!
+                </span>
+            )}
             <div className="flex flex-wrap items-baseline gap-x-4">
                 <h2 className="text-2xl font-bold">Prudle</h2>
                 <span className="text-lg text-muted">
@@ -221,31 +219,25 @@ export function PrudleCard() {
                     )}
                 </span>
             </div>
-            {!me && !season && (
+            {!season && total === 0 && (
                 <p className="text-lg text-muted">
-                    Guess the tower&apos;s colors from the night&apos;s cause.
+                    A game for the tower&apos;s 31 Nights of Light: guess each December night&apos;s colors
+                    from its cause. Practice on past nights now.
                 </p>
             )}
             {season && summary?.done && <Everyone date={summary.tonight} />}
-            {season && me && <Standings key={done} />}
+            {season && me && <Standings key={done} raised />}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 {next ? (
-                    <span className="relative w-full sm:w-auto">
-                        {!tonightFirst && (
-                            <span className="sticker pointer-events-none absolute -top-4 right-3 z-10 rounded-lg bg-pop px-3 py-1 text-base font-extrabold text-on-pop shadow-lg ring-2 ring-surface">
-                                Play now!
-                            </span>
-                        )}
-                        <Button
-                            component={Link}
-                            href={`/prudle/play?r=${next}`}
-                            variant="default"
-                            size="lg"
-                            className="w-full sm:w-auto"
-                        >
-                            Play past nights
-                        </Button>
-                    </span>
+                    <Button
+                        component={Link}
+                        href={`/prudle/play?r=${next}`}
+                        variant="default"
+                        size="lg"
+                        className="w-full sm:w-auto"
+                    >
+                        Play past nights
+                    </Button>
                 ) : null}
                 <Link
                     href="/prudle"
@@ -268,7 +260,7 @@ function Everyone({ date }: { date: string }) {
     return (
         <ul className="grid gap-2 sm:grid-cols-2" aria-label="Tonight, everyone">
             {data.players.map((p) => (
-                <li key={p.user_id} className="flex flex-col gap-2 rounded-xl bg-panel px-4 py-3">
+                <li key={p.user_id} className="flex flex-col gap-2 rounded-xl bg-raised px-4 py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-lg">
                         {p.mine ? (
                             <span className="font-bold">You</span>
@@ -296,9 +288,10 @@ function Everyone({ date }: { date: string }) {
 export function PrudleSignIn() {
     return (
         <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left">
-            <p className="text-xl font-bold">Play Prudle</p>
+            <p className="text-xl font-bold">Play Prudle all December</p>
             <p className="text-lg text-muted">
-                Every December night, guess the crown&apos;s colors from the cause before you see them.
+                A game for the tower&apos;s 31 Nights of Light. Guess each night&apos;s colors from its cause
+                before you see them, and climb the leaderboard over the month.
             </p>
             <Button component={Link} href="/login?next=/" size="lg" className="self-start">
                 Sign in to play

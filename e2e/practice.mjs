@@ -51,9 +51,9 @@ await p.waitForSelector("#week");
 const card = p.locator("section[aria-label=Prudle]");
 await card.locator("a[href^='/prudle/play']").waitFor();
 check("home has the Prudle card outside December", await card.isVisible());
-check("the card says what the game is", (await card.textContent()).includes("Guess the tower"));
-check("the card counts the rounds", /\d+ rounds to play/.test(await card.textContent()), await card.textContent());
-check("Play past nights wears Play now!", await card.locator("text=Play now!").isVisible());
+check("the card says what the game is", (await card.textContent()).includes("31 Nights of Light"));
+check("the card doesn't count the rounds", !/rounds (to play|left)/.test(await card.textContent()), await card.textContent());
+check("the card wears Play now!", await card.locator("text=Play now!").isVisible());
 const firstRound = await card.locator("a[href^='/prudle/play']").getAttribute("href");
 await shot(p, "practice-card");
 

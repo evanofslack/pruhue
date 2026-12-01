@@ -12,8 +12,7 @@ import { dateSpan } from "@/lib/format";
 import { bandsOf, usePalette } from "@/lib/palette";
 import { type Sort, played, replay, sortRounds, usePractice } from "@/lib/practice";
 import { type Mark, type Tier } from "@/lib/prudle";
-import { Lamp, LampRows } from "@/components/Lamp";
-import { WORD } from "@/components/Prudle";
+import { ColorLamp, LampRow } from "@/components/Lamp";
 import { Pips } from "@/components/PrudleBits";
 import { PrudleResult, PrudleSignIn } from "@/components/PrudleGame";
 import { Standings } from "@/components/Standings";
@@ -41,8 +40,11 @@ export default function PrudlePage() {
                 <div className="flex min-w-0 flex-col gap-12">
                     <header className="flex flex-col gap-2">
                         <h1 className="text-4xl font-bold">Prudle</h1>
-                        <p className="text-xl text-muted">
-                            Guess the tower&apos;s colors from the night&apos;s cause.
+                        <p className="text-xl">A game for the tower&apos;s 31 Nights of Light.</p>
+                        <p className="text-lg text-muted">
+                            Every night in December the tower is lit for a cause. Guess its colors from the
+                            cause, and your points add up over the month on the leaderboard. The rest of the
+                            year, practice on past nights.
                         </p>
                     </header>
                     {saved && <HowToPlay open={!hasPlayed} />}
@@ -60,9 +62,7 @@ export default function PrudlePage() {
                     className="flex min-w-0 scroll-mt-4 flex-col gap-4"
                 >
                     <h2 className="text-2xl font-bold">Past nights</h2>
-                    <p className="text-lg text-muted">
-                        Rounds of five past nights, in date order. Play any one.
-                    </p>
+                    <p className="text-lg text-muted">Rounds of five past nights. Play any one.</p>
                     {!cards.data || !saved || me === undefined ? (
                         <Skeleton height={400} radius="lg" />
                     ) : (
@@ -79,8 +79,9 @@ export default function PrudlePage() {
     );
 }
 
-// HowToPlay shows a game instead of telling it: a cause, two guesses as lamps
-// and the crown they lit. Open until you've played.
+// HowToPlay says what you're doing, the rules, what the lamps mean, then
+// shows a short game: a cause, two guesses with a note each, and the crown
+// they lit. Open until you've played.
 const EXAMPLE = {
     cause: "Opening Day at Fenway",
     date: "2026-03-26",
@@ -89,6 +90,13 @@ const EXAMPLE = {
 const EXAMPLE_GUESSES: ColorKey[][] = [
     ["pink", "blue"],
     ["red", "white"],
+];
+const EXAMPLE_NOTES = ["Pink is close to red. Blue isn't in it.", "Red and white. Solved!"];
+
+const MEANS: { mark: Mark; words: string }[] = [
+    { mark: "hit", words: "In the colors" },
+    { mark: "close", words: "Close: same family, like pink for red" },
+    { mark: "miss", words: "Not in the colors" },
 ];
 
 function HowToPlay({ open }: { open: boolean }) {
@@ -99,31 +107,59 @@ function HowToPlay({ open }: { open: boolean }) {
             <summary className="flex min-h-14 cursor-pointer items-center px-4 text-xl font-bold">
                 How to play
             </summary>
-            <div className="flex flex-col gap-5 px-4 pb-5">
-                <div className="flex items-end gap-5">
-                    <Tower
-                        bands={bandsOf(EXAMPLE.answer, palette)}
-                        night={EXAMPLE.date}
-                        className="block h-44 w-[111px] shrink-0 rounded-lg"
-                        title="The tower lit for the example"
-                    />
-                    <div className="flex min-w-0 flex-col gap-3">
-                        <p className="text-lg">
-                            <span className="text-muted">The cause:</span>{" "}
-                            <span className="font-bold">{EXAMPLE.cause}</span>
-                        </p>
-                        {palette && <LampRows turns={game.turns} palette={palette} won />}
+            <div className="flex flex-col gap-6 px-4 pb-5 text-lg">
+                <p>Each night the tower is lit for a cause. Guess its colors from the cause.</p>
+                <ul className="flex list-disc flex-col gap-1 pl-6">
+                    <li>A night has 1 to 3 colors.</li>
+                    <li>Guess the whole set. You win when it&apos;s exactly right.</li>
+                    <li>You have 6 guesses. Each one tells you if there are more or fewer colors.</li>
+                </ul>
+                <div className="flex flex-col gap-2">
+                    <h3 className="font-bold">After a guess, each color lights up:</h3>
+                    {palette && (
+                        <ul className="flex flex-col gap-2">
+                            {MEANS.map(({ mark, words }) => (
+                                <li key={mark} className="flex items-center gap-3">
+                                    <ColorLamp pick={{ key: "red", mark }} palette={palette} size={24} />
+                                    {words}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+                <div className="flex flex-col gap-3">
+                    <h3 className="font-bold">An example</h3>
+                    <div className="flex items-start gap-5">
+                        <Tower
+                            bands={bandsOf(EXAMPLE.answer, palette)}
+                            night={EXAMPLE.date}
+                            className="block h-44 w-[111px] shrink-0 rounded-lg"
+                            title="The tower lit for the example"
+                        />
+                        <div className="flex min-w-0 flex-col gap-3">
+                            <p>
+                                <span className="text-muted">The cause:</span>{" "}
+                                <span className="font-bold">{EXAMPLE.cause}</span>
+                            </p>
+                            {palette && (
+                                <ol className="flex flex-col gap-3">
+                                    {game.turns.map((t, i) => (
+                                        <li key={i} className="flex flex-col items-start gap-1">
+                                            <span className="text-base text-muted">Guess {i + 1}</span>
+                                            <LampRow
+                                                turn={t}
+                                                palette={palette}
+                                                win={i === game.turns.length - 1}
+                                                label={`Guess ${i + 1}`}
+                                            />
+                                            <span className="text-base">{EXAMPLE_NOTES[i]}</span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+                        </div>
                     </div>
                 </div>
-                <p className="flex flex-wrap items-center gap-x-5 gap-y-2 text-lg">
-                    {(["hit", "close", "miss"] as Mark[]).map((m) => (
-                        <span key={m} className="inline-flex items-center gap-2">
-                            <Lamp mark={m} fill="var(--color-muted)" size={20} />
-                            {WORD[m]}
-                        </span>
-                    ))}
-                </p>
-                <p className="text-lg">6 guesses. Find the exact colors.</p>
             </div>
         </details>
     );
@@ -168,12 +204,13 @@ function YourPrudle({ finished, total }: { finished: number; total: number }) {
 
 const SORTS: { label: string; value: Sort }[] = [
     { label: "Up next", value: "next" },
+    { label: "Easiest", value: "easiest" },
     { label: "Newest", value: "newest" },
     { label: "Hardest", value: "hardest" },
 ];
 
 // SHOWN is how many rounds the list shows at a time.
-const SHOWN = 8;
+const SHOWN = 5;
 
 const TIER_WORDS: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 

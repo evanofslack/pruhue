@@ -121,10 +121,11 @@ export function played(c: PracticeRoundCard, saved: Saved | undefined, signedIn:
     return c.nights.filter((n) => saved?.games[key(c.round, n.slot)]?.date === n.date).length;
 }
 
-export type Sort = "next" | "newest" | "hardest";
+export type Sort = "next" | "easiest" | "newest" | "hardest";
 
 // sortRounds is the list in a sort. "next" (the default): rounds you've
 // started, then ones you haven't played, easiest first, then finished ones.
+// "easiest" is every round easiest first, played or not.
 export function sortRounds(cards: PracticeRoundCard[], n: (c: PracticeRoundCard) => number, sort: Sort) {
     const stage = (c: PracticeRoundCard) => {
         const p = n(c);
@@ -133,6 +134,7 @@ export function sortRounds(cards: PracticeRoundCard[], n: (c: PracticeRoundCard)
     const out = [...cards];
     if (sort === "newest") return out.sort((a, b) => b.to.localeCompare(a.to));
     if (sort === "hardest") return out.sort((a, b) => b.possible - a.possible || a.round - b.round);
+    if (sort === "easiest") return out.sort((a, b) => a.possible - b.possible || a.round - b.round);
     return out.sort((a, b) => stage(a) - stage(b) || a.possible - b.possible || a.round - b.round);
 }
 
