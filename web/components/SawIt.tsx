@@ -158,7 +158,11 @@ function Members({ date }: { date: string }) {
         if (row) row.report = r;
         else rows.set(r.user_id, { userId: r.user_id, name: r.name, report: r });
     }
-    const people = [...rows.values()];
+    // the first few shown are the ones with something to read: a report, a
+    // note, a photo or replies before a bare "saw it" (sort is stable)
+    const says = (x: Row) =>
+        !!x.report || !!x.sighting?.note || !!x.sighting?.photo || (x.sighting?.comments.length ?? 0) > 0;
+    const people = [...rows.values()].sort((a, b) => Number(says(b)) - Number(says(a)));
     const shownPeople = allOthers ? people : people.slice(0, OTHERS);
     const myReport = reports?.mine;
     const canReport = reports?.canReport ?? false;
