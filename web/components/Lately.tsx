@@ -54,10 +54,12 @@ function Chips({ tonight }: { tonight: string }) {
                 }`}
             >
                 {data.sightings.map((x) => (
+                    // relative: the sr-only text is positioned, and would otherwise
+                    // escape the row's scroll and widen the whole page
                     <li key={`${x.name}-${x.date}`} className="min-w-36 shrink-0 snap-start">
                         <Link
                             href={`/night?d=${x.date}`}
-                            className="flex min-h-14 items-center gap-2 rounded-xl bg-panel py-2 pr-3 pl-2 transition-colors hover:bg-raised"
+                            className="relative flex min-h-14 items-center gap-2 rounded-xl bg-panel py-2 pr-3 pl-2 transition-colors hover:bg-raised"
                         >
                             <Crown
                                 bands={hidden(x.date) ? HIDDEN : bandsOf(x.lighting.colors, palette)}
