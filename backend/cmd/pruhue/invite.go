@@ -20,6 +20,7 @@ import (
 func inviteCmd(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("invite", flag.ExitOnError)
 	admin := fs.Bool("admin", false, "the new person is an admin")
+	group := fs.String("group", "family", "the group the new person joins (family, public)")
 	forUser := fs.String("for-user", "", "add a passkey for this person instead of inviting someone new")
 	noQR := fs.Bool("no-qr", false, "print only the link")
 	fs.Parse(args)
@@ -33,7 +34,15 @@ func inviteCmd(ctx context.Context, args []string) error {
 
 	now := time.Now()
 	inv := store.Invite{IsAdmin: *admin, CreatedAt: now, ExpiresAt: now.Add(server.InviteTTL)}
-	who := "someone new"
+	g, err := st.GroupBySlug(ctx, *group)
+	if errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("no group %q", *group)
+	}
+	if err != nil {
+		return err
+	}
+	inv.GroupID = &g.ID
+	who := "someone new (" + g.Name + ")"
 	if *forUser != "" {
 		u, err := st.UserByName(ctx, *forUser)
 		if errors.Is(err, store.ErrNotFound) {

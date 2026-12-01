@@ -88,6 +88,19 @@ export interface MeResponse {
   id: number /* int64 */;
   name: string;
   is_admin: boolean;
+  /**
+   * Group is the slug of the group they're in ("family", "public").
+   */
+  group: string;
+  /**
+   * Open: they see, and are seen by, open people in other groups (family's
+   * "Join the public"; public is open unless they change it).
+   */
+  open: boolean;
+  /**
+   * Private: nobody else sees them, but they still see others.
+   */
+  private: boolean;
 }
 /**
  * InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
@@ -142,6 +155,17 @@ export interface CreateInvite {
    * ForUserID makes a re-invite: a link that adds a passkey to that person.
    */
   for_user_id?: number /* int64 */;
+  /**
+   * Group is the slug of the group a new person joins; empty is family.
+   */
+  group?: string;
+}
+/**
+ * GroupRequest is PUT /api/v1/admin/users/{id}/group: move someone to
+ * another group (their visibility goes back to the group's default).
+ */
+export interface GroupRequest {
+  group: string;
 }
 /**
  * InviteLink is a new invite.
@@ -1001,6 +1025,9 @@ export interface UserInfo {
   id: number /* int64 */;
   name: string;
   is_admin: boolean;
+  group: string;
+  open: boolean;
+  private: boolean;
   created_at: string;
   sightings: number /* int */;
 }

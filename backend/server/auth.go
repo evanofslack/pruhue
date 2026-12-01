@@ -237,7 +237,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, u store.User) {
 }
 
 func meOf(u store.User) MeResponse {
-	return MeResponse{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin}
+	return MeResponse{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private}
 }
 
 // getMe says who's signed in: 204 when nobody is (so pages can ask without
@@ -296,7 +296,8 @@ func (s *Server) loadUser(ctx context.Context, u store.User) (*waUser, error) {
 type ceremony struct {
 	session webauthn.SessionData
 	invite  string // registration: the invite being used
-	signup  bool   // or the family code
+	signup  bool   // or /join
+	group   int64  // /join: the group they join
 	name    string // registration of a new person
 	handle  []byte
 	forUser *int64 // registration for a re-invite
@@ -390,7 +391,7 @@ func (s *Server) registerBegin(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "wrong code")
 			return
 		}
-		cer.invite, cer.signup = "", true
+		cer.invite, cer.signup, cer.group = "", true, store.GroupFamily
 	} else {
 		var err error
 		inv, err = s.store.InviteByToken(ctx, req.Invite, now)
@@ -501,9 +502,9 @@ func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	var u store.User
 	if cer.signup {
-		u, err = s.store.SignUp(ctx, cer.handle, cer.name, cred.ID, data, now)
+		u, err = s.store.SignUp(ctx, cer.handle, cer.name, cer.group, cred.ID, data, now)
 		if err == nil {
-			slog.Info("signed up with the family code", "user", u.ID, "name", u.Name)
+			slog.Info("signed up", "user", u.ID, "name", u.Name, "group", u.Group)
 		}
 	} else {
 		u, err = s.store.Redeem(ctx, cer.invite, cer.handle, cer.name, cred.ID, data, now)
@@ -595,6 +596,18 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	inv := store.Invite{CreatedBy: &userFrom(r.Context()).ID, ForUser: req.ForUserID, IsAdmin: req.IsAdmin,
 		CreatedAt: now, ExpiresAt: now.Add(InviteTTL)}
+	if req.Group != "" {
+		g, err := s.store.GroupBySlug(r.Context(), req.Group)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusBadRequest, "no such group")
+			return
+		}
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		inv.GroupID = &g.ID
+	}
 	token, err := s.store.CreateInvite(r.Context(), inv)
 	if err != nil {
 		s.internalError(w, err)

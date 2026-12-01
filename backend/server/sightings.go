@@ -48,6 +48,7 @@ func (s *Server) mountSightings(r chi.Router) {
 
 func (s *Server) mountAdmin(r chi.Router) {
 	r.Get("/users", s.getUsers)
+	r.Put("/users/{id}/group", s.putUserGroup)
 	r.Get("/overrides", s.getOverrides)
 	r.Put("/overrides/{date}", s.putOverride)
 	r.Delete("/overrides/{date}", s.deleteOverride)
@@ -350,9 +351,43 @@ func (s *Server) getUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]UserInfo, len(users))
 	for i, u := range users {
-		out[i] = UserInfo{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, CreatedAt: u.CreatedAt, Sightings: counts[u.ID]}
+		out[i] = UserInfo{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private,
+			CreatedAt: u.CreatedAt, Sightings: counts[u.ID]}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// putUserGroup moves someone to another group.
+func (s *Server) putUserGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "id must be a number")
+		return
+	}
+	var req GroupRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	g, err := s.store.GroupBySlug(r.Context(), req.Group)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusBadRequest, "no such group")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	err = s.store.SetUserGroup(r.Context(), id, g.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no such person")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	slog.Info("moved to a group", "user", id, "group", g.Slug)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) getOverrides(w http.ResponseWriter, r *http.Request) {

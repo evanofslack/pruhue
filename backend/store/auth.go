@@ -27,6 +27,13 @@ type User struct {
 	Name      string
 	IsAdmin   bool
 	CreatedAt time.Time
+	GroupID   int64
+	Group     string // the group's slug
+	// Open is whether they see, and are seen by, open people of other groups:
+	// their own choice, else their group's (OpenSet says which).
+	Open    bool
+	OpenSet bool
+	Private bool // nobody else sees them
 }
 
 // NewToken makes a random url-safe token and its hash. Only the hash is
@@ -44,12 +51,17 @@ func HashToken(token string) []byte {
 	return h[:]
 }
 
-const userCols = `id, handle, name, is_admin, created_at`
+// userCols are a user's columns from users u joined to their group g
+// (userFrom).
+const userCols = `u.id, u.handle, u.name, u.is_admin, u.created_at, g.id, g.slug,
+	coalesce(u.open, g.open), u.open is not null, u.private`
+
+const userFrom = ` from users u join groups g on g.id = coalesce(u.group_id, 1) `
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var created string
-	err := row.Scan(&u.ID, &u.Handle, &u.Name, &u.IsAdmin, &created)
+	err := row.Scan(&u.ID, &u.Handle, &u.Name, &u.IsAdmin, &created, &u.GroupID, &u.Group, &u.Open, &u.OpenSet, &u.Private)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, ErrNotFound
 	}
@@ -64,38 +76,44 @@ func NewHandle() []byte {
 	return b
 }
 
-func createUser(ctx context.Context, tx *sql.Tx, handle []byte, name string, admin bool, now time.Time) (User, error) {
-	u := User{Handle: handle, Name: name, IsAdmin: admin, CreatedAt: now}
-	res, err := tx.ExecContext(ctx, `insert into users (handle, name, is_admin, created_at) values (?, ?, ?, ?)`,
-		u.Handle, name, admin, fmtTime(now))
+func createUser(ctx context.Context, tx *sql.Tx, handle []byte, name string, admin bool, groupID int64, now time.Time) (User, error) {
+	res, err := tx.ExecContext(ctx, `insert into users (handle, name, is_admin, group_id, created_at) values (?, ?, ?, ?, ?)`,
+		handle, name, admin, groupID, fmtTime(now))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return u, ErrNameTaken
+			return User{}, ErrNameTaken
 		}
-		return u, err
+		return User{}, err
 	}
-	u.ID, err = res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		return User{}, err
+	}
+	u, err := scanUser(tx.QueryRowContext(ctx, `select `+userCols+userFrom+`where u.id = ?`, id))
+	if errors.Is(err, ErrNotFound) {
+		return u, fmt.Errorf("no group %d", groupID)
+	}
 	return u, err
 }
 
 // UserByID finds a user.
 func (s *Store) UserByID(ctx context.Context, id int64) (User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+` from users where id = ?`, id))
+	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+userFrom+`where u.id = ?`, id))
 }
 
 // UserByHandle finds a user by passkey user handle.
 func (s *Store) UserByHandle(ctx context.Context, handle []byte) (User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+` from users where handle = ?`, handle))
+	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+userFrom+`where u.handle = ?`, handle))
 }
 
 // UserByName finds a user by name, ignoring case.
 func (s *Store) UserByName(ctx context.Context, name string) (User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+` from users where name = ? collate nocase`, name))
+	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+userFrom+`where u.name = ? collate nocase`, name))
 }
 
 // Users lists everyone, oldest first.
 func (s *Store) Users(ctx context.Context) ([]User, error) {
-	rows, err := s.DB.QueryContext(ctx, `select `+userCols+` from users order by id`)
+	rows, err := s.DB.QueryContext(ctx, `select `+userCols+userFrom+`order by u.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -111,13 +129,18 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	return out, rows.Err()
 }
 
-// CreateUser makes a user with no passkey, who can't sign in: for seeding
-// a dev database.
+// CreateUser makes a family member with no passkey, who can't sign in: for
+// seeding a dev database.
 func (s *Store) CreateUser(ctx context.Context, name string, now time.Time) (User, error) {
+	return s.CreateUserIn(ctx, name, GroupFamily, now)
+}
+
+// CreateUserIn is CreateUser in a group.
+func (s *Store) CreateUserIn(ctx context.Context, name string, groupID int64, now time.Time) (User, error) {
 	var u User
 	err := s.Tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		u, err = createUser(ctx, tx, NewHandle(), name, false, now)
+		u, err = createUser(ctx, tx, NewHandle(), name, false, groupID, now)
 		return err
 	})
 	return u, err
@@ -182,6 +205,7 @@ type Invite struct {
 	CreatedBy *int64
 	ForUser   *int64
 	IsAdmin   bool
+	GroupID   *int64 // the group a new person joins; nil is family
 	CreatedAt time.Time
 	ExpiresAt time.Time
 }
@@ -189,8 +213,8 @@ type Invite struct {
 // CreateInvite stores an invite and returns its token.
 func (s *Store) CreateInvite(ctx context.Context, inv Invite) (string, error) {
 	token, hash := NewToken()
-	_, err := s.DB.ExecContext(ctx, `insert into invites (token_hash, created_by, for_user_id, is_admin, created_at, expires_at)
-		values (?, ?, ?, ?, ?, ?)`, hash, inv.CreatedBy, inv.ForUser, inv.IsAdmin, fmtTime(inv.CreatedAt), fmtTime(inv.ExpiresAt))
+	_, err := s.DB.ExecContext(ctx, `insert into invites (token_hash, created_by, for_user_id, is_admin, group_id, created_at, expires_at)
+		values (?, ?, ?, ?, ?, ?, ?)`, hash, inv.CreatedBy, inv.ForUser, inv.IsAdmin, inv.GroupID, fmtTime(inv.CreatedAt), fmtTime(inv.ExpiresAt))
 	return token, err
 }
 
@@ -198,7 +222,7 @@ func scanInvite(row *sql.Row, now time.Time) (Invite, error) {
 	var inv Invite
 	var created, expires string
 	var used sql.NullString
-	err := row.Scan(&inv.CreatedBy, &inv.ForUser, &inv.IsAdmin, &created, &expires, &used)
+	err := row.Scan(&inv.CreatedBy, &inv.ForUser, &inv.IsAdmin, &inv.GroupID, &created, &expires, &used)
 	if errors.Is(err, sql.ErrNoRows) {
 		return inv, ErrNotFound
 	}
@@ -212,7 +236,7 @@ func scanInvite(row *sql.Row, now time.Time) (Invite, error) {
 	return inv, nil
 }
 
-const inviteQuery = `select created_by, for_user_id, is_admin, created_at, expires_at, used_at from invites where token_hash = ?`
+const inviteQuery = `select created_by, for_user_id, is_admin, group_id, created_at, expires_at, used_at from invites where token_hash = ?`
 
 // InviteByToken finds an invite that's still good.
 func (s *Store) InviteByToken(ctx context.Context, token string, now time.Time) (Invite, error) {
@@ -230,9 +254,13 @@ func (s *Store) Redeem(ctx context.Context, token string, handle []byte, name st
 			return err
 		}
 		if inv.ForUser != nil {
-			u, err = scanUser(tx.QueryRowContext(ctx, `select `+userCols+` from users where id = ?`, *inv.ForUser))
+			u, err = scanUser(tx.QueryRowContext(ctx, `select `+userCols+userFrom+`where u.id = ?`, *inv.ForUser))
 		} else {
-			u, err = createUser(ctx, tx, handle, name, inv.IsAdmin, now)
+			group := GroupFamily
+			if inv.GroupID != nil {
+				group = *inv.GroupID
+			}
+			u, err = createUser(ctx, tx, handle, name, inv.IsAdmin, group, now)
 		}
 		if err != nil {
 			return err
@@ -253,13 +281,13 @@ func (s *Store) Redeem(ctx context.Context, token string, handle []byte, name st
 	return u, err
 }
 
-// SignUp makes a new user (never an admin) with one passkey, for someone
-// who signed up with the family code rather than an invite.
-func (s *Store) SignUp(ctx context.Context, handle []byte, name string, credID, credData []byte, now time.Time) (User, error) {
+// SignUp makes a new user (never an admin) in a group with one passkey, for
+// someone who signed up at /join rather than with an invite.
+func (s *Store) SignUp(ctx context.Context, handle []byte, name string, groupID int64, credID, credData []byte, now time.Time) (User, error) {
 	var u User
 	err := s.Tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		if u, err = createUser(ctx, tx, handle, name, false, now); err != nil {
+		if u, err = createUser(ctx, tx, handle, name, false, groupID, now); err != nil {
 			return err
 		}
 		return addCredential(ctx, tx, u.ID, credID, credData, now)
@@ -286,9 +314,11 @@ type Session struct {
 func (s *Store) SessionByToken(ctx context.Context, token string, now time.Time) (Session, error) {
 	var sess Session
 	var seen, expires, created string
-	err := s.DB.QueryRowContext(ctx, `select u.id, u.handle, u.name, u.is_admin, u.created_at, s.last_seen_at, s.expires_at
-		from sessions s join users u on u.id = s.user_id where s.token_hash = ?`, HashToken(token)).
-		Scan(&sess.User.ID, &sess.User.Handle, &sess.User.Name, &sess.User.IsAdmin, &created, &seen, &expires)
+	err := s.DB.QueryRowContext(ctx, `select `+userCols+`, s.last_seen_at, s.expires_at
+		from sessions s join users u on u.id = s.user_id join groups g on g.id = coalesce(u.group_id, 1)
+		where s.token_hash = ?`, HashToken(token)).
+		Scan(&sess.User.ID, &sess.User.Handle, &sess.User.Name, &sess.User.IsAdmin, &created,
+			&sess.User.GroupID, &sess.User.Group, &sess.User.Open, &sess.User.OpenSet, &sess.User.Private, &seen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sess, ErrNotFound
 	}

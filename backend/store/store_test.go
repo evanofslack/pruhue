@@ -44,7 +44,7 @@ func TestBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if _, err := s.SignUp(ctx, NewHandle(), "Mom", []byte("cred"), []byte("{}"), time.Now()); err != nil {
+	if _, err := s.SignUp(ctx, NewHandle(), "Mom", GroupFamily, []byte("cred"), []byte("{}"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "backup.db")

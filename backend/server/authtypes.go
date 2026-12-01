@@ -10,6 +10,13 @@ type MeResponse struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	IsAdmin bool   `json:"is_admin"`
+	// Group is the slug of the group they're in ("family", "public").
+	Group string `json:"group"`
+	// Open: they see, and are seen by, open people in other groups (family's
+	// "Join the public"; public is open unless they change it).
+	Open bool `json:"open"`
+	// Private: nobody else sees them, but they still see others.
+	Private bool `json:"private"`
 }
 
 // InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
@@ -49,6 +56,14 @@ type CreateInvite struct {
 	IsAdmin bool `json:"is_admin"`
 	// ForUserID makes a re-invite: a link that adds a passkey to that person.
 	ForUserID *int64 `json:"for_user_id,omitempty"`
+	// Group is the slug of the group a new person joins; empty is family.
+	Group string `json:"group,omitempty"`
+}
+
+// GroupRequest is PUT /api/v1/admin/users/{id}/group: move someone to
+// another group (their visibility goes back to the group's default).
+type GroupRequest struct {
+	Group string `json:"group"`
 }
 
 // InviteLink is a new invite.

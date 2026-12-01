@@ -135,6 +135,10 @@ ICS UIDs. Don't rename them without a migration.
   The servers' clocks and the browsers' (`open` in `lib.mjs`) are pinned in `run.sh`: `NOW` (Nov 20, 2026) on :8099,
   `DECEMBER_NOW` (Dec 10) on :8097, so no check depends on the real date; take "tonight" from `/meta`.
 - `render.Render` holds a lock: the cached font faces aren't safe to share between goroutines.
+- Groups (`store/groups.go`, plan in `plans/groups.md`): everyone is in one (`family`, `public`; rows in `groups`,
+  `users.group_id`, null reads as family). The family code and invites (default) join family; `pruhue invite
+  -group public`. Admins move people (`PUT /admin/users/{id}/group`, which resets their own visibility choices).
+  `users.open` (null = the group's `open`) and `users.private` decide who sees whom.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
   with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
   ignored; never an admin; `GET /auth/signup` says whether it's open). `pruhue invite

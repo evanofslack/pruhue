@@ -31,11 +31,17 @@ func call(t *testing.T, s *Server, method, path, body, token string) *httptest.R
 	return rec
 }
 
-// person adds a user straight to the store and signs them in.
+// person adds a family member straight to the store and signs them in.
 func person(t *testing.T, s *Server, name string, admin bool) (store.User, string) {
 	t.Helper()
+	return personIn(t, s, name, admin, store.GroupFamily)
+}
+
+// personIn is person in a group.
+func personIn(t *testing.T, s *Server, name string, admin bool, group int64) (store.User, string) {
+	t.Helper()
 	ctx, now := context.Background(), s.now()
-	inv, err := s.store.CreateInvite(ctx, store.Invite{IsAdmin: admin, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+	inv, err := s.store.CreateInvite(ctx, store.Invite{IsAdmin: admin, GroupID: &group, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +221,52 @@ func TestCleanName(t *testing.T) {
 	}
 	if _, ok := cleanName(strings.Repeat("é", 41)); ok {
 		t.Error("41 characters is too long")
+	}
+}
+
+func TestAdminGroups(t *testing.T) {
+	s := newTestServer(t)
+	_, admin := person(t, s, "Evan", true)
+	mom, momToken := person(t, s, "Mom", false)
+
+	me := decodeAs[MeResponse](t, call(t, s, "GET", "/api/v1/me", "", momToken).Body.Bytes())
+	if me.Group != "family" || me.Open || me.Private {
+		t.Errorf("me = %+v", me)
+	}
+	path := "/api/v1/admin/users/" + itoa(mom.ID) + "/group"
+	if rec := call(t, s, "PUT", path, `{"group":"public"}`, momToken); rec.Code != http.StatusForbidden {
+		t.Errorf("not an admin = %d", rec.Code)
+	}
+	for body, want := range map[string]int{
+		`{"group":"nope"}`:   http.StatusBadRequest,
+		`{"group":"public"}`: http.StatusNoContent,
+	} {
+		if rec := call(t, s, "PUT", path, body, admin); rec.Code != want {
+			t.Errorf("%s = %d, want %d", body, rec.Code, want)
+		}
+	}
+	if rec := call(t, s, "PUT", "/api/v1/admin/users/999/group", `{"group":"public"}`, admin); rec.Code != http.StatusNotFound {
+		t.Errorf("nobody = %d", rec.Code)
+	}
+	me = decodeAs[MeResponse](t, call(t, s, "GET", "/api/v1/me", "", momToken).Body.Bytes())
+	if me.Group != "public" || !me.Open {
+		t.Errorf("moved me = %+v", me)
+	}
+	users := decodeAs[[]UserInfo](t, call(t, s, "GET", "/api/v1/admin/users", "", admin).Body.Bytes())
+	if len(users) != 2 || users[0].Group != "family" || users[1].Group != "public" {
+		t.Errorf("users = %+v", users)
+	}
+
+	// an invite carries its group
+	if rec := call(t, s, "POST", "/api/v1/admin/invites", `{"group":"nope"}`, admin); rec.Code != http.StatusBadRequest {
+		t.Errorf("invite to no group = %d", rec.Code)
+	}
+	link := decodeAs[InviteLink](t, call(t, s, "POST", "/api/v1/admin/invites", `{"group":"public"}`, admin).Body.Bytes())
+	token, _ := strings.CutPrefix(link.URL, "http://localhost:8080/invite?t=")
+	now := s.now()
+	u, err := s.store.Redeem(context.Background(), token, store.NewHandle(), "Stranger", []byte("c"), []byte(`{}`), now)
+	if err != nil || u.Group != "public" {
+		t.Errorf("redeemed = %+v, %v", u, err)
 	}
 }
 

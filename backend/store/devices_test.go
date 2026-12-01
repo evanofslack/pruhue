@@ -153,8 +153,8 @@ func TestAssignAndRelease(t *testing.T) {
 	ctx := context.Background()
 	s := newTest(t)
 	now := time.Date(2026, 12, 12, 23, 0, 0, 0, time.UTC)
-	evan, _ := s.SignUp(ctx, NewHandle(), "Evan", []byte("evan"), []byte(`{}`), now)
-	mom, _ := s.SignUp(ctx, NewHandle(), "Mom", []byte("mom"), []byte(`{}`), now)
+	evan, _ := s.SignUp(ctx, NewHandle(), "Evan", GroupFamily, []byte("evan"), []byte(`{}`), now)
+	mom, _ := s.SignUp(ctx, NewHandle(), "Mom", GroupFamily, []byte("mom"), []byte(`{}`), now)
 	d, _, _ := s.CreateDevice(ctx, "", "", "", now)
 
 	got, err := s.AssignDevice(ctx, d.ID, mom.ID, now)
