@@ -9,7 +9,7 @@ import { useApi } from "@/lib/api";
 import { dayOfMonth, longDate } from "@/lib/format";
 import { usePalette } from "@/lib/palette";
 import type { Turn } from "@/lib/prudle";
-import { GuessRings } from "./GuessRings";
+import { LampRows } from "./Lamp";
 import { STATUS_WORD, TierChip } from "./PrudleBits";
 
 // A December of Prudle as small square cells, one a night, brighter the more
@@ -17,7 +17,7 @@ import { STATUS_WORD, TierChip } from "./PrudleBits";
 // one for a night missed. No numbers or marks in them (hover or tap for those);
 // the night's tier shows once, over the leaderboard's columns. The leaderboard
 // lines cells up a person to a row; a person's month is them as a calendar. A
-// cell opens the night: the tier, the guesses as rings and the points.
+// cell opens the night: the tier, the guesses as lamps and the points.
 
 // glow is a cell's fill for a share of the night's worth (0 to 1).
 export function glow(share: number): string {
@@ -192,7 +192,7 @@ function NightGame({ night, standing }: { night: PrudleBoardNight; standing: Pru
             {!data || !palette ? (
                 <Skeleton height={40} />
             ) : player ? (
-                <GuessRings
+                <LampRows
                     turns={player.rows as Turn[]}
                     palette={palette}
                     won={player.status === "won"}

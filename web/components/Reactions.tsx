@@ -13,9 +13,8 @@ import type {
 } from "@/interfaces/api";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { usePalette } from "@/lib/palette";
+import { swatch, usePalette } from "@/lib/palette";
 import { UNLIT } from "@/lib/blackout";
-import { swatch } from "./Prudle";
 
 // Reactions are the emoji under someone's sighting, like Slack's: a chip per
 // emoji with its count (yours filled in), tap to add or take yours back, and

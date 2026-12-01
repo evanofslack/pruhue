@@ -2,11 +2,11 @@
 
 import { Button } from "@mantine/core";
 import type { Color, ColorKey } from "@/interfaces/schedule";
-import { bandsOf, soft } from "@/lib/palette";
+import { bandsOf, swatch } from "@/lib/palette";
 import { longDate } from "@/lib/format";
 import { UNLIT } from "@/lib/blackout";
 import { type Mark, type Turn, GRID, byMark, canPick, countText, known, warm } from "@/lib/prudle";
-import { GuessRings } from "./GuessRings";
+import { ColorLamp, Lamp, LampRows } from "./Lamp";
 import { Tower } from "./Tower";
 
 // The Prudle board, played on / (PrudleGame.tsx) and /prudle (practice). It's laid out like tonight on /: the tower on the left (on a
@@ -15,37 +15,6 @@ import { Tower } from "./Tower";
 // small chips, a family to a row, marked correct, close or wrong.
 
 export const WORD: Record<Mark, string> = { hit: "Correct", close: "Close", miss: "Wrong" };
-
-// TINT is each mark's muted tint. The shape is what says it; the tint only helps.
-const TINT: Record<Mark, string> = { hit: "text-correct", close: "text-close", miss: "text-muted" };
-
-// MarkIcon is a mark by its shape: a check for correct, a wave for close, a
-// cross for wrong (GLYPH as a drawing).
-export function MarkIcon({ mark, size = 14, tint = true }: { mark: Mark; size?: number; tint?: boolean }) {
-    const d = {
-        hit: "M2.5 7.5 L5.5 10.5 L11.5 3.5",
-        close: "M2 8 C4 4.5 5.5 4.5 7 7 S10 9.5 12 6",
-        miss: "M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5",
-    }[mark];
-    return (
-        <svg
-            width={size}
-            height={size}
-            viewBox="0 0 14 14"
-            className={`shrink-0 ${tint ? TINT[mark] : ""}`}
-            aria-hidden
-        >
-            <path
-                d={d}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.25}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            />
-        </svg>
-    );
-}
 
 // Dot is a guess used (filled) or left (hollow).
 function Dot({ used, size = 12 }: { used: boolean; size?: number }) {
@@ -196,7 +165,7 @@ export function PrudleBoard(p: BoardProps) {
                             {p.aside}
                         </div>
 
-                        {p.turns.length > 1 && <GuessRings turns={p.turns} palette={p.palette} captions />}
+                        {p.turns.length > 1 && <LampRows turns={p.turns} palette={p.palette} captions />}
                     </>
                 )}
                 {p.foot}
@@ -278,46 +247,31 @@ function Chip({
                       : "hover:bg-panel"
             } ${mark === "miss" ? "opacity-40" : mark === "close" ? "opacity-70" : "active:scale-95"}`}
         >
-            <MarkedSwatch c={c} palette={palette} mark={mark} className="h-7 w-7 sm:h-8 sm:w-8" />
+            <ChipLamp c={c} palette={palette} mark={mark} />
             <span className="truncate">{c.label}</span>
         </button>
     );
 }
 
-// MarkedSwatch is a color's swatch with its mark on it: struck through for
-// The mark sits on it in a small badge, by shape. The home page's Prudle card draws with it too.
-export function MarkedSwatch({
-    c,
-    palette,
-    mark,
-    className,
-}: {
-    c: Color;
-    palette: Map<ColorKey, Color>;
-    mark: Mark | undefined;
-    className: string;
-}) {
+// ChipLamp is a chip's color: the plain swatch until it's guessed, then its lamp.
+function ChipLamp({ c, palette, mark }: { c: Color; palette: Map<ColorKey, Color>; mark: Mark | undefined }) {
+    if (mark) return <ColorLamp pick={{ key: c.key, mark }} palette={palette} size={28} />;
     return (
         <span
-            className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-line ${className}`}
+            aria-hidden
+            className="h-7 w-7 shrink-0 rounded-full ring-1 ring-line"
             style={{ background: swatch(c, palette) }}
-        >
-            {mark && (
-                <span className="rounded-full bg-surface/85 p-0.5">
-                    <MarkIcon mark={mark} size={14} />
-                </span>
-            )}
-        </span>
+        />
     );
 }
 
-// Key is the marks in one line.
+// Key is the marks in one line, as lamps in a plain grey.
 function Key() {
     return (
         <span className="inline-flex items-center gap-3">
             {(["hit", "close", "miss"] as Mark[]).map((m) => (
-                <span key={m} className="inline-flex items-center gap-1">
-                    <MarkIcon mark={m} size={14} />
+                <span key={m} className="inline-flex items-center gap-1.5">
+                    <Lamp mark={m} fill="var(--color-muted)" size={16} />
                     {WORD[m]}
                 </span>
             ))}
@@ -353,14 +307,8 @@ function LastGuess({ turn, palette }: { turn: Turn; palette: Map<ColorKey, Color
                             key={p.key}
                             className={`inline-flex items-center gap-1.5 ${p.mark === "miss" ? "text-muted" : ""}`}
                         >
-                            {c && (
-                                <span
-                                    className="h-4 w-4 rounded-full border border-line"
-                                    style={{ background: swatch(c, palette) }}
-                                />
-                            )}
+                            <ColorLamp pick={p} palette={palette} size={18} />
                             <span className="font-medium">{c?.label ?? p.key}</span>
-                            <MarkIcon mark={p.mark} size={14} />
                             <span className="text-sm">{WORD[p.mark]}</span>
                         </li>
                     );
@@ -377,10 +325,4 @@ function LastGuess({ turn, palette }: { turn: Turn; palette: Map<ColorKey, Color
             </p>
         </div>
     );
-}
-
-export function swatch(c: Color, palette: Map<ColorKey, Color>): string {
-    const bands = bandsOf([c.key], palette);
-    if (bands.length === 1) return soft(bands[0]);
-    return `linear-gradient(90deg, ${bands.map((b) => soft(b)).join(", ")})`;
 }

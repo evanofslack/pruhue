@@ -10,10 +10,10 @@ import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
 import { type Mark, type Turn, guessError, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
-import { GuessRings } from "./GuessRings";
+import { ColorLamp, LampRows } from "./Lamp";
 import { ResultHeading, STATUS_WORD, ScoreReceipt } from "./PrudleBits";
 import { Rank, Standings } from "./Standings";
-import { MarkedSwatch, PrudleBoard as Board, WORD, crown } from "./Prudle";
+import { PrudleBoard as Board, WORD, crown } from "./Prudle";
 
 // Prudle on the home page, December only. PrudleBoard is tonight's game, in
 // the place of tonight's colors until it's over; the server grades each guess
@@ -152,7 +152,7 @@ export function PrudleResult({ date }: { date: string }) {
         <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left" aria-label="Your Prudle">
             <ResultHeading label="Tonight's Prudle" status={status} calledIt={!!data.score?.called_it} />
             {n > 0 && palette && (
-                <GuessRings
+                <LampRows
                     turns={turns}
                     palette={palette}
                     won={status === "won"}
@@ -206,7 +206,7 @@ export function PrudleSection({ tonight }: { tonight: string }) {
     );
 }
 
-// Family is how everyone did tonight: a card each with their guesses as rings
+// Family is how everyone did tonight: a card each with their guesses as lamps
 // (the night is open to you, so the colors give nothing away) and their points.
 function Family({ date }: { date: string }) {
     const { data } = useApi<PrudleNight>(`/prudle/${date}`, 5 * 60_000);
@@ -232,11 +232,11 @@ function Family({ date }: { date: string }) {
                             <span className="font-bold text-fg">{p.points}</span> pts
                         </span>
                     </div>
-                    <GuessRings
+                    <LampRows
                         turns={p.rows as Turn[]}
                         palette={palette}
                         won={p.status === "won"}
-                        size={26}
+                        size={16}
                     />
                 </li>
             ))}
@@ -290,7 +290,7 @@ export function PracticeCard() {
                             if (!c) return null;
                             return (
                                 <span key={k} className="inline-flex items-center gap-1.5 text-muted">
-                                    <MarkedSwatch c={c} palette={palette} mark={m} className="h-7 w-7" />
+                                    <ColorLamp pick={{ key: k, mark: m }} palette={palette} size={28} />
                                     {WORD[m]}
                                 </span>
                             );

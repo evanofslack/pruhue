@@ -157,7 +157,12 @@ func TestPrudleNight(t *testing.T) {
 		t.Errorf("before Evan plays = %+v", n)
 	}
 	guessAs(t, s, evan, "2026-12-12", `["green"]`)
-	if n := night(evan); !n.Locked {
+	// mid-game, nobody's guesses (so none of their colors) go out
+	if rec := call(t, s, "GET", "/api/v1/prudle/2026-12-12", "", evan); strings.Contains(rec.Body.String(), `"key"`) ||
+		strings.Contains(rec.Body.String(), `"rows"`) {
+		t.Errorf("still playing sends guesses: %s", rec.Body)
+	}
+	if n := night(evan); !n.Locked || len(n.Players) != 0 {
 		t.Errorf("still playing = %+v", n)
 	}
 	call(t, s, "POST", "/api/v1/me/prudle/2026-12-12/pass", `{}`, evan)
