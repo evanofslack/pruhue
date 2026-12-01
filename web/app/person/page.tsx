@@ -81,7 +81,7 @@ function Header({ person }: { person: Person }) {
             </span>
             <div className="flex min-w-0 flex-col gap-1">
                 <h1 className="text-3xl font-bold">{name}</h1>
-                <p className="text-lg">{st.seen > 0 ? summary.join(" · ") : "No nights yet"}</p>
+                {st.seen > 0 && <p className="text-lg">{summary.join(" · ")}</p>}
                 <p className="text-muted">Here since {monthTitle(person.joined.slice(0, 7))}</p>
                 {favorites.length > 0 && (
                     <p className="flex items-center gap-1.5 pt-1">
