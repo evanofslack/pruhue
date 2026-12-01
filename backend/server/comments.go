@@ -59,7 +59,7 @@ func commentID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 }
 
 func (s *Server) postComment(w http.ResponseWriter, r *http.Request) {
-	k, ok := s.sightingParam(w, r)
+	k, ok := s.sightingParam(w, r, true)
 	if !ok {
 		return
 	}

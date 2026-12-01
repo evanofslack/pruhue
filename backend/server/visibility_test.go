@@ -144,3 +144,46 @@ func TestVisibilityRoutes(t *testing.T) {
 		t.Errorf("private photo = %d", rec.Code)
 	}
 }
+
+// TestVisibilityWrites: you react and reply only where you and the owner see
+// each other, and can always take your own reaction back.
+func TestVisibilityWrites(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	momU, mom := person(t, s, "Mom", false)
+	annU, ann := personIn(t, s, "Ann", false, store.GroupPublic)
+	const night = "2026-12-12"
+	call(t, s, "PUT", "/api/v1/me/sightings/"+night, `{}`, mom)
+	call(t, s, "PUT", "/api/v1/me/sightings/"+night, `{}`, ann)
+	at := func(owner store.User) string { return fmt.Sprintf("/api/v1/sightings/%s/%d/", night, owner.ID) }
+	writes := func(token string, owner store.User) (react, reply int) {
+		return call(t, s, "PUT", at(owner)+"reactions/eyes", "", token).Code,
+			call(t, s, "POST", at(owner)+"comments", `{"body":"hi"}`, token).Code
+	}
+
+	// apart: neither sees the other's sighting
+	if r, c := writes(ann, momU); r != http.StatusNotFound || c != http.StatusNotFound {
+		t.Errorf("apart, Ann on Mom's = %d %d", r, c)
+	}
+	if r, c := writes(mom, annU); r != http.StatusNotFound || c != http.StatusNotFound {
+		t.Errorf("apart, Mom on Ann's = %d %d", r, c)
+	}
+
+	// Mom joins the public
+	s.store.SetOpen(ctx, momU.ID, true)
+	if r, c := writes(ann, momU); r != http.StatusOK || c != http.StatusCreated {
+		t.Errorf("open, Ann on Mom's = %d %d", r, c)
+	}
+
+	// Ann goes private: she still sees Mom's night, but can't add to it
+	s.store.SetPrivate(ctx, annU.ID, true)
+	if r, c := writes(ann, momU); r != http.StatusForbidden || c != http.StatusForbidden {
+		t.Errorf("private, Ann on Mom's = %d %d", r, c)
+	}
+	if r, c := writes(mom, annU); r != http.StatusNotFound || c != http.StatusNotFound {
+		t.Errorf("private, Mom on Ann's = %d %d", r, c)
+	}
+	if rec := call(t, s, "DELETE", at(momU)+"reactions/eyes", "", ann); rec.Code != http.StatusOK {
+		t.Errorf("taking back a reaction = %d", rec.Code)
+	}
+}

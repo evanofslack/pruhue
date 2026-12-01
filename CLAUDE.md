@@ -143,7 +143,8 @@ ICS UIDs. Don't rename them without a migration.
   group when you're both open. Every query that shows other people takes a `Viewer` and adds `v.Sees("u")` on
   the person's `users` row (`viewerFrom(ctx)` in handlers; `store.Anyone` is the public api, `store.Everyone`
   admin work); a person page you can't see is 404. `TestVisibility` and `TestVisibilityRoutes` pin it: add a
-  route that shows people to the latter.
+  route that shows people to the latter. Adding to a sighting (react, reply) needs you and its owner to see each
+  other (`sightingParam(…, write)`): 404 if you can't see it, 403 if you're private; taking your own back always works.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
   with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
   ignored; never an admin; `GET /auth/signup` says whether it's open). `pruhue invite
