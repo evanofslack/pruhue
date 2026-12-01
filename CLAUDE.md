@@ -116,7 +116,7 @@ ICS UIDs. Don't rename them without a migration.
 - Web pages: `/` is the whole site on one page, in sections: tonight, `#week`, `#nights` (signed in only,
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
   nights get a dot, a noted one links to `/night?d=…#note`). On a computer (`wide`, `lg:`) it's two columns under
-  tonight: the week over the calendar on the left, Prudle, your nights and lately on the right (signed out, the
+  tonight: the week over the calendar on the left, Prudle and your nights on the right (signed out, the
   week over the Prudle card on the left, the calendar on the right). The Prudle card (`PrudleCard`) is there all
   year, right after This week on a phone. The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
   phone a game (`PrudleBoard scene`, tonight's December board and practice) shows only the top (`.scene-crop`,
@@ -129,8 +129,9 @@ ICS UIDs. Don't rename them without a migration.
   lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (Prudle's page:
   how to play, December's game and board in season, the rounds of past nights, your record; "Prudle" in the account
   menu), `/prudle/play?r=` (a practice round, below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
-  cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, in two sections, Sightings (the stats and
-  nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, a header that sums them up (initial ringed in their
+  top color, nights · average · streak, top colors), then Sightings (`NightsLog.tsx` without its tiles: notes first,
+  a "With notes" switch) and in December Prudle (place and month from the leaderboard; no practice); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).
@@ -185,8 +186,8 @@ ICS UIDs. Don't rename them without a migration.
   e2e` sets `BASE_URL=http://localhost:8099` so passkeys accept that origin, and `BIN` for invites.
   The e2e scripts run in parallel against one db and names are unique, so each script signs up its own names.
 - Sightings (`server/sightings.go`): "I saw it" + stars in halves (0.5–5, 0 for none; `half_stars` in the db, the old whole-star `rating` column is unused) + a note, open for tonight and the 7 nights before
-  (`canLog`). `/me/stats` and `/me/sightings` both come from `myNights`. `Lately.tsx` after Your nights is a row of
-  badges ("Shiv saw it ★4") for everyone else's sightings in the `canLog` window (`/sightings/recent`), hidden when empty. `GET /sightings/{date}` (names,
+  (`canLog`). `/me/stats` and `/me/sightings` both come from `myNights`. `Lately.tsx`, right under tonight, is one
+  sideways-scrolling row of chips (crown, name, "★4 · Tue"; never wraps, fades at the edge while there's more) for everyone else's sightings in the `canLog` window (`/sightings/recent`), hidden when empty. `GET /sightings/{date}` (names,
   notes) is members only; the public sees only totals at `/lightings/{date}/stats`. Admin corrections
   (`/admin/overrides`) beat the scraped schedule. Embedded response structs use `tstype:",extends"` so
   tygo flattens them.
@@ -208,7 +209,8 @@ ICS UIDs. Don't rename them without a migration.
   person per night, for the week before tonight and any night after (`canReport`). They change nothing on their
   own: `/admin/reports/{date}/accept` writes an override (picked colors, the night keeps its cause) and closes
   the night's open reports; `…/dismiss` just closes them. Re-reporting opens it again. The panel (`SawIt.tsx`)
-  is you first, then one row per other person with their sighting and report together (`useReports`); a report
+  is you first, then one row per other person with their sighting and report together (`useReports`; the first 4, then "N more
+  people", all of them when the url is `#s-{id}`); a report
   shows as a flag and `Swatches`. Take-backs (Undo, Clear stars, Change, Take back) are icon buttons: a word under
   `sm`, a tooltip above, found by `aria-label` in e2e.
 - Photos (`server/photos.go`, `components/Photos.tsx`): one per person per night inside `canLog`, members only.
