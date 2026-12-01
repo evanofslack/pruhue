@@ -221,8 +221,8 @@ export function PrudleCard() {
             </div>
             {!season && total === 0 && (
                 <p className="text-lg text-muted">
-                    A game for the tower&apos;s 31 Nights of Light: guess each December night&apos;s colors
-                    from its cause. Practice on past nights now.
+                    Guess the tower&apos;s colors each night of its 31 Nights of Light. Practice on past
+                    nights now.
                 </p>
             )}
             {season && summary?.done && <Everyone date={summary.tonight} />}
@@ -290,8 +290,8 @@ export function PrudleSignIn() {
         <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left">
             <p className="text-xl font-bold">Play Prudle all December</p>
             <p className="text-lg text-muted">
-                A game for the tower&apos;s 31 Nights of Light. Guess each night&apos;s colors from its cause
-                before you see them, and climb the leaderboard over the month.
+                Guess each night&apos;s colors from its cause during the tower&apos;s 31 Nights of Light, and
+                climb the leaderboard.
             </p>
             <Button component={Link} href="/login?next=/" size="lg" className="self-start">
                 Sign in to play

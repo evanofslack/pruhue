@@ -42,9 +42,8 @@ export default function PrudlePage() {
                         <h1 className="text-4xl font-bold">Prudle</h1>
                         <p className="text-xl">A game for the tower&apos;s 31 Nights of Light.</p>
                         <p className="text-lg text-muted">
-                            Every night in December the tower is lit for a cause. Guess its colors from the
-                            cause, and your points add up over the month on the leaderboard. The rest of the
-                            year, practice on past nights.
+                            Each December night, guess the colors from the cause and climb the leaderboard.
+                            Practice on past nights all year.
                         </p>
                     </header>
                     {saved && <HowToPlay open={!hasPlayed} />}
@@ -62,7 +61,7 @@ export default function PrudlePage() {
                     className="flex min-w-0 scroll-mt-4 flex-col gap-4"
                 >
                     <h2 className="text-2xl font-bold">Past nights</h2>
-                    <p className="text-lg text-muted">Rounds of five past nights. Play any one.</p>
+                    <p className="text-lg text-muted">Five past nights a round. Play any one.</p>
                     {!cards.data || !saved || me === undefined ? (
                         <Skeleton height={400} radius="lg" />
                     ) : (
@@ -91,12 +90,12 @@ const EXAMPLE_GUESSES: ColorKey[][] = [
     ["pink", "blue"],
     ["red", "white"],
 ];
-const EXAMPLE_NOTES = ["Pink is close to red. Blue isn't in it.", "Red and white. Solved!"];
+const EXAMPLE_NOTES = ["Pink is close, blue is out.", "Red and white, solved!"];
 
 const MEANS: { mark: Mark; words: string }[] = [
     { mark: "hit", words: "In the colors" },
-    { mark: "close", words: "Close: same family, like pink for red" },
-    { mark: "miss", words: "Not in the colors" },
+    { mark: "close", words: "Close, same family like pink for red" },
+    { mark: "miss", words: "Not in it" },
 ];
 
 function HowToPlay({ open }: { open: boolean }) {
@@ -108,14 +107,13 @@ function HowToPlay({ open }: { open: boolean }) {
                 How to play
             </summary>
             <div className="flex flex-col gap-6 px-4 pb-5 text-lg">
-                <p>Each night the tower is lit for a cause. Guess its colors from the cause.</p>
                 <ul className="flex list-disc flex-col gap-1 pl-6">
                     <li>A night has 1 to 3 colors.</li>
-                    <li>Guess the whole set. You win when it&apos;s exactly right.</li>
-                    <li>You have 6 guesses. Each one tells you if there are more or fewer colors.</li>
+                    <li>Guess the exact set to win.</li>
+                    <li>6 guesses, each says if there are more or fewer colors.</li>
                 </ul>
                 <div className="flex flex-col gap-2">
-                    <h3 className="font-bold">After a guess, each color lights up:</h3>
+                    <h3 className="font-bold">What the lamps mean</h3>
                     {palette && (
                         <ul className="flex flex-col gap-2">
                             {MEANS.map(({ mark, words }) => (
@@ -210,9 +208,10 @@ const SORTS: { label: string; value: Sort }[] = [
 ];
 
 // SHOWN is how many rounds the list shows at a time.
-const SHOWN = 5;
+const SHOWN = 6;
 
 const TIER_WORDS: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
+const TIERS: Tier[] = ["easy", "medium", "hard"];
 
 function Rounds({
     cards,
@@ -301,10 +300,16 @@ function RoundCard({
                     <span className="font-bold text-fg">{c.possible}</span> points possible
                 </span>
             </span>
-            <span className="flex items-center gap-3" aria-hidden>
-                {c.nights.map((n) => (
-                    <Pips key={n.slot} tier={n.tier as Tier} size={9} />
-                ))}
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-lg" aria-hidden>
+                {TIERS.map((t) => {
+                    const count = c.nights.filter((n) => n.tier === t).length;
+                    return count ? (
+                        <span key={t} className="inline-flex items-center gap-1.5">
+                            <Pips tier={t} size={9} />
+                            {count} {TIER_WORDS[t]}
+                        </span>
+                    ) : null;
+                })}
             </span>
             <span className="flex flex-wrap justify-between gap-x-4 text-lg">
                 <span className={played === total ? "font-bold" : "text-muted"}>{mine}</span>
