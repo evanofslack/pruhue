@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -76,6 +77,7 @@ func (s *Server) mountAccount(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.withUser)
 		r.Use(s.sameOrigin)
+		r.Use(s.writeLimit())
 		r.Get("/me", s.getMe)
 		// outside /auth's rate limit: login and /join both ask
 		r.Get("/auth/signup", s.getSignup)
@@ -172,6 +174,33 @@ func (s *Server) requireUser(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		h(w, r)
+	}
+}
+
+// writeLimit caps each signed-in person's changes per minute, so one account
+// can't flood the site. Reads and signed-out requests pass.
+func (s *Server) writeLimit() func(http.Handler) http.Handler {
+	limit := httprate.Limit(s.cfg.WriteRateLimit, time.Minute,
+		httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
+			return strconv.FormatInt(userFrom(r.Context()).ID, 10), nil
+		}),
+		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
+			writeError(w, http.StatusTooManyRequests, "that's a lot at once, wait a minute")
+		}))
+	return func(next http.Handler) http.Handler {
+		limited := limit(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodGet, http.MethodHead, http.MethodOptions:
+				next.ServeHTTP(w, r)
+				return
+			}
+			if userFrom(r.Context()) == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			limited.ServeHTTP(w, r)
+		})
 	}
 }
 
@@ -402,6 +431,8 @@ func (s *Server) registerBegin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		cer.invite, cer.signup, cer.group = "", true, store.GroupFamily
+	} else if req.Invite == "" && s.cfg.PublicSignup {
+		cer.signup, cer.group = true, store.GroupPublic
 	} else {
 		var err error
 		inv, err = s.store.InviteByToken(ctx, req.Invite, now)
@@ -472,9 +503,15 @@ func (s *Server) signupCodeIs(code string) bool {
 	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
-// getSignup says whether /join is open (a family code is set).
+// getSignup says whether /join is open: with the family code, or to anyone
+// (PUBLIC_SIGNUP). The old address takes no sign-ups.
 func (s *Server) getSignup(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, SignupInfo{Open: normalCode(s.cfg.SignupCode) != "" && !s.moved(r)})
+	var info SignupInfo
+	if !s.moved(r) {
+		info.Code, info.Public = normalCode(s.cfg.SignupCode) != "", s.cfg.PublicSignup
+		info.Open = info.Code || info.Public
+	}
+	writeJSON(w, http.StatusOK, info)
 }
 
 func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {

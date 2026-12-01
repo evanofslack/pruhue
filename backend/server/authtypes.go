@@ -42,16 +42,21 @@ type InviteInfo struct {
 // RegisterBegin is POST /api/v1/auth/register/begin.
 type RegisterBegin struct {
 	Invite string `json:"invite,omitempty"`
-	// Code is the family code (SIGNUP_CODE): anyone with it can sign up.
+	// Code is the family code (SIGNUP_CODE): anyone with it joins family.
+	// With neither Code nor Invite it's a public sign-up (PUBLIC_SIGNUP).
 	Code string `json:"code,omitempty"`
 	// Name is the new person's display name; ignored for a re-invite.
 	Name string `json:"name"`
 }
 
-// SignupInfo is GET /api/v1/auth/signup: whether anyone with the family
-// code can sign up at /join.
+// SignupInfo is GET /api/v1/auth/signup: whether /join is open, and how.
 type SignupInfo struct {
+	// Open: someone can sign up at /join (Code or Public).
 	Open bool `json:"open"`
+	// Code: a family code works (SIGNUP_CODE).
+	Code bool `json:"code"`
+	// Public: anyone can sign up without a code, into the public group.
+	Public bool `json:"public"`
 }
 
 // Ceremony is the reply to a register or login begin: the options to pass to

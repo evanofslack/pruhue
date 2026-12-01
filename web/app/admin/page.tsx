@@ -73,6 +73,19 @@ function People() {
     const { data, reload } = useApi<UserInfo[]>("/admin/users");
     const { data: groups } = useApi<GroupInfo[]>("/admin/groups");
     const [moveError, setMoveError] = useState<string>();
+    const { me } = useAuth();
+    // removing takes two taps: Remove, then the button asks again
+    const [removing, setRemoving] = useState<number>();
+    const remove = async (u: UserInfo) => {
+        setMoveError(undefined);
+        try {
+            await api<void>(`/admin/users/${u.id}`, { method: "DELETE" });
+            setRemoving(undefined);
+            reload();
+        } catch (e) {
+            setMoveError(`${u.name}: ${(e as Error).message}`);
+        }
+    };
     const move = async (u: UserInfo, group: string) => {
         setMoveError(undefined);
         try {
@@ -150,7 +163,7 @@ function People() {
                                     </Table.Td>
                                     <Table.Td>{shortDate(u.created_at.slice(0, 10))}</Table.Td>
                                     <Table.Td>{u.sightings}</Table.Td>
-                                    <Table.Td className="text-right">
+                                    <Table.Td className="text-right whitespace-nowrap">
                                         <Button
                                             size="xs"
                                             variant="subtle"
@@ -158,6 +171,24 @@ function People() {
                                         >
                                             New passkey link
                                         </Button>
+                                        {u.id !== me?.id && (
+                                            <Button
+                                                size="xs"
+                                                variant={removing === u.id ? "filled" : "subtle"}
+                                                color="red"
+                                                leftSection={<IconTrash size={14} />}
+                                                onClick={() =>
+                                                    removing === u.id ? remove(u) : setRemoving(u.id)
+                                                }
+                                                onBlur={() =>
+                                                    setRemoving((r) => (r === u.id ? undefined : r))
+                                                }
+                                            >
+                                                {removing === u.id
+                                                    ? `Remove ${u.name} and all they logged`
+                                                    : "Remove"}
+                                            </Button>
+                                        )}
                                     </Table.Td>
                                 </Table.Tr>
                             ))}

@@ -50,6 +50,7 @@ func (s *Server) mountAdmin(r chi.Router) {
 	r.Get("/users", s.getUsers)
 	r.Put("/users/{id}/group", s.putUserGroup)
 	r.Get("/groups", s.getGroups)
+	r.Delete("/users/{id}", s.deleteUser)
 	r.Get("/overrides", s.getOverrides)
 	r.Put("/overrides/{date}", s.putOverride)
 	r.Delete("/overrides/{date}", s.deleteOverride)
@@ -356,6 +357,35 @@ func (s *Server) getUsers(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: u.CreatedAt, Sightings: counts[u.ID]}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// deleteUser removes someone and everything they logged: for spam once anyone
+// can sign up. Not yourself.
+func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "id must be a number")
+		return
+	}
+	me := userFrom(r.Context())
+	if id == me.ID {
+		writeError(w, http.StatusBadRequest, "you can't remove yourself")
+		return
+	}
+	u, err := s.store.UserByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no such person")
+		return
+	}
+	if err == nil {
+		err = s.store.DeleteUser(r.Context(), id)
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	slog.Info("removed a person", "user", u.ID, "name", u.Name, "group", u.Group, "by", me.ID)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // getGroups lists the groups, for the admin's pickers.

@@ -136,7 +136,8 @@ export interface InviteInfo {
 export interface RegisterBegin {
   invite?: string;
   /**
-   * Code is the family code (SIGNUP_CODE): anyone with it can sign up.
+   * Code is the family code (SIGNUP_CODE): anyone with it joins family.
+   * With neither Code nor Invite it's a public sign-up (PUBLIC_SIGNUP).
    */
   code?: string;
   /**
@@ -145,11 +146,21 @@ export interface RegisterBegin {
   name: string;
 }
 /**
- * SignupInfo is GET /api/v1/auth/signup: whether anyone with the family
- * code can sign up at /join.
+ * SignupInfo is GET /api/v1/auth/signup: whether /join is open, and how.
  */
 export interface SignupInfo {
+  /**
+   * Open: someone can sign up at /join (Code or Public).
+   */
   open: boolean;
+  /**
+   * Code: a family code works (SIGNUP_CODE).
+   */
+  code: boolean;
+  /**
+   * Public: anyone can sign up without a code, into the public group.
+   */
+  public: boolean;
 }
 /**
  * Ceremony is the reply to a register or login begin: the options to pass to

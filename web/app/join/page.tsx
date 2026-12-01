@@ -10,9 +10,10 @@ import { useApi, useMeta } from "@/lib/api";
 import { nextPath, passkeyError, useAuth } from "@/lib/auth";
 import { Shell } from "@/components/Shell";
 
-// Join signs someone up with the family code (SIGNUP_CODE): a name, then a
-// passkey. ?code= fills the code in, so a link or QR is all it takes; ?next=
-// is where to go after, as on /login.
+// Join signs someone up: a name, then a passkey. With the family code
+// (SIGNUP_CODE) they join family; with PUBLIC_SIGNUP anyone can leave it empty
+// and join the public. ?code= fills the code in, so a link or QR is all it
+// takes; ?next= is where to go after, as on /login.
 function Join() {
     const params = useSearchParams();
     const { data: info } = useApi<SignupInfo>("/auth/signup");
@@ -53,7 +54,7 @@ function Join() {
         setBusy(true);
         setError(undefined);
         try {
-            await register({ code }, name);
+            await register(code.trim() || !info.public ? { code } : { public: true }, name);
             router.push(nextPath());
         } catch (err) {
             setError(passkeyError(err));
@@ -74,17 +75,24 @@ function Join() {
                     new person.
                 </Alert>
             )}
-            <TextInput
-                size="lg"
-                label="Code"
-                value={code}
-                onChange={(e) => setCode(e.currentTarget.value)}
-                required
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                data-signup-code
-            />
+            {info.code && (
+                <TextInput
+                    size="lg"
+                    label={info.public ? "Family code" : "Code"}
+                    description={
+                        info.public
+                            ? "Only if you were given one. Leave it empty to join everyone."
+                            : undefined
+                    }
+                    value={code}
+                    onChange={(e) => setCode(e.currentTarget.value)}
+                    required={!info.public}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    data-signup-code
+                />
+            )}
             <TextInput
                 size="lg"
                 label="Your name"

@@ -128,7 +128,7 @@ ICS UIDs. Don't rename them without a migration.
   lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
   below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
   cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, in two sections, Sightings (the stats and
-  nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).
@@ -149,9 +149,12 @@ ICS UIDs. Don't rename them without a migration.
   family) get one switch, "Join the public" (`open`); an open group's (public) get "Private". Private people see
   no add buttons on others' nights (`Reactions`, `Replies`). `/admin` moves people (a group picker per person,
   `GET /admin/groups`) and invites to a group.
-- Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
-  with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
-  ignored; never an admin; `GET /auth/signup` says whether it's open). `pruhue invite
+- Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or `/join`: with
+  `SIGNUP_CODE` set anyone who has it joins family (`?code=` prefills; case and spaces ignored; never an admin),
+  and with `PUBLIC_SIGNUP=1` anyone joins the public with no code (a wrong code is still refused, never public).
+  `GET /auth/signup` says whether it's open (`code`, `public`). Every signed-in write is rate limited per person
+  (`WRITE_RATE_LIMIT`, 120/min); admins remove a person and all they logged (`DELETE /admin/users/{id}`, "Remove"
+  on `/admin`, not yourself). e2e `visibility.mjs` (the :8099 server has `PUBLIC_SIGNUP=1`). `pruhue invite
   [-admin] [-for-user NAME]` / `just invite` makes a link + terminal QR; `-for-user` adds a passkey to
   that person (recovery). Session = random token in the HttpOnly `prulights_session` cookie, sha256 in
   `sessions`, 1 year, slid forward daily. Writes under `/api/v1` need an `Origin` in `RP_ORIGINS` and a
