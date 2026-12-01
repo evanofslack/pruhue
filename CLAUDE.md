@@ -255,17 +255,23 @@ ICS UIDs. Don't rename them without a migration.
   of the board plus you from `components/Standings.tsx`) are `components/PrudleGame.tsx`; `/leaderboard` is a
   ranked list on a phone (tap for a person's nights), people × nights at `lg:`. e2e `prudle.mjs` runs on a second server on :8097 with `DEV_NOW` (only with
   `DEV=1`) set to Dec 10, 2026.
-- Practice Prudle (`/prudle`, `server/practice.go`, `backend/prudle/practice.go`): rounds of five past nights
-  ramped by size (`Ramp`: 1, 1, 2, 2, 3 colors), from the last year (not December), minus any cause this December
-  lists (`SameCause`, loose: typos, "/ Save the Harbor"). The server deals a round the first time anyone asks for it
-  (`GET /prudle/practice/rounds/{n}`, open to all, only the round after the last dealt; `practice_rounds`), fresh
-  nights first, and keeps its dates, answers and tiers, so a round is the same for everyone; a slot whose cause
-  December lists later is swapped for another of its size when the round is next asked for. Everyone plays from
-  Round 1 up. The browser grades with `guess()` and scores with `score()` (`lib/prudle.ts`, Go's `Guess`/`Score`);
-  Show me is 0, there's no Skip. Signed in, a finished night is `PUT /me/prudle/practice/{n}/{slot}` whole (the
-  server replays it, first result stands, `practice_games`); `GET /me/prudle/practice` is your rounds and `next`;
-  "Your rounds" opens to `…/rounds/{n}/results` (locked until you've finished it). Signed out, rounds live in
-  localStorage (`lib/practice.ts`, also the game in progress) and are sent on sign-in. The home page's
+- Practice Prudle (`/prudle`, `server/practice.go`, `backend/prudle/practice.go`): rounds of past nights, built
+  ahead (`BuildPractice`: at startup, after each scrape and after each clue pass) and only ever added to: every past
+  night with a cause and 1–3 colors (`Pool`: past Decembers in, the current one once it's over), five at a time in
+  date order (`Build`; fewer left wait), numbered as added (`practice_rounds`, a night in one round ever), keeping
+  dates, answers and tiers. With a clue ranker it builds only up to the first night not yet ranked, so a tier is set
+  from clue par. A night whose cause the coming December lists (`SameCause`, loose: typos, "/ Save the Harbor") rests
+  until January (`Resting`, worked out on each read): its round plays as four; two resting and the round is hidden.
+  Any round can be played. `GET /prudle/practice/rounds` (open to all) is every round that plays now as a card
+  (dates, tiers, points possible, the average and best of the people you can see; signed in, yours), started rounds
+  first, then unplayed easiest first, then finished; `GET …/rounds/{n}` is one with its answers. The browser grades
+  with `guess()` and scores with `score()` (`lib/prudle.ts`, Go's `Guess`/`Score`); Show me is 0, there's no Skip.
+  Signed in, a finished night is `PUT /me/prudle/practice/{n}/{slot}` whole (the server replays it, first result
+  stands, `practice_games`; a game of a night that later rests still counts); `GET /me/prudle/practice` is your
+  rounds, `next` (the list's first you haven't finished), `left` and `total`. A round's results
+  (`…/rounds/{n}/results`, everyone's guesses as lamps) are locked until you've played every night it shows. Signed
+  out, rounds live in localStorage (`lib/practice.ts`, also the game in progress) and are sent on sign-in. The home
+  page's
   `PracticeCard` (outside December; above Your nights signed in, under This week signed out) shows the game as
   three marked swatches (`MarkedSwatch`) with a tilted "Play now!" sticker (`.sticker`, the `pop` token, the one
   loud color). Tonight's December board is the same big scene. e2e `practice.mjs`.
