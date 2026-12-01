@@ -1,8 +1,6 @@
 package prudle
 
 import (
-	"errors"
-	"math/rand/v2"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,13 +10,14 @@ import (
 	"github.com/evanofslack/pruhue/schedule"
 )
 
-// Practice: Prudle on past nights, in rounds of five ramped by size. The
-// server deals each round once and keeps it, so Round 7 is the same five
-// nights for everyone. A night whose cause is coming up this December is never
-// dealt: the family would see its colors before its game.
+// Practice: Prudle on past nights, in rounds of five nights in a row. The
+// server builds rounds ahead from every past night worth playing and only ever
+// adds to them, so Round 7 is the same five nights for everyone, forever. A
+// night whose cause the coming December lists rests until that month is over:
+// its colors would give that night's game away.
 
-// Ramp is a round's nights by how many colors each has.
-var Ramp = []int{1, 1, 2, 2, 3}
+// RoundNights is how many nights a round is built with.
+const RoundNights = 5
 
 // filler are words too common in causes to tell two apart.
 var filler = map[string]bool{}
@@ -85,58 +84,51 @@ func Coming(cause string, december []schedule.Lighting) bool {
 	})
 }
 
-// Pool is the past nights (merged, one per date) worth playing: a cause, one
-// to MaxPicks colors, not in December, and no cause December lists.
-func Pool(past, december []schedule.Lighting) []schedule.Lighting {
+// Pool is the past nights (merged, one per date, in date order) worth
+// playing: a cause and one to MaxPicks colors. Past Decembers are in; the
+// December tonight is in joins once it's over.
+func Pool(past []schedule.Lighting, tonight schedule.Date) []schedule.Lighting {
 	var out []schedule.Lighting
 	for _, l := range past {
 		n := Size(l)
-		if !l.Scheduled || l.Cause == "" || n < 1 || n > MaxPicks || l.Date.Time().Month() == 12 {
+		if !l.Scheduled || l.Cause == "" || n < 1 || n > MaxPicks || l.Date >= tonight {
 			continue
 		}
-		if !Coming(l.Cause, december) {
-			out = append(out, l)
+		if tonight.Time().Month() == 12 && l.Date.Time().Month() == 12 && l.Date.Time().Year() == tonight.Time().Year() {
+			continue
 		}
+		out = append(out, l)
 	}
 	return out
 }
 
-// ErrNoNights is a pool without a night of some size.
-var ErrNoNights = errors.New("not enough past nights to deal a round")
-
-// PickNight is a night of size n from the pool for a round: one no round has used
-// if any is left, else any, never one already in this round (skip).
-func PickNight(pool []schedule.Lighting, n int, used, skip map[schedule.Date]bool, r *rand.Rand) (schedule.Lighting, error) {
-	var fresh, any []schedule.Lighting
+// Build cuts the pool nights no round has (used) into new rounds of
+// RoundNights in date order. Fewer left over wait for more nights.
+func Build(pool []schedule.Lighting, used map[schedule.Date]bool) [][]schedule.Lighting {
+	var fresh []schedule.Lighting
 	for _, l := range pool {
-		if Size(l) != n || skip[l.Date] {
-			continue
-		}
-		any = append(any, l)
 		if !used[l.Date] {
 			fresh = append(fresh, l)
 		}
 	}
-	if len(fresh) > 0 {
-		return fresh[r.IntN(len(fresh))], nil
+	slices.SortFunc(fresh, func(a, b schedule.Lighting) int { return strings.Compare(string(a.Date), string(b.Date)) })
+	var out [][]schedule.Lighting
+	for len(fresh) >= RoundNights {
+		out = append(out, fresh[:RoundNights:RoundNights])
+		fresh = fresh[RoundNights:]
 	}
-	if len(any) > 0 {
-		return any[r.IntN(len(any))], nil
-	}
-	return schedule.Lighting{}, ErrNoNights
+	return out
 }
 
-// Deal is a new round: a night for each step of the Ramp.
-func Deal(pool []schedule.Lighting, used map[schedule.Date]bool, r *rand.Rand) ([]schedule.Lighting, error) {
-	skip := map[schedule.Date]bool{}
-	out := make([]schedule.Lighting, 0, len(Ramp))
-	for _, n := range Ramp {
-		l, err := PickNight(pool, n, used, skip, r)
-		if err != nil {
-			return nil, err
+// Resting is which of a round's causes (by slot) the coming December lists,
+// and whether the whole round rests: one resting night leaves a round of
+// four, more and the round waits for January.
+func Resting(causes []string, december []schedule.Lighting) (rest map[int]bool, whole bool) {
+	rest = map[int]bool{}
+	for i, c := range causes {
+		if Coming(c, december) {
+			rest[i] = true
 		}
-		skip[l.Date] = true
-		out = append(out, l)
 	}
-	return out, nil
+	return rest, len(rest) > 1
 }

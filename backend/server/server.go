@@ -47,7 +47,7 @@ type Server struct {
 	// bundles caches what frames were last sent.
 	bundles bundles
 
-	// practiceMu deals practice rounds one at a time.
+	// practiceMu builds practice rounds one pass at a time.
 	practiceMu sync.Mutex
 }
 

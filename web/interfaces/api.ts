@@ -719,12 +719,47 @@ export interface PrudleBoardGame {
 }
 /**
  * PracticeRound is GET /api/v1/prudle/practice/rounds/{round}: a practice
- * round's five past nights, colors and all (past answers are public). Dealt
- * the first time anyone asks for it, the round after the last one dealt.
+ * round's past nights, colors and all (past answers are public). Five, or four
+ * while one rests until January.
  */
 export interface PracticeRound {
   round: number /* int */;
+  possible: number /* int */; // the most its nights are worth
   nights: PracticeNight[];
+}
+/**
+ * PracticeRounds is GET /api/v1/prudle/practice/rounds: every round that
+ * plays now, rounds you've started first, then ones you haven't played
+ * (easiest first), then the ones you've finished.
+ */
+export interface PracticeRounds {
+  rounds: PracticeRoundCard[];
+}
+/**
+ * PracticeRoundCard is a round in the list: its dates and nights' tiers, how
+ * everyone you see did, and, signed in, how you did.
+ */
+export interface PracticeRoundCard {
+  round: number /* int */;
+  from: schedule.Date;
+  to: schedule.Date;
+  nights: PracticeNightTier[];
+  possible: number /* int */;
+  finished: number /* int */; // people who finished it
+  average: number /* int */; // their points, rounded
+  best: number /* int */;
+  played: number /* int */; // yours: nights played of those shown
+  points: number /* int */; // yours so far
+  rank?: number /* int */;
+}
+/**
+ * PracticeNightTier is a night in the list, without its cause or colors.
+ */
+export interface PracticeNightTier {
+  slot: number /* int */;
+  date: schedule.Date;
+  tier: string;
+  worth: number /* int */;
 }
 /**
  * PracticeNight is one night of a round. The page shows its tier only on the result.
@@ -742,7 +777,7 @@ export interface PracticeNight {
  * finished game, sent whole. The server replays it; the first one kept stands.
  */
 export interface PracticeGameBody {
-  date: schedule.Date; // the night played, in case the slot was swapped
+  date: schedule.Date; // the night played, as a check
   guesses: schedule.ColorKey[][];
   shown: boolean; // "Show me": 0 points
 }
@@ -758,6 +793,7 @@ export interface PracticeSlotResult {
   turns: number /* int */;
   points: number /* int */;
   called_it: boolean;
+  rows: PrudleRow[]; // the guesses, colors and all (past answers are public)
 }
 /**
  * PracticeRoundResult is one of your rounds: its points so far, and once
@@ -769,14 +805,18 @@ export interface PracticeRoundResult {
   possible: number /* int */; // the worth of the nights played
   rank?: number /* int */;
   players?: number /* int */;
+  done: boolean; // every night shown played
   nights: PracticeSlotResult[]; // by slot
 }
 /**
  * PracticeSummary is GET /api/v1/me/prudle/practice (and the answer to a
- * PUT): your rounds, newest first, and the round to play.
+ * PUT): your rounds, newest first, the round to play (the list's first you
+ * haven't finished, 0 for none), how many you haven't finished and your points.
  */
 export interface PracticeSummary {
   next: number /* int */;
+  left: number /* int */;
+  total: number /* int */;
   rounds: PracticeRoundResult[];
 }
 /**
