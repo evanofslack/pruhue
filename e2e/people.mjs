@@ -119,17 +119,15 @@ await otto.waitForURL(/\/person\?id=\d+/);
 await otto.waitForSelector('h1:text-is("Iris")');
 check("Otto opens Iris's page from her name", true);
 check("her page shows her note", await otto.locator("text=Like a lantern tonight").isVisible());
-check(
-    "and her nights seen",
-    (await otto.locator("dt:text-is('Nights seen') + dd").textContent()) === "1",
-);
+check("and her nights seen, in the header", await otto.locator('header p:text-is("1 night")').isVisible());
+check("and no practice link", (await otto.locator('main a[href="/prudle"]').count()) === 0);
 await shot(otto, "people-person");
 
 // Iris's own page is in the menu
 await iris.click("[aria-label=Account]");
 await iris.click("text=Your page");
 await iris.waitForSelector('h1:text-is("You")');
-check("Iris finds her own page in the menu", await iris.locator("text=Your colors").isVisible());
+check("Iris finds her own page in the menu", await iris.locator('header p:text-is("1 night")').isVisible());
 
 for (const [who, p] of [
     ["Iris", iris],

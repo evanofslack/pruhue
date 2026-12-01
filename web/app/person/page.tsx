@@ -7,17 +7,19 @@ import { Button, Skeleton } from "@mantine/core";
 import type { Person } from "@/interfaces/api";
 import { useApi, useOnSightingsChanged } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { monthTitle } from "@/lib/format";
+import { colorNames, monthTitle } from "@/lib/format";
+import { bandsOf, soft, usePalette } from "@/lib/palette";
 import { inSeason } from "@/lib/blackout";
 import { ordinal } from "@/lib/prudle";
-import { NightsLog, Tile } from "@/components/NightsLog";
+import { NightsLog, Tile, useFavorites } from "@/components/NightsLog";
+import { Crown } from "@/components/Tower";
 import { ErrorNote, Shell } from "@/components/Shell";
 import { PrudleMonth, useNightSheet } from "@/components/PrudleMonth";
 import { useLeaderboard } from "@/components/Standings";
 
-// /person?id= is someone's page, members only, in two parts: their sightings
-// (stats, nights with stars and notes) and their Prudle (December's place and
-// month, practice rounds).
+// /person?id= is someone's page, members only: a header that sums them up
+// (initial, nights, average, streak, top colors), their sightings (notes
+// first), and in December their Prudle (place and month).
 function PersonPage() {
     const { me } = useAuth();
     const id = useSearchParams().get("id") ?? "";
@@ -44,54 +46,85 @@ function PersonPage() {
     if (!data || String(data.id) !== id) return <Skeleton height={400} radius="lg" />;
     return (
         <section aria-label={data.name} className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-            <header className="flex flex-col gap-1">
-                <h1 className="text-3xl font-bold">{data.mine ? "You" : data.name}</h1>
-                <p className="text-lg text-muted">Here since {monthTitle(data.joined.slice(0, 7))}</p>
-            </header>
+            <Header person={data} />
             <section aria-label="Sightings" className="flex flex-col gap-4">
                 <h2 className="text-2xl font-bold">Sightings</h2>
-                <NightsLog stats={data.stats} nights={data.nights} own={data.mine} />
+                <NightsLog stats={data.stats} nights={data.nights} own={data.mine} tiles={false} />
             </section>
             <PrudlePart person={data} />
         </section>
     );
 }
 
-// PrudlePart is their Prudle: this December's place and month (from the
-// leaderboard, a cell opens that night's game) and their practice rounds.
+// Header sums someone up in a line: a round initial ringed in their top color,
+// their name, "23 nights · ★ 4.2 average · 3-night streak", when they joined,
+// and their top colors as crowns.
+function Header({ person }: { person: Person }) {
+    const palette = usePalette();
+    const st = person.stats;
+    const favorites = useFavorites(st, person.nights);
+    const ring = favorites.length ? bandsOf([favorites[0].color], palette)[0] : undefined;
+    const name = person.mine ? "You" : person.name;
+    const summary = [
+        st.seen === 1 ? "1 night" : `${st.seen} nights`,
+        st.rated > 0 && `★ ${st.average.toFixed(1)} average`,
+        st.streak > 1 && `${st.streak}-night streak`,
+    ].filter(Boolean);
+    return (
+        <header className="flex items-center gap-4">
+            <span
+                aria-hidden
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-raised text-3xl font-bold"
+                style={ring ? { boxShadow: `0 0 0 4px ${soft(ring)}` } : undefined}
+            >
+                {person.name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+                <h1 className="text-3xl font-bold">{name}</h1>
+                <p className="text-lg">{st.seen > 0 ? summary.join(" · ") : "No nights yet"}</p>
+                <p className="text-muted">Here since {monthTitle(person.joined.slice(0, 7))}</p>
+                {favorites.length > 0 && (
+                    <p className="flex items-center gap-1.5 pt-1">
+                        <span className="sr-only">Top colors:</span>
+                        {favorites.map((f) => (
+                            <span key={f.color} title={`${colorNames([f.color], palette)}: ${f.count}`}>
+                                <Crown bands={bandsOf([f.color], palette)} className="h-8 w-8" />
+                                <span className="sr-only">{colorNames([f.color], palette)}</span>
+                            </span>
+                        ))}
+                    </p>
+                )}
+            </div>
+        </header>
+    );
+}
+
+// PrudlePart is their December Prudle: place, wins, streak, Called its and the
+// month (from the leaderboard, a cell opens that night's game). Not there
+// outside December.
 function PrudlePart({ person }: { person: Person }) {
     const season = inSeason(person.stats.tonight);
     const { data } = useLeaderboard(undefined, season);
     const { show, sheet } = useNightSheet(data?.nights ?? []);
-    if (!season && person.practice_rounds === 0) return null;
+    if (!season) return null;
     const standing = data?.people.find((p) => p.user_id === person.id);
     return (
         <section aria-label="Prudle" className="flex flex-col gap-4">
             <h2 className="text-2xl font-bold">Prudle</h2>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {season && (
-                    <>
-                        <Tile
-                            label="December"
-                            value={
-                                person.prudle_rank > 0
-                                    ? `${ordinal(person.prudle_rank)} · ${person.prudle_points} pts`
-                                    : "–"
-                            }
-                        />
-                        <Tile label="Won" value={String(person.prudle_won)} />
-                        <Tile label="Streak" value={String(person.prudle_streak)} />
-                        <Tile label="★ Called it" value={String(standing?.called_its ?? 0)} />
-                    </>
-                )}
-                {person.practice_rounds > 0 && (
-                    <Tile
-                        label="Practice rounds"
-                        value={`${person.practice_rounds} · best ${person.practice_best}`}
-                    />
-                )}
+                <Tile
+                    label="December"
+                    value={
+                        person.prudle_rank > 0
+                            ? `${ordinal(person.prudle_rank)} · ${person.prudle_points} pts`
+                            : "–"
+                    }
+                />
+                <Tile label="Won" value={String(person.prudle_won)} />
+                <Tile label="Streak" value={String(person.prudle_streak)} />
+                <Tile label="★ Called it" value={String(standing?.called_its ?? 0)} />
             </dl>
-            {season && data && standing && (
+            {data && standing && (
                 <PrudleMonth
                     year={data.year}
                     standing={standing}
@@ -99,22 +132,12 @@ function PrudlePart({ person }: { person: Person }) {
                     onOpen={(d) => show(d, standing)}
                 />
             )}
-            <div className="flex flex-wrap gap-x-6">
-                {season && (
-                    <Link
-                        href="/leaderboard"
-                        className="inline-flex min-h-11 items-center text-lg text-muted underline-offset-4 hover:text-fg hover:underline"
-                    >
-                        See full leaderboard
-                    </Link>
-                )}
-                <Link
-                    href="/prudle"
-                    className="inline-flex min-h-11 items-center text-lg text-muted underline-offset-4 hover:text-fg hover:underline"
-                >
-                    Practice
-                </Link>
-            </div>
+            <Link
+                href="/leaderboard"
+                className="inline-flex min-h-11 items-center self-start text-lg text-muted underline-offset-4 hover:text-fg hover:underline"
+            >
+                See full leaderboard
+            </Link>
             {sheet}
         </section>
     );
