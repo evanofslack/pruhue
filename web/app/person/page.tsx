@@ -105,7 +105,7 @@ function PrudlePart({ person }: { person: Person }) {
                         href="/leaderboard"
                         className="inline-flex min-h-11 items-center text-lg text-muted underline-offset-4 hover:text-fg hover:underline"
                     >
-                        Whole board
+                        See full leaderboard
                     </Link>
                 )}
                 <Link

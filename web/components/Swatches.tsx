@@ -3,8 +3,7 @@
 import { Tooltip } from "@mantine/core";
 import type { ColorKey } from "@/interfaces/schedule";
 import { colorNames } from "@/lib/format";
-import { usePalette } from "@/lib/palette";
-import { swatch } from "./Prudle";
+import { swatch, usePalette } from "@/lib/palette";
 
 // Swatches is a night's colors as small squares, in crown order: shorter than
 // their names where there's little room (someone's "Colors wrong?" report).

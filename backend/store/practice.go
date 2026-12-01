@@ -32,10 +32,9 @@ type PracticeGame struct {
 	FinishedAt string
 }
 
-// PracticeRound is a round's nights by slot, none when it isn't dealt.
-func (s *Store) PracticeRound(ctx context.Context, round int) ([]PracticeNight, error) {
-	rows, err := s.DB.QueryContext(ctx, `select round, slot, date, cause, answer, tier from practice_rounds
-		where round = ? order by slot`, round)
+func (s *Store) practiceNights(ctx context.Context, where string, args ...any) ([]PracticeNight, error) {
+	rows, err := s.DB.QueryContext(ctx, `select round, slot, date, cause, answer, tier from practice_rounds `+where+`
+		order by round, slot`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -55,53 +54,34 @@ func (s *Store) PracticeRound(ctx context.Context, round int) ([]PracticeNight, 
 	return out, rows.Err()
 }
 
-// PracticeDealt is the last round dealt (0 for none) and every night dealt.
-func (s *Store) PracticeDealt(ctx context.Context) (int, map[schedule.Date]bool, error) {
-	var last int
-	if err := s.DB.QueryRowContext(ctx, `select coalesce(max(round), 0) from practice_rounds`).Scan(&last); err != nil {
-		return 0, nil, err
-	}
-	rows, err := s.DB.QueryContext(ctx, `select distinct date from practice_rounds`)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer rows.Close()
-	used := map[schedule.Date]bool{}
-	for rows.Next() {
-		var d schedule.Date
-		if err := rows.Scan(&d); err != nil {
-			return 0, nil, err
-		}
-		used[d] = true
-	}
-	return last, used, rows.Err()
+// PracticeRound is a round's nights by slot, none when it isn't built.
+func (s *Store) PracticeRound(ctx context.Context, round int) ([]PracticeNight, error) {
+	return s.practiceNights(ctx, `where round = ?`, round)
 }
 
-// SetPracticeNight deals a slot, or swaps the night in it.
-func (s *Store) SetPracticeNight(ctx context.Context, n PracticeNight, now string) error {
-	answer, err := json.Marshal(n.Answer)
-	if err != nil {
-		return err
-	}
-	_, err = s.DB.ExecContext(ctx, `insert into practice_rounds (round, slot, date, cause, answer, tier, created_at)
-		values (?, ?, ?, ?, ?, ?, ?)
-		on conflict (round, slot) do update set date = excluded.date, cause = excluded.cause,
-			answer = excluded.answer, tier = excluded.tier`,
-		n.Round, n.Slot, n.Date, n.Cause, string(answer), n.Tier, now)
-	return err
+// PracticeRounds is every built round's nights, by round and slot.
+func (s *Store) PracticeRounds(ctx context.Context) ([]PracticeNight, error) {
+	return s.practiceNights(ctx, ``)
 }
 
-// DealPracticeRound keeps a new round's nights, all or none.
-func (s *Store) DealPracticeRound(ctx context.Context, ns []PracticeNight, now string) error {
+// AddPracticeRounds keeps new rounds, numbered on from the last, all or none.
+// Each round's nights take their slots in order; their Round is ignored.
+func (s *Store) AddPracticeRounds(ctx context.Context, rounds [][]PracticeNight, now string) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
-		for _, n := range ns {
-			answer, err := json.Marshal(n.Answer)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `insert into practice_rounds (round, slot, date, cause, answer, tier, created_at)
-				values (?, ?, ?, ?, ?, ?, ?)`, n.Round, n.Slot, n.Date, n.Cause, string(answer), n.Tier, now); err != nil {
-				return err
+		var last int
+		if err := tx.QueryRowContext(ctx, `select coalesce(max(round), 0) from practice_rounds`).Scan(&last); err != nil {
+			return err
+		}
+		for i, ns := range rounds {
+			for slot, n := range ns {
+				answer, err := json.Marshal(n.Answer)
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `insert into practice_rounds (round, slot, date, cause, answer, tier, created_at)
+					values (?, ?, ?, ?, ?, ?, ?)`, last+1+i, slot, n.Date, n.Cause, string(answer), n.Tier, now); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

@@ -12,6 +12,7 @@ import {
     IconSettings,
     IconUserPlus,
     IconUserCircle,
+    IconPuzzle,
 } from "@tabler/icons-react";
 import { useAuth } from "@/lib/auth";
 import { FeedbackModal } from "./FeedbackModal";
@@ -70,6 +71,9 @@ export function Account() {
                         leftSection={<IconUser size={16} />}
                     >
                         Your page
+                    </Menu.Item>
+                    <Menu.Item component={Link} href="/prudle" leftSection={<IconPuzzle size={16} />}>
+                        Prudle
                     </Menu.Item>
                     <Menu.Item component={Link} href="/settings" leftSection={<IconAdjustments size={16} />}>
                         Settings

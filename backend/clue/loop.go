@@ -28,6 +28,9 @@ type Loop struct {
 	Ranker Ranker
 	Now    func() time.Time
 	Pause  time.Duration // between requests
+	// AfterPass runs after each pass that ranked something (serve builds
+	// practice rounds then, from the nights just ranked).
+	AfterPass func()
 }
 
 // Result is what a pass did.
@@ -151,6 +154,9 @@ func (l *Loop) Run(ctx context.Context, kick <-chan struct{}) {
 			slog.Error("clue ranking", "error", err, "ranked", res.Ranked, "failed", res.Failed)
 		} else if res.Ranked+res.Failed > 0 {
 			slog.Info("clue ranking", "ranked", res.Ranked, "failed", res.Failed)
+		}
+		if res.Ranked+res.Failed > 0 && l.AfterPass != nil {
+			l.AfterPass()
 		}
 		select {
 		case <-ctx.Done():

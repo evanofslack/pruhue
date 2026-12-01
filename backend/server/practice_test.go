@@ -8,17 +8,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evanofslack/pruhue/config"
 	"github.com/evanofslack/pruhue/prudle"
 	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 const pastURL = "https://www.prudentialcenter.com/experiences/events/2026-lighting/"
 
-// practiced is seeded with past nights to deal: three of one color, three of
-// two, one of three, and Read to a Child, which December lists.
+// practiced is seeded with ten past March nights (two rounds once built),
+// Read to a Child among them, which December lists. Rounds are built.
 func practiced(t *testing.T) *Server {
 	t.Helper()
 	s := seeded(t)
+	addPast(t, s)
+	if err := s.BuildPractice(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func addPast(t *testing.T, s *Server) {
+	t.Helper()
 	n := func(d schedule.Date, cause string, colors ...schedule.ColorKey) schedule.Lighting {
 		return schedule.Lighting{Date: d, Cause: cause, Colors: colors, Kind: schedule.Classify(cause),
 			Program: schedule.ProgramRegular, Scheduled: true, SourceURL: pastURL}
@@ -29,13 +40,86 @@ func practiced(t *testing.T) *Server {
 		n("2026-03-03", "Charlie Garden Trust", schedule.Green),
 		n("2026-03-04", "Delta Dance Theater", schedule.Red, schedule.White),
 		n("2026-03-05", "Echo Music School", schedule.Blue, schedule.Gold),
-		n("2026-03-08", "Golf Sailing Center", schedule.Green, schedule.Gold),
 		n("2026-03-06", "Foxtrot Food Pantry", schedule.Red, schedule.White, schedule.Blue),
 		n("2026-03-07", "Read to a Child", schedule.Orange),
+		n("2026-03-08", "Golf Sailing Center", schedule.Green, schedule.Gold),
+		n("2026-03-09", "Hotel Hope Shelter", schedule.Purple),
+		n("2026-03-10", "India Ink Press", schedule.Teal),
 	}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	return s
+}
+
+func cards(t *testing.T, s *Server, token string) []PracticeRoundCard {
+	t.Helper()
+	return decodeAs[PracticeRounds](t, call(t, s, "GET", "/api/v1/prudle/practice/rounds", "", token).Body.Bytes()).Rounds
+}
+
+func TestPracticeBuild(t *testing.T) {
+	s := practiced(t)
+	if err := s.BuildPractice(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	cs := cards(t, s, "")
+	if len(cs) != 2 {
+		t.Fatalf("cards = %+v", cs)
+	}
+	one, _ := practiceRound(t, s, 1)
+	two, _ := practiceRound(t, s, 2)
+	if len(one.Nights) != 5 || one.Nights[0].Date != "2026-03-01" || one.Nights[4].Date != "2026-03-05" {
+		t.Errorf("round 1 = %+v", one)
+	}
+	// Read to a Child rests until January: round 2 plays as four
+	if len(two.Nights) != 4 || slices.ContainsFunc(two.Nights, func(n PracticeNight) bool { return n.Date == "2026-03-07" }) {
+		t.Errorf("round 2 = %+v", two)
+	}
+	_, mom := person(t, s, "Mom", false)
+	if _, code := playPractice(t, s, mom, 2, PracticeNight{Slot: 1, Date: "2026-03-07"}, nil, true); code != 404 {
+		t.Errorf("a resting night = %d", code)
+	}
+	// a second listed cause: the whole round rests
+	if _, err := s.store.ApplyPage(t.Context(), "https://example.com/more", 2026, []schedule.Lighting{{
+		Date: "2026-12-20", Cause: "Golf Sailing Center", Colors: []schedule.ColorKey{"purple"}, Kind: schedule.KindCivic,
+		Program: schedule.ProgramNights, Scheduled: true, SourceURL: "https://example.com/more",
+	}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, code := practiceRound(t, s, 2); code != 404 || len(cards(t, s, "")) != 1 {
+		t.Errorf("round 2 should rest, %d", code)
+	}
+	// January: nothing rests, and last December's nights make a round
+	s.now = func() time.Time { return time.Date(2027, 1, 2, 19, 0, 0, 0, schedule.Boston) }
+	if two, _ := practiceRound(t, s, 2); len(two.Nights) != 5 {
+		t.Errorf("round 2 in January = %+v", two)
+	}
+	if err := s.BuildPractice(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if three, _ := practiceRound(t, s, 3); len(three.Nights) != 5 || three.Nights[0].Date != "2026-12-10" {
+		t.Errorf("round 3 = %+v", three)
+	}
+}
+
+func TestPracticeBuildWaitsForClues(t *testing.T) {
+	s := seededWith(t, func(c *config.Config) { c.LLMAPIKey, c.LLMModel = "k", "m" })
+	addPast(t, s)
+	if err := s.BuildPractice(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if cs := cards(t, s, ""); len(cs) != 0 {
+		t.Fatalf("built before any ranking: %+v", cs)
+	}
+	for _, d := range []schedule.Date{"2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-08"} {
+		if err := s.store.SaveClueRanking(t.Context(), store.ClueRanking{Date: d, Cause: "x", Model: "m", CreatedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.BuildPractice(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if cs := cards(t, s, ""); len(cs) != 1 || cs[0].From != "2026-03-01" {
+		t.Errorf("cards = %+v", cs)
+	}
 }
 
 func practiceRound(t *testing.T, s *Server, round int) (PracticeRound, int) {
@@ -59,8 +143,8 @@ func playPractice(t *testing.T, s *Server, token string, round int, n PracticeNi
 
 func TestPracticeRounds(t *testing.T) {
 	s := practiced(t)
-	if _, code := practiceRound(t, s, 2); code != http.StatusNotFound {
-		t.Errorf("round 2 before 1 = %d", code)
+	if _, code := practiceRound(t, s, 9); code != http.StatusNotFound {
+		t.Errorf("round 9 = %d", code)
 	}
 	if _, code := practiceRound(t, s, 0); code != http.StatusBadRequest {
 		t.Errorf("round 0 = %d", code)
@@ -69,27 +153,10 @@ func TestPracticeRounds(t *testing.T) {
 	if code != 200 || len(one.Nights) != 5 {
 		t.Fatalf("round 1 = %d %+v", code, one)
 	}
-	var sizes []int
 	for i, n := range one.Nights {
-		sizes = append(sizes, len(n.Colors))
 		if n.Slot != i || n.Cause == "" || n.Worth != prudle.Tier(n.Tier).Worth() {
 			t.Errorf("night = %+v", n)
 		}
-		if n.Cause == "Read to a Child" {
-			t.Error("dealt a cause December lists")
-		}
-	}
-	if !slices.Equal(sizes, prudle.Ramp) {
-		t.Errorf("sizes = %v", sizes)
-	}
-	if again, _ := practiceRound(t, s, 1); !slices.EqualFunc(again.Nights, one.Nights, func(a, b PracticeNight) bool { return a.Date == b.Date }) {
-		t.Errorf("round 1 moved: %+v", again)
-	}
-	// round 2 deals the one-color night round 1 left
-	two, _ := practiceRound(t, s, 2)
-	used := map[schedule.Date]bool{one.Nights[0].Date: true, one.Nights[1].Date: true}
-	if used[two.Nights[0].Date] == used[two.Nights[1].Date] {
-		t.Errorf("round 2's one-color nights = %v %v", two.Nights[0].Date, two.Nights[1].Date)
 	}
 
 	_, mom := person(t, s, "Mom", false)
@@ -116,54 +183,43 @@ func TestPracticeRounds(t *testing.T) {
 		t.Errorf("signed out = %d", code)
 	}
 
-	sum, _ := playPractice(t, s, mom, 1, first, [][]schedule.ColorKey{first.Colors}, false)
-	if len(sum.Rounds) != 1 || sum.Next != 1 || len(sum.Rounds[0].Nights) != 1 || !sum.Rounds[0].Nights[0].CalledIt {
+	// any round can be played first
+	two, _ := practiceRound(t, s, 2)
+	sum, _ := playPractice(t, s, mom, 2, two.Nights[0], nil, true)
+	if sum.Next != 2 || sum.Left != 2 {
+		t.Errorf("started round 2 = %+v", sum)
+	}
+	sum, _ = playPractice(t, s, mom, 1, first, [][]schedule.ColorKey{first.Colors}, false)
+	if len(sum.Rounds) != 2 || sum.Rounds[1].Round != 1 || !sum.Rounds[1].Nights[0].CalledIt {
 		t.Fatalf("after one night = %+v", sum)
 	}
 	worth := first.Worth
-	if sum.Rounds[0].Points != worth+worth/5 || sum.Rounds[0].Rank != 0 {
-		t.Errorf("round so far = %+v", sum.Rounds[0])
+	if sum.Rounds[1].Points != worth+worth/5 || sum.Total != worth+worth/5 || len(sum.Rounds[1].Nights[0].Rows) != 1 {
+		t.Errorf("round so far = %+v", sum)
 	}
 	// the first result stands
-	sum, _ = playPractice(t, s, mom, 1, first, nil, true)
-	if sum.Rounds[0].Points != worth+worth/5 {
-		t.Errorf("replaced = %+v", sum.Rounds[0])
-	}
-
-	// December lists a dealt cause: the slot swaps to another night of its
-	// size, and Mom's game of the old one stands
-	swapped := one.Nights[2]
-	if _, err := s.store.ApplyPage(t.Context(), "https://example.com/more", 2026, []schedule.Lighting{{
-		Date: "2026-12-20", Cause: swapped.Cause, Colors: []schedule.ColorKey{"purple"}, Kind: schedule.KindCivic,
-		Program: schedule.ProgramNights, Scheduled: true, SourceURL: "https://example.com/more",
-	}}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	one, _ = practiceRound(t, s, 1)
-	if n := one.Nights[2]; n.Date == swapped.Date || len(n.Colors) != 2 || n.Cause == swapped.Cause {
-		t.Errorf("not swapped: %+v", n)
-	}
-	if _, code := playPractice(t, s, mom, 1, swapped, nil, true); code != 409 {
-		t.Errorf("the swapped-out night = %d", code)
+	if sum, _ = playPractice(t, s, mom, 1, first, nil, true); sum.Rounds[1].Points != worth+worth/5 {
+		t.Errorf("replaced = %+v", sum.Rounds[1])
 	}
 
 	// Mom and Dad finish round 1 (Mom peeks at the rest), Kid doesn't
 	for _, n := range one.Nights[1:] {
-		sum, _ = playPractice(t, s, mom, 1, n, nil, true)
+		playPractice(t, s, mom, 1, n, nil, true)
 	}
 	for _, n := range one.Nights {
 		playPractice(t, s, dad, 1, n, [][]schedule.ColorKey{n.Colors}, false)
 	}
 	playPractice(t, s, kid, 1, first, nil, true)
 	sum = decodeAs[PracticeSummary](t, call(t, s, "GET", "/api/v1/me/prudle/practice", "", mom).Body.Bytes())
-	if sum.Next != 2 || sum.Rounds[0].Rank != 2 || sum.Rounds[0].Players != 2 || len(sum.Rounds[0].Nights) != 5 {
+	if sum.Next != 2 || sum.Left != 1 || sum.Rounds[1].Rank != 2 || sum.Rounds[1].Players != 2 || !sum.Rounds[1].Done {
 		t.Errorf("Mom's rounds = %+v", sum)
 	}
-	if k := decodeAs[PracticeSummary](t, call(t, s, "GET", "/api/v1/me/prudle/practice", "", kid).Body.Bytes()); k.Next != 1 {
-		t.Errorf("Kid's next = %+v", k)
+	// the list: round 2 (started) first for Mom, finished round 1 last
+	if cs := cards(t, s, mom); cs[0].Round != 2 || cs[1].Round != 1 || cs[1].Finished != 2 || cs[1].Best < cs[1].Average {
+		t.Errorf("Mom's cards = %+v", cs)
 	}
 	res := decodeAs[PracticeResults](t, call(t, s, "GET", "/api/v1/prudle/practice/rounds/1/results", "", mom).Body.Bytes())
-	if res.Locked || len(res.Players) != 2 || res.Players[0].Name != "Dad" || res.Players[1].Points != sum.Rounds[0].Points {
+	if res.Locked || len(res.Players) != 2 || res.Players[0].Name != "Dad" || len(res.Players[0].Nights[0].Rows) == 0 {
 		t.Errorf("results = %+v", res)
 	}
 	if res := decodeAs[PracticeResults](t, call(t, s, "GET", "/api/v1/prudle/practice/rounds/1/results", "", kid).Body.Bytes()); !res.Locked || len(res.Players) != 0 {

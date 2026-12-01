@@ -61,3 +61,11 @@ export function bandsOf(keys: ColorKey[], palette: Map<ColorKey, Color> | undefi
 export function soft(c: string): string {
     return `color-mix(in oklab, ${c} var(--soften, 80%), var(--color-surface))`;
 }
+
+// swatch is a color as a css background: its soft color, or its bands side by
+// side for a striped one (rainbow).
+export function swatch(c: Color, palette: Map<ColorKey, Color>): string {
+    const bands = bandsOf([c.key], palette);
+    if (bands.length === 1) return soft(bands[0]);
+    return `linear-gradient(90deg, ${bands.map((b) => soft(b)).join(", ")})`;
+}

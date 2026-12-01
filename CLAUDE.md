@@ -117,7 +117,8 @@ ICS UIDs. Don't rename them without a migration.
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
   nights get a dot, a noted one links to `/night?d=…#note`). On a computer (`wide`, `lg:`) it's two columns under
   tonight: the week over the calendar on the left, Prudle, your nights and lately on the right (signed out, the
-  calendar takes the right). The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
+  week over the Prudle card on the left, the calendar on the right). The Prudle card (`PrudleCard`) is there all
+  year, right after This week on a phone. The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
   phone a game (`PrudleBoard scene`, tonight's December board and practice) shows only the top (`.scene-crop`,
   spire to setback) and opens to the whole scene when the game ends. On a computer it's
   about the window's height and sticky, so it stays in view beside long notes. In
@@ -125,8 +126,9 @@ ICS UIDs. Don't rename them without a migration.
   `/docs` (stock Swagger UI from `swagger-ui-dist`, copied to `public/swagger` by `npm run swagger` before
   dev/build; don't bundle swagger-ui through next, its OpenAPI 3.1 support breaks), `/emulator` (frame
   previews; only when `/meta` says `dev`, settings live in the url), `/claim?code=` (a frame's setup QR
-  lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
-  below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
+  lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (Prudle's page:
+  how to play, December's game and board in season, the rounds of past nights, your record; "Prudle" in the account
+  menu), `/prudle/play?r=` (a practice round, below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
   cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, in two sections, Sightings (the stats and
   nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
@@ -231,7 +233,9 @@ ICS UIDs. Don't rename them without a migration.
 - Prudle (December only): each night, guess tonight's colors with its cause as the clue. Only tonight is
   playable. A guess is a whole set (at most 3) and wins only when it is the answer exactly; each color comes back on,
   close (same family) or off; colors found on ride along in the next guess; the count is never shown, only "more
-  than"/"fewer than" each guess (`countText`), and a number once a guess was that size; 6 guesses. Rules in
+  than"/"fewer than" each guess (`countText`), and a number once a guess was that size; 6 guesses. Every mark is a
+  lamp in the color guessed (`components/Lamp.tsx`: lit, half lit, a ring), a guess a row of them best first; others'
+  rows come with their colors only once the night is open to you, and the share text is colorless ●◐○. Rules in
   `backend/prudle` (pure; `testdata/games.json` pins them; the server grades every guess, `web/lib/prudle.ts` only
   draws the board and checks a guess before sending). Scoring (`backend/prudle/score.go`, mirrored by `score()` in
   `lib/prudle.ts`): a night is Easy/Medium/Hard (10/20/30) by its par (wrong colors guessing in a fixed order until
@@ -253,20 +257,28 @@ ICS UIDs. Don't rename them without a migration.
   of the board plus you from `components/Standings.tsx`) are `components/PrudleGame.tsx`; `/leaderboard` is a
   ranked list on a phone (tap for a person's nights), people × nights at `lg:`. e2e `prudle.mjs` runs on a second server on :8097 with `DEV_NOW` (only with
   `DEV=1`) set to Dec 10, 2026.
-- Practice Prudle (`/prudle`, `server/practice.go`, `backend/prudle/practice.go`): rounds of five past nights
-  ramped by size (`Ramp`: 1, 1, 2, 2, 3 colors), from the last year (not December), minus any cause this December
-  lists (`SameCause`, loose: typos, "/ Save the Harbor"). The server deals a round the first time anyone asks for it
-  (`GET /prudle/practice/rounds/{n}`, open to all, only the round after the last dealt; `practice_rounds`), fresh
-  nights first, and keeps its dates, answers and tiers, so a round is the same for everyone; a slot whose cause
-  December lists later is swapped for another of its size when the round is next asked for. Everyone plays from
-  Round 1 up. The browser grades with `guess()` and scores with `score()` (`lib/prudle.ts`, Go's `Guess`/`Score`);
-  Show me is 0, there's no Skip. Signed in, a finished night is `PUT /me/prudle/practice/{n}/{slot}` whole (the
-  server replays it, first result stands, `practice_games`); `GET /me/prudle/practice` is your rounds and `next`;
-  "Your rounds" opens to `…/rounds/{n}/results` (locked until you've finished it). Signed out, rounds live in
-  localStorage (`lib/practice.ts`, also the game in progress) and are sent on sign-in. The home page's
-  `PracticeCard` (outside December; above Your nights signed in, under This week signed out) shows the game as
-  three marked swatches (`MarkedSwatch`) with a tilted "Play now!" sticker (`.sticker`, the `pop` token, the one
-  loud color). Tonight's December board is the same big scene. e2e `practice.mjs`.
+- Practice Prudle (`/prudle`, `server/practice.go`, `backend/prudle/practice.go`): rounds of past nights, built
+  ahead (`BuildPractice`: at startup, after each scrape and after each clue pass) and only ever added to: every past
+  night with a cause and 1–3 colors (`Pool`: past Decembers in, the current one once it's over), five at a time in
+  date order (`Build`; fewer left wait), numbered as added (`practice_rounds`, a night in one round ever), keeping
+  dates, answers and tiers. With a clue ranker it builds only up to the first night not yet ranked, so a tier is set
+  from clue par. A night whose cause the coming December lists (`SameCause`, loose: typos, "/ Save the Harbor") rests
+  until January (`Resting`, worked out on each read): its round plays as four; two resting and the round is hidden.
+  Any round can be played. `GET /prudle/practice/rounds` (open to all) is every round that plays now as a card
+  (dates, tiers, points possible, the average and best of the people you can see; signed in, yours), started rounds
+  first, then unplayed easiest first, then finished; `GET …/rounds/{n}` is one with its answers. The browser grades
+  with `guess()` and scores with `score()` (`lib/prudle.ts`, Go's `Guess`/`Score`); Show me is 0, there's no Skip.
+  Signed in, a finished night is `PUT /me/prudle/practice/{n}/{slot}` whole (the server replays it, first result
+  stands, `practice_games`; a game of a night that later rests still counts); `GET /me/prudle/practice` is your
+  rounds, `next` (the list's first you haven't finished), `left` and `total`. A round's results
+  (`…/rounds/{n}/results`, everyone's guesses as lamps) are locked until you've played every night it shows. Signed
+  out, rounds live in localStorage (`lib/practice.ts`, also the game in progress) and are sent on sign-in. The home
+  page's `PrudleCard` (`PrudleGame.tsx`, all year) has a status line (December: wins and streak; else rounds to play
+  or your practice points), in December how everyone did tonight once you've played and the top of the board, then
+  Learn more (`/prudle`) and Play past nights (`next`, or the list's first unplayed signed out). One tilted "Play
+  now!" sticker per screen (`.sticker`, the `pop` token, the one loud color) sits on the way into the next round:
+  Play past nights, the hub's top round, Next round; it's hidden in December while tonight's game is unplayed (the
+  board comes first). Tonight's December board is the same big scene. e2e `practice.mjs`.
 - Frame setup: an unclaimed frame's bundle is the welcome screen (`setup`, tonight + 6) plus `wifi`; a
   claimed one adds `wifi` (empty date) to its views. A frame gets an owner by its code on `/claim`
   (signed in; signed out it offers sign in or `/join`), or from an admin: `PUT /admin/devices/{id}/owner`

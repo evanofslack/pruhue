@@ -1,10 +1,10 @@
-// Practice Prudle (/prudle) on a phone. Signed out: the home card says what
-// the game is and leads to Round 1, five past nights ramped by size (1, 1, 2,
-// 2, 3 colors), never a December 2026 cause. A right first guess is Called it;
-// Show me is 0; six wrong guesses lose. The round ends on its total, the same
-// five nights for anyone else, kept over a reload. Signing in sends the round
-// to the server: "Your rounds" lists it and the next round is Round 2. The
-// December server has no practice card.
+// Practice Prudle on a phone. Signed out: the home card says what the game is
+// and leads to /prudle: how to play, then rounds built ahead (4 or 5 past nights
+// in date order, never a December 2026 cause), the easiest unplayed on top with
+// the sticker. A right first guess is Called it; Show me is 0; six wrong guesses
+// lose. The round ends on its total, the same nights for anyone else, kept over
+// a reload. Signing in sends the round to the server: its card has your total
+// and the round shows everyone's guesses. The December server has no practice card.
 import { URL, btn, check, finish, launch, open, shot, sideways, views } from "./lib.mjs";
 
 const DECEMBER = process.env.PRUDLE_URL || "http://localhost:8097";
@@ -20,7 +20,7 @@ const december = (await get("/lightings?from=2026-12-01&to=2026-12-31&fill=false
 );
 const board = "p:has-text('Practice ·')";
 
-// the night on the board: "Practice · Round 1 · Night 2 of 5 · March 14, 2026"
+// the night on the board: "Practice · Mar 1 – 5, 2026 · Night 2 of 5 · March 2, 2026"
 async function dealt() {
     const head = await p.locator(board).first().textContent();
     const parts = head.split("·").map((s) => s.trim());
@@ -37,42 +37,64 @@ async function next(button) {
     return dealt();
 }
 const points = async () => p.locator("[aria-label=Points]").textContent();
+// roundCard waits for a round's card on /prudle, showing more until it's there
+async function roundCard(r) {
+    const link = p.locator(`#rounds a[href='/prudle/play?r=${r}']`);
+    await p.waitForSelector("#rounds a[href^='/prudle/play']");
+    while (!(await link.count()) && (await p.locator(btn("Show more")).count())) await p.click(btn("Show more"));
+    return link;
+}
 
 // home: Prudle, what it is, Play now!
 await p.goto(URL);
 await p.waitForSelector("#week");
-const card = p.locator("a[href='/prudle']");
+const card = p.locator("section[aria-label=Prudle]");
+await card.locator("a[href^='/prudle/play']").waitFor();
 check("home has the Prudle card outside December", await card.isVisible());
-check("the card says what the game is", (await card.textContent()).includes("Guess the tower"));
-check("the card says Play now!", await card.locator("text=Play now!").isVisible());
+check("the card says what the game is", (await card.textContent()).includes("31 Nights of Light"));
+check("the card doesn't count the rounds", !/rounds (to play|left)/.test(await card.textContent()), await card.textContent());
+check("the card wears Play now!", await card.locator("text=Play now!").isVisible());
+const firstRound = await card.locator("a[href^='/prudle/play']").getAttribute("href");
 await shot(p, "practice-card");
 
-// Round 1, night 1: one color; the right guess first time is Called it
-await card.click();
-await p.waitForSelector(board);
+// the Prudle page: how to play, then the rounds, the easiest unplayed on top with the sticker
+await card.locator("text=Learn more").click();
+await p.waitForSelector("#rounds a[href^='/prudle/play']");
 check("practice has no sideways scroll", !(await sideways(p)));
-const nights = [await dealt()];
-check("round 1, night 1 of 5", nights[0].head.includes("Round 1 · Night 1 of 5"), nights[0].head);
+check("how to play is shown", await p.locator("section[aria-label='How to play']").isVisible());
+const rounds = (await get("/prudle/practice/rounds")).rounds;
+check("rounds are built ahead", rounds.length >= 2, String(rounds.length));
 check(
-    "a past night, not in December",
-    nights[0].date < tonight && nights[0].date.slice(5, 7) !== "12",
-    nights[0].date,
+    "rounds are 4 or 5 nights in date order",
+    rounds.every((r) => (r.nights.length === 4 || r.nights.length === 5) && r.nights.every((n, i, a) => !i || a[i - 1].date < n.date)),
 );
+const easiest = Math.min(...rounds.map((r) => r.possible));
+const top = p.locator("#rounds a[href^='/prudle/play']").first();
+const pick = Number((await top.getAttribute("href")).split("r=")[1]);
+check("the top round is the easiest", rounds.find((r) => r.round === pick).possible === easiest, String(pick));
+check("the top round wears the sticker", await top.locator("text=Play now!").isVisible());
+check("the home card plays the same round", firstRound === `/prudle/play?r=${pick}`, firstRound);
+await shot(p, "practice-hub");
+
+// play it: night 1, the right guess first time is Called it
+await top.click();
+await p.waitForSelector(board);
+const round = await (await p.request.get(`${URL}/api/v1/prudle/practice/rounds/${pick}`)).json();
+const count = round.nights.length;
+const nights = [await dealt()];
+check(`night 1 of ${count}`, nights[0].head.includes(`Night 1 of ${count}`), nights[0].head);
+check("a past night", nights[0].date < tonight, nights[0].date);
 check("no skipping inside a round", (await p.locator(btn("Skip")).count()) === 0);
 await shot(p, "practice-board");
 for (const k of nights[0].colors) await p.click(`button[aria-label="${label(k)}"]`);
-await p.click(btn("Guess 1 color"));
+await p.click("button:has-text('Guess')");
 await p.waitForSelector("text=★ Called it");
 check("right first time is Called it", (await points()).includes("★ Called it"), await points());
 await shot(p, "practice-won");
 
 // night 2: Show me is 0
 nights.push(await next("Next night"));
-check(
-    "night 2 of 5",
-    nights[1].head.includes("Night 2 of 5") && nights[1].date !== nights[0].date,
-    nights[1].head,
-);
+check(`night 2 of ${count}`, nights[1].head.includes(`Night 2 of ${count}`) && nights[1].date !== nights[0].date, nights[1].head);
 await p.click("text=Show me");
 await p.waitForSelector("p:text-is('Peeked')");
 check("show me is 0", /Peeked\s*−(10|20|30)\s*Points\s*0$/.test(await points()), await points());
@@ -87,56 +109,50 @@ for (let i = 0; i < 6; i++) {
 }
 await p.waitForSelector("text=Out of guesses");
 const shown = await p.locator("ul li").allTextContents();
-check(
-    "losing shows the colors",
-    nights[2].colors.every((k) => shown.some((t) => t.includes(label(k)))),
-    shown.join("|"),
-);
+check("losing shows the colors", nights[2].colors.every((k) => shown.some((t) => t.includes(label(k)))), shown.join("|"));
+check("the guesses are lamps", (await p.locator("[aria-label=Guesses] [role=img]").count()) === 6);
 await shot(p, "practice-lost");
 
-// nights 4 and 5, then the round's total
-for (let i = 3; i < 5; i++) {
+// the rest, then the round's total
+for (let i = 3; i < count; i++) {
     nights.push(await next("Next night"));
     await p.click("text=Show me");
     await p.waitForSelector("p:text-is('Peeked')");
 }
 check(
-    "the nights ramp 1, 1, 2, 2, 3",
-    nights.map((n) => n.colors.length).join() === "1,1,2,2,3",
-    nights.map((n) => n.colors.length).join(),
-);
-check(
-    "no dealt night is a December cause",
+    "no night is a December cause",
     !nights.some((n) => december.includes(n.cause.toLowerCase())),
     nights.map((n) => n.cause).join(" | "),
 );
 await p.click(btn("See the round"));
-await p.waitForSelector("text=Round 1 done");
+await p.waitForSelector("text=done");
 const done = await p.locator("[aria-label='Round done']").textContent();
 const total = done.match(/(\d+) of (\d+)/);
-check(
-    "the round ends on its total",
-    total && Number(total[1]) > 0 && Number(total[1]) <= Number(total[2]),
-    done,
-);
+check("the round ends on its total", total && Number(total[1]) > 0 && Number(total[1]) <= Number(total[2]), done);
+check("the next round wears the sticker", await p.locator("[aria-label='Round done'] >> text=Play now!").isVisible());
 await shot(p, "practice-round");
 
-// anyone else gets the same five nights
+// anyone else gets the same nights
 const other = await open(browser, views.phone);
-const theirs = await (await other.request.get(`${URL}/api/v1/prudle/practice/rounds/1`)).json();
+const theirs = await (await other.request.get(`${URL}/api/v1/prudle/practice/rounds/${pick}`)).json();
 check(
-    "round 1 is the same for everyone",
+    "a round is the same for everyone",
     theirs.nights.map((n) => n.date).join() === nights.map((n) => n.date).join(),
     JSON.stringify(theirs.nights.map((n) => n.date)),
 );
 
-// kept over a reload
+// kept over a reload, and the hub knows it's played
 await p.reload();
-await p.waitForSelector("text=Round 1 done");
+await p.waitForSelector("[aria-label='Round done']");
 check("the round is kept", true);
+await p.goto(`${URL}/prudle`);
+await p.waitForSelector("#rounds a[href^='/prudle/play']");
+check("the list shows a few rounds at a time", (await p.locator("#rounds a[href^='/prudle/play']").count()) < rounds.length);
+check("the hub marks it played", (await (await roundCard(pick)).textContent()).includes("Played"));
+check("how to play stays shown once you've played", await p.locator("section[aria-label='How to play']").isVisible());
 check("no console errors", p.errors.length === 0, p.errors.join(" | "));
 
-// signing in sends the round: Your rounds lists it, and Round 2 is next
+// signing in sends the round: its card has your total, and it shows everyone
 const cdp = await p.context().newCDPSession(p);
 await cdp.send("WebAuthn.enable");
 await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -155,38 +171,41 @@ await p.fill("input[autocomplete=given-name]", "Practicer");
 await p.click(btn("Create passkey"));
 await p.waitForSelector("[aria-label=Account]");
 await p.goto(`${URL}/prudle`);
-await p.waitForSelector("[aria-label='Your rounds'] >> text=Round 1");
-check(
-    "signed in, your rounds list round 1",
-    (await p.locator("[aria-label='Your rounds']").textContent()).includes(`${total[1]} of ${total[2]}`),
-);
-await p.waitForSelector(board);
-check(
-    "signed in, round 2 is next",
-    (await p.locator(board).first().textContent()).includes("Round 2 · Night 1 of 5"),
-);
-await p.click("[aria-label='Your rounds'] button");
-await p.waitForSelector("[aria-label='Your rounds'] >> text=You");
-check("a round opens to everyone's nights", true);
-await shot(p, "practice-your-rounds");
+await p.waitForSelector("[aria-label='Your Prudle record']");
+const mineCard = await roundCard(pick);
+await mineCard.locator("text=You:").waitFor();
+check("signed in, the round has your total", (await mineCard.textContent()).includes(`You: ${total[1]} of ${total[2]}`));
+check("signed in, your record", await p.locator("[aria-label='Your Prudle record'] >> text=Rounds played").isVisible());
+await p.goto(`${URL}/prudle/play?r=${pick}`);
+await p.waitForSelector("[aria-label=Everyone] >> text=You");
+check("a finished round shows everyone's guesses", (await p.locator("[aria-label=Everyone] [role=img]").count()) > 0);
+await shot(p, "practice-everyone");
 
-// signed in, the card comes before Your nights
+// signed in: Prudle in the menu, and the card comes before Your nights with your points
+await p.click("[aria-label=Account]");
+const menuPrudle = await p.locator("[role=menuitem]:has-text('Prudle')").waitFor({ timeout: 5000 }).then(() => true, () => false);
+check("the menu has Prudle", menuPrudle);
+await p.keyboard.press("Escape");
 await p.goto(URL);
 await p.waitForSelector("#nights");
-await p.waitForSelector("a[href='/prudle']");
+await p.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
 check(
     "signed in, the card comes before Your nights",
-    await p.evaluate(() =>
-        document.querySelector("#nights")?.previousElementSibling?.matches("a[href='/prudle']"),
-    ),
+    await p.evaluate(() => document.querySelector("#nights")?.previousElementSibling?.matches("section[aria-label=Prudle]")),
 );
+const pts = await p
+    .locator(`section[aria-label=Prudle] >> text=${total[1]} practice points`)
+    .waitFor({ timeout: 5000 })
+    .then(() => true, () => false);
+check("signed in, the card has your practice points", pts, await p.locator("section[aria-label=Prudle]").textContent());
 await shot(p, "practice-card-signed-in");
 
-// December has the real game: no practice card
+// December: the card is still there, past nights and all
 const dec = await open(browser, views.phone, process.env.DECEMBER_NOW);
 await dec.goto(DECEMBER);
 await dec.waitForSelector("#week");
-check("no practice card in December", (await dec.locator("a[href='/prudle']").count()) === 0);
+await dec.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
+check("in December the card still plays past nights", true);
 
 await browser.close();
 finish();

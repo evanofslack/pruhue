@@ -44,10 +44,9 @@ export const CLOSE: ColorKey[][] = [
 // GRID is the swatch layout: the families in rows, the loners last.
 export const GRID: ColorKey[][] = [...CLOSE, ["black", "rainbow"]];
 
-// GLYPH is each mark by its shape: correct, close, wrong. Shape, not tint,
-// carries it (the marks sit on colored swatches, and some players are
-// colorblind). Safe to share: it says nothing about which colors.
-export const GLYPH: Record<Mark, string> = { hit: "✓", close: "~", miss: "✗" };
+// GLYPH is each mark as the lamps draw it: lit, half lit, a ring. Safe to
+// share: it says nothing about which colors.
+export const GLYPH: Record<Mark, string> = { hit: "●", close: "◐", miss: "○" };
 
 const MARK_ORDER: Mark[] = ["hit", "close", "miss"];
 
@@ -102,7 +101,7 @@ export function known(turns: Turn[], maxPicks: number): number | undefined {
 // "Colors: 2 ✓" once it's narrowed to one.
 export function countText(turns: Turn[], maxPicks: number): string {
     const [lo, hi] = countRange(turns, maxPicks);
-    if (lo === hi) return `Colors: ${lo} ${GLYPH.hit}`;
+    if (lo === hi) return `Colors: ${lo} ✓`;
     return `Colors: ${lo} ${hi === lo + 1 ? "or" : "to"} ${hi}`;
 }
 

@@ -29,6 +29,17 @@ func TestVisibilityRoutes(t *testing.T) {
 	call(t, s, "POST", "/api/v1/me/prudle/"+night+"/pass", `{}`, mom)
 	call(t, s, "POST", "/api/v1/me/prudle/"+night+"/pass", `{}`, ann)
 	call(t, s, "POST", "/api/v1/me/prudle/"+night+"/pass", `{}`, boss)
+	// and all three finish practice round 1
+	addPast(t, s)
+	if err := s.BuildPractice(ctx); err != nil {
+		t.Fatal(err)
+	}
+	round, _ := practiceRound(t, s, 1)
+	for _, token := range []string{mom, ann, boss} {
+		for _, n := range round.Nights {
+			playPractice(t, s, token, 1, n, nil, true)
+		}
+	}
 	annPhoto := decodeAs[NightSightings](t, call(t, s, "GET", "/api/v1/sightings/"+night, "", ann).Body.Bytes())
 	if len(annPhoto.Sightings) != 1 || annPhoto.Sightings[0].Photo == nil {
 		t.Fatalf("ann's own night = %+v", annPhoto)
@@ -49,6 +60,14 @@ func TestVisibilityRoutes(t *testing.T) {
 		}
 		for _, x := range decodeAs[PrudleNight](t, call(t, s, "GET", "/api/v1/prudle/"+night, "", token).Body.Bytes()).Players {
 			out["prudle"] = append(out["prudle"], x.Name)
+		}
+		for _, x := range decodeAs[PracticeResults](t, call(t, s, "GET", "/api/v1/prudle/practice/rounds/1/results", "", token).Body.Bytes()).Players {
+			out["practice"] = append(out["practice"], x.Name)
+		}
+		for _, c := range cards(t, s, token) {
+			if c.Round == 1 {
+				out["finished"] = []string{strconv.Itoa(c.Finished)}
+			}
 		}
 		for _, x := range leaderboard(t, s, token).People {
 			out["board"] = append(out["board"], x.Name)
@@ -73,6 +92,11 @@ func TestVisibilityRoutes(t *testing.T) {
 			if fmt.Sprint(got[route]) != fmt.Sprint(want[route]) {
 				t.Errorf("%s, %s on %s = %v, want %v", when, who, route, got[route], want[route])
 			}
+		}
+		// practice shows the same people as a December night's games
+		if fmt.Sprint(got["practice"]) != fmt.Sprint(want["prudle"]) ||
+			fmt.Sprint(got["finished"]) != fmt.Sprint([]string{strconv.Itoa(len(want["prudle"]))}) {
+			t.Errorf("%s, %s on practice = %v (%v finished), want %v", when, who, got["practice"], got["finished"], want["prudle"])
 		}
 	}
 	// Boss (a family admin) played Prudle, so shows on its boards

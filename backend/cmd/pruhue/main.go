@@ -138,6 +138,26 @@ func serve(ctx context.Context) error {
 	}
 
 	s := server.New(cfg, st)
+	// practice rounds: built now, and after each scrape and clue pass
+	build := make(chan struct{}, 1)
+	buildPractice := func() {
+		select {
+		case build <- struct{}{}:
+		default:
+		}
+	}
+	go func() {
+		for {
+			if err := s.BuildPractice(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("practice rounds", "error", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-build:
+			}
+		}
+	}()
 	// Prudle's clue ranker: a pass now and after each scrape
 	kick := make(chan struct{}, 1)
 	afterRun := func() {
@@ -145,10 +165,13 @@ func serve(ctx context.Context) error {
 		case kick <- struct{}{}:
 		default:
 		}
+		buildPractice()
 	}
 	if cfg.LLMEnabled() {
 		slog.Info("clue ranker on", "model", cfg.LLMModel, "endpoint", cfg.LLMEndpoint)
-		go clueLoop(cfg, st).Run(ctx, kick)
+		loop := clueLoop(cfg, st)
+		loop.AfterPass = buildPractice
+		go loop.Run(ctx, kick)
 	}
 	if cfg.ScrapeEnabled {
 		sc := scrape.New(st)
