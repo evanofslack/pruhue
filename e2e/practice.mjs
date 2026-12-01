@@ -57,11 +57,11 @@ check("the card wears Play now!", await card.locator("text=Play now!").isVisible
 const firstRound = await card.locator("a[href^='/prudle/play']").getAttribute("href");
 await shot(p, "practice-card");
 
-// the Prudle page: how to play open, then the rounds, the easiest unplayed on top with the sticker
+// the Prudle page: how to play, then the rounds, the easiest unplayed on top with the sticker
 await card.locator("text=Learn more").click();
 await p.waitForSelector("#rounds a[href^='/prudle/play']");
 check("practice has no sideways scroll", !(await sideways(p)));
-check("how to play is open before you've played", await p.locator("details[open] >> text=How to play").isVisible());
+check("how to play is shown", await p.locator("section[aria-label='How to play']").isVisible());
 const rounds = (await get("/prudle/practice/rounds")).rounds;
 check("rounds are built ahead", rounds.length >= 2, String(rounds.length));
 check(
@@ -149,7 +149,7 @@ await p.goto(`${URL}/prudle`);
 await p.waitForSelector("#rounds a[href^='/prudle/play']");
 check("the list shows a few rounds at a time", (await p.locator("#rounds a[href^='/prudle/play']").count()) < rounds.length);
 check("the hub marks it played", (await (await roundCard(pick)).textContent()).includes("Played"));
-check("how to play is closed once you've played", (await p.locator("details[open]").count()) === 0);
+check("how to play stays shown once you've played", await p.locator("section[aria-label='How to play']").isVisible());
 check("no console errors", p.errors.length === 0, p.errors.join(" | "));
 
 // signing in sends the round: its card has your total, and it shows everyone

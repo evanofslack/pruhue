@@ -30,8 +30,6 @@ export default function PrudlePage() {
     // signed in, after this browser's games are sent, so your counts are current
     const cards = useApi<PracticeRounds>(me === null || mine.data ? "/prudle/practice/rounds" : null);
     const n = (c: PracticeRoundCard) => played(c, saved, !!me);
-    const hasPlayed =
-        !!summary?.games.length || !!mine.data?.rounds.length || Object.keys(saved?.games ?? {}).length > 0;
     // in December, tonight's unplayed board is the one thing to do
     const tonightFirst = !!summary?.season && summary.playable && !summary.done;
     return (
@@ -46,7 +44,7 @@ export default function PrudlePage() {
                             Practice on past nights all year.
                         </p>
                     </header>
-                    {saved && <HowToPlay open={!hasPlayed} />}
+                    <HowToPlay />
                     {tonight && inSeason(tonight) && <December />}
                     {me && mine.data && (
                         <YourPrudle
@@ -80,7 +78,7 @@ export default function PrudlePage() {
 
 // HowToPlay says what you're doing, the rules, what the lamps mean, then
 // shows a short game: a cause, two guesses with a note each, and the crown
-// they lit. Open until you've played.
+// they lit. Always open.
 const EXAMPLE = {
     cause: "Opening Day at Fenway",
     date: "2026-03-26",
@@ -93,73 +91,72 @@ const EXAMPLE_GUESSES: ColorKey[][] = [
 const EXAMPLE_NOTES = ["Pink is close, blue is out.", "Red and white, solved!"];
 
 const MEANS: { mark: Mark; words: string }[] = [
-    { mark: "hit", words: "In the colors" },
-    { mark: "close", words: "Close, same family like pink for red" },
-    { mark: "miss", words: "Not in it" },
+    { mark: "hit", words: "Correct, in the colors" },
+    { mark: "close", words: "Close, same family (like pink instead of red)" },
+    { mark: "miss", words: "Wrong" },
 ];
 
-function HowToPlay({ open }: { open: boolean }) {
+function HowToPlay() {
     const palette = usePalette();
     const game = replay(EXAMPLE.answer, EXAMPLE_GUESSES);
     return (
-        <details open={open} className="rounded-xl bg-panel">
-            <summary className="flex min-h-14 cursor-pointer items-center px-4 text-xl font-bold">
-                How to play
-            </summary>
-            <div className="flex flex-col gap-6 px-4 pb-5 text-lg">
-                <ul className="flex list-disc flex-col gap-1 pl-6">
-                    <li>A night has 1 to 3 colors.</li>
-                    <li>Guess the exact set to win.</li>
-                    <li>6 guesses, each says if there are more or fewer colors.</li>
-                </ul>
-                <div className="flex flex-col gap-2">
-                    <h3 className="font-bold">What the lamps mean</h3>
-                    {palette && (
-                        <ul className="flex flex-col gap-2">
-                            {MEANS.map(({ mark, words }) => (
-                                <li key={mark} className="flex items-center gap-3">
-                                    <ColorLamp pick={{ key: "red", mark }} palette={palette} size={24} />
-                                    {words}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-                <div className="flex flex-col gap-3">
-                    <h3 className="font-bold">An example</h3>
-                    <div className="flex items-start gap-5">
-                        <Tower
-                            bands={bandsOf(EXAMPLE.answer, palette)}
-                            night={EXAMPLE.date}
-                            className="block h-44 w-[111px] shrink-0 rounded-lg"
-                            title="The tower lit for the example"
-                        />
-                        <div className="flex min-w-0 flex-col gap-3">
-                            <p>
-                                <span className="text-muted">The cause:</span>{" "}
-                                <span className="font-bold">{EXAMPLE.cause}</span>
-                            </p>
-                            {palette && (
-                                <ol className="flex flex-col gap-3">
-                                    {game.turns.map((t, i) => (
-                                        <li key={i} className="flex flex-col items-start gap-1">
-                                            <span className="text-base text-muted">Guess {i + 1}</span>
-                                            <LampRow
-                                                turn={t}
-                                                palette={palette}
-                                                win={i === game.turns.length - 1}
-                                                label={`Guess ${i + 1}`}
-                                            />
-                                            <span className="text-base">{EXAMPLE_NOTES[i]}</span>
-                                        </li>
-                                    ))}
-                                </ol>
-                            )}
-                        </div>
+        <section
+            aria-label="How to play"
+            className="flex flex-col gap-6 rounded-xl bg-panel p-4 pb-5 text-lg"
+        >
+            <h2 className="text-xl font-bold">How to play</h2>
+            <ul className="flex list-disc flex-col gap-1 pl-6">
+                <li>A night has 1 to 3 colors.</li>
+                <li>Guess the exact set to win.</li>
+                <li>6 guesses, each says if there are more or fewer colors.</li>
+            </ul>
+            <div className="flex flex-col gap-2">
+                <h3 className="font-bold">What the lamps mean</h3>
+                {palette && (
+                    <ul className="flex flex-col gap-2">
+                        {MEANS.map(({ mark, words }) => (
+                            <li key={mark} className="flex items-center gap-3">
+                                <ColorLamp pick={{ key: "red", mark }} palette={palette} size={24} />
+                                {words}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+            <div className="flex flex-col gap-3">
+                <h3 className="font-bold">An example</h3>
+                <div className="flex items-start gap-5">
+                    <Tower
+                        bands={bandsOf(EXAMPLE.answer, palette)}
+                        night={EXAMPLE.date}
+                        className="block h-44 w-[111px] shrink-0 rounded-lg"
+                        title="The tower lit for the example"
+                    />
+                    <div className="flex min-w-0 flex-col gap-3">
+                        <p>
+                            <span className="text-muted">The cause:</span>{" "}
+                            <span className="font-bold">{EXAMPLE.cause}</span>
+                        </p>
+                        {palette && (
+                            <ol className="flex flex-col gap-3">
+                                {game.turns.map((t, i) => (
+                                    <li key={i} className="flex flex-col items-start gap-1">
+                                        <span className="text-base text-muted">Guess {i + 1}</span>
+                                        <LampRow
+                                            turn={t}
+                                            palette={palette}
+                                            win={i === game.turns.length - 1}
+                                            label={`Guess ${i + 1}`}
+                                        />
+                                        <span className="text-base">{EXAMPLE_NOTES[i]}</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        )}
                     </div>
                 </div>
             </div>
-        </details>
+        </section>
     );
 }
 
@@ -208,7 +205,7 @@ const SORTS: { label: string; value: Sort }[] = [
 ];
 
 // SHOWN is how many rounds the list shows at a time.
-const SHOWN = 6;
+const SHOWN = 5;
 
 const TIER_WORDS: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 const TIERS: Tier[] = ["easy", "medium", "hard"];
