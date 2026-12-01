@@ -19,6 +19,7 @@ const maxFeedbackLen = 2000
 
 func (s *Server) mountProfile(r chi.Router) {
 	r.Put("/me/name", s.requireUser(s.putName))
+	r.Put("/me/visibility", s.requireUser(s.putVisibility))
 	r.Post("/me/feedback", s.requireUser(s.postFeedback))
 }
 
@@ -51,6 +52,38 @@ func (s *Server) putName(w http.ResponseWriter, r *http.Request) {
 	slog.Info("renamed", "user", me.ID, "from", me.Name, "to", name)
 	u := *me
 	u.Name = name
+	writeJSON(w, http.StatusOK, meOf(u))
+}
+
+// putVisibility changes who sees you: a closed group's people can open up,
+// an open group's can go private.
+func (s *Server) putVisibility(w http.ResponseWriter, r *http.Request) {
+	var req VisibilityRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	me := userFrom(r.Context())
+	if (req.Open != nil && me.GroupOpen) || (req.Private != nil && !me.GroupOpen) {
+		writeError(w, http.StatusBadRequest, "that isn't a choice in your group")
+		return
+	}
+	var err error
+	if req.Open != nil {
+		err = s.store.SetOpen(r.Context(), me.ID, *req.Open)
+	}
+	if req.Private != nil && err == nil {
+		err = s.store.SetPrivate(r.Context(), me.ID, *req.Private)
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	u, err := s.store.UserByID(r.Context(), me.ID)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	slog.Info("visibility", "user", u.ID, "group", u.Group, "open", u.Open, "private", u.Private)
 	writeJSON(w, http.StatusOK, meOf(u))
 }
 

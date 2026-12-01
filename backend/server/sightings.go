@@ -49,6 +49,7 @@ func (s *Server) mountSightings(r chi.Router) {
 func (s *Server) mountAdmin(r chi.Router) {
 	r.Get("/users", s.getUsers)
 	r.Put("/users/{id}/group", s.putUserGroup)
+	r.Get("/groups", s.getGroups)
 	r.Get("/overrides", s.getOverrides)
 	r.Put("/overrides/{date}", s.putOverride)
 	r.Delete("/overrides/{date}", s.deleteOverride)
@@ -353,6 +354,20 @@ func (s *Server) getUsers(w http.ResponseWriter, r *http.Request) {
 	for i, u := range users {
 		out[i] = UserInfo{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private,
 			CreatedAt: u.CreatedAt, Sightings: counts[u.ID]}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// getGroups lists the groups, for the admin's pickers.
+func (s *Server) getGroups(w http.ResponseWriter, r *http.Request) {
+	gs, err := s.store.Groups(r.Context())
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	out := make([]GroupInfo, len(gs))
+	for i, g := range gs {
+		out[i] = GroupInfo{Slug: g.Slug, Name: g.Name, Open: g.Open}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

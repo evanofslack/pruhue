@@ -187,3 +187,31 @@ func TestVisibilityWrites(t *testing.T) {
 		t.Errorf("taking back a reaction = %d", rec.Code)
 	}
 }
+
+func TestVisibilitySettings(t *testing.T) {
+	s := newTestServer(t)
+	_, mom := person(t, s, "Mom", false)
+	_, ann := personIn(t, s, "Ann", false, store.GroupPublic)
+	set := func(token, body string) (int, MeResponse) {
+		rec := call(t, s, "PUT", "/api/v1/me/visibility", body, token)
+		return rec.Code, decodeAs[MeResponse](t, rec.Body.Bytes())
+	}
+	if code, me := set(mom, `{"open":true}`); code != 200 || !me.Open || me.GroupOpen || me.Private {
+		t.Errorf("family joins the public = %d %+v", code, me)
+	}
+	if code, me := set(mom, `{"open":false}`); code != 200 || me.Open {
+		t.Errorf("family leaves the public = %d %+v", code, me)
+	}
+	if code, _ := set(mom, `{"private":true}`); code != http.StatusBadRequest {
+		t.Errorf("family goes private = %d", code)
+	}
+	if code, me := set(ann, `{"private":true}`); code != 200 || !me.Private || !me.Open || !me.GroupOpen {
+		t.Errorf("public goes private = %d %+v", code, me)
+	}
+	if code, _ := set(ann, `{"open":false}`); code != http.StatusBadRequest {
+		t.Errorf("public closes = %d", code)
+	}
+	if rec := call(t, s, "PUT", "/api/v1/me/visibility", `{"open":true}`, ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("signed out = %d", rec.Code)
+	}
+}

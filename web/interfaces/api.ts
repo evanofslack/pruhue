@@ -101,6 +101,20 @@ export interface MeResponse {
    * Private: nobody else sees them, but they still see others.
    */
   private: boolean;
+  /**
+   * GroupOpen is the group's default for Open. A closed group's people may
+   * open up (Open); an open group's may go private (Private).
+   */
+  group_open: boolean;
+}
+/**
+ * VisibilityRequest is PUT /api/v1/me/visibility: who sees you. Open is
+ * for people in a closed group (family's "Join the public"), Private for an
+ * open group's (public's "Private"). The answer is the MeResponse.
+ */
+export interface VisibilityRequest {
+  open?: boolean;
+  private?: boolean;
 }
 /**
  * InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
@@ -159,6 +173,15 @@ export interface CreateInvite {
    * Group is the slug of the group a new person joins; empty is family.
    */
   group?: string;
+}
+/**
+ * GroupInfo is a group, as GET /api/v1/admin/groups lists them. Open is its
+ * members' default: open people see, and are seen by, other groups' open people.
+ */
+export interface GroupInfo {
+  slug: string;
+  name: string;
+  open: boolean;
 }
 /**
  * GroupRequest is PUT /api/v1/admin/users/{id}/group: move someone to

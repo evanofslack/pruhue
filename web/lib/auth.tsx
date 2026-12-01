@@ -7,7 +7,7 @@ import {
     type PublicKeyCredentialCreationOptionsJSON,
     type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
-import type { Ceremony, MeResponse, RegisterBegin, RenameRequest } from "@/interfaces/api";
+import type { Ceremony, MeResponse, RegisterBegin, RenameRequest, VisibilityRequest } from "@/interfaces/api";
 import { api, ApiError } from "./api";
 
 // Who's signed in, and the passkey flows. The session is an HttpOnly cookie;
@@ -23,6 +23,8 @@ interface Auth {
     signOut: () => Promise<void>;
     // rename changes the name everyone sees.
     rename: (name: string) => Promise<MeResponse>;
+    // setVisibility changes who sees you (family opens up, public goes private).
+    setVisibility: (v: VisibilityRequest) => Promise<MeResponse>;
 }
 
 type RegisterFrom = { invite: string } | { code: string };
@@ -75,8 +77,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return user;
     }, []);
 
+    const setVisibility = useCallback(async (v: VisibilityRequest) => {
+        const user = await api<MeResponse>("/me/visibility", { method: "PUT", body: JSON.stringify(v) });
+        setMe(user);
+        return user;
+    }, []);
+
     return (
-        <AuthContext.Provider value={{ me, signIn, register, signOut, rename }}>
+        <AuthContext.Provider value={{ me, signIn, register, signOut, rename, setVisibility }}>
             {children}
         </AuthContext.Provider>
     );

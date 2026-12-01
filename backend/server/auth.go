@@ -246,7 +246,8 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, u store.User) {
 }
 
 func meOf(u store.User) MeResponse {
-	return MeResponse{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private}
+	return MeResponse{ID: u.ID, Name: u.Name, IsAdmin: u.IsAdmin, Group: u.Group, Open: u.Open, Private: u.Private,
+		GroupOpen: u.GroupOpen}
 }
 
 // getMe says who's signed in: 204 when nobody is (so pages can ask without

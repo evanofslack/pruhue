@@ -14,14 +14,20 @@ import {
     TextInput,
 } from "@mantine/core";
 import { IconCheck, IconInfoCircle, IconPlugConnected, IconPlugConnectedX } from "@tabler/icons-react";
-import type { DeviceInfo, DeviceSettings, DeviceUpdate, PrudleSettings } from "@/interfaces/api";
+import type {
+    DeviceInfo,
+    DeviceSettings,
+    DeviceUpdate,
+    PrudleSettings,
+    VisibilityRequest,
+} from "@/interfaces/api";
 import { api, json, useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePrudle } from "@/lib/blackout";
 import { Shell } from "@/components/Shell";
 
-// /settings is everyone's settings: your name, whether you play Prudle in
-// December, and, once you have one, your frames (what each shows, quiet hours,
+// /settings is everyone's settings: your name, who sees you, whether you play
+// Prudle in December, and, once you have one, your frames (what each shows, quiet hours,
 // pause, and letting one go).
 
 const THEMES = [
@@ -83,6 +89,7 @@ export default function SettingsPage() {
                 ) : (
                     <>
                         <NameSetting />
+                        <VisibilitySetting />
                         <PrudleSetting />
                     </>
                 )}
@@ -170,6 +177,70 @@ function NameSetting() {
                 <span className="flex items-center gap-1 text-muted">
                     <IconCheck size={18} /> Saved
                 </span>
+            )}
+            {error && (
+                <Alert color="red" variant="light">
+                    {error}
+                </Alert>
+            )}
+        </section>
+    );
+}
+
+// VisibilitySetting is who sees your nights, notes, photos and games. A closed
+// group (family) keeps to itself unless you join the public; an open group's
+// people (public) can go private.
+function VisibilitySetting() {
+    const { me, setVisibility } = useAuth();
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    if (!me) return null;
+    const set = async (v: VisibilityRequest) => {
+        setSaving(true);
+        setError("");
+        try {
+            await setVisibility(v);
+        } catch (e) {
+            setError((e as Error).message);
+        } finally {
+            setSaving(false);
+        }
+    };
+    return (
+        <section aria-label="Who sees you" className="flex flex-col gap-3 rounded-xl bg-panel p-5">
+            <h2 className="text-2xl font-bold">Who sees you</h2>
+            {me.group_open ? (
+                <>
+                    <Switch
+                        size="lg"
+                        checked={me.private}
+                        disabled={saving}
+                        onChange={(e) => set({ private: e.currentTarget.checked })}
+                        label="Private"
+                        className="self-start"
+                    />
+                    <p className="text-muted">
+                        {me.private
+                            ? "No one sees your nights, notes, photos or games. You still see everyone else's."
+                            : "Everyone on the site can see your nights, notes, photos and games."}
+                    </p>
+                </>
+            ) : (
+                <>
+                    <Switch
+                        size="lg"
+                        checked={me.open}
+                        disabled={saving}
+                        onChange={(e) => set({ open: e.currentTarget.checked })}
+                        label="Join the public"
+                        className="self-start"
+                    />
+                    <p className="text-muted">
+                        {me.open
+                            ? "Everyone on the site sees your nights, notes, photos and games, and you see theirs."
+                            : "Only family sees your nights, notes, photos and games. Turn this on to share with everyone on the site and see theirs."}
+                    </p>
+                </>
             )}
             {error && (
                 <Alert color="red" variant="light">

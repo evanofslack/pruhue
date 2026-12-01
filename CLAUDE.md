@@ -145,6 +145,10 @@ ICS UIDs. Don't rename them without a migration.
   admin work); a person page you can't see is 404. `TestVisibility` and `TestVisibilityRoutes` pin it: add a
   route that shows people to the latter. Adding to a sighting (react, reply) needs you and its owner to see each
   other (`sightingParam(…, write)`): 404 if you can't see it, 403 if you're private; taking your own back always works.
+  You choose in `/settings` ("Who sees you", `PUT /me/visibility`): a closed group's people (`group_open` false,
+  family) get one switch, "Join the public" (`open`); an open group's (public) get "Private". Private people see
+  no add buttons on others' nights (`Reactions`, `Replies`). `/admin` moves people (a group picker per person,
+  `GET /admin/groups`) and invites to a group.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
   with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
   ignored; never an admin; `GET /auth/signup` says whether it's open). `pruhue invite
@@ -160,9 +164,10 @@ ICS UIDs. Don't rename them without a migration.
   /auth/move` makes a 15-minute `ForUser` invite on `BASE_URL`, so the invite page adds a new-domain
   passkey to the same account. e2e `move.mjs` (its own server on :8096, `old.localhost` as the old
   host). Steps in `deploy/RUNBOOK.md`.
-- `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`, at `DEV_NOW` when set) fills the
-  dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
-  half, the rest a few), with some reactions and replies on the notes, and Prudle games for the past nights of
+- `just seed [-names Logan,Shiv,Roman,Greg] [-public Connor,Tom,Gerri] [-open Greg] [-private Gerri] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`, at `DEV_NOW` when set) fills the
+  dev db with Succession people (no passkeys; `-names` family, `-public` public, `-open` family who joined the
+  public, `-private` public who went private) logging the last 60 nights (in each group the first most, the second
+  about half, the rest a few), with some reactions and replies on the notes between people who see each other, and Prudle games for the past nights of
   the last three Decembers (`seedprudle.go`: played through `prudle`'s rules by a guesser with a chance of knowing
   each color; it applies the history first, so 2024 and 2025 have nights).
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just

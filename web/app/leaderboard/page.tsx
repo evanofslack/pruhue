@@ -29,7 +29,7 @@ function Board() {
     if (me === null) {
         return (
             <div className="flex flex-col items-start gap-4 rounded-xl bg-panel p-6">
-                <p className="text-lg">Sign in to see the family&apos;s Prudle board.</p>
+                <p className="text-lg">Sign in to see the Prudle board.</p>
                 <Button component={Link} href="/login?next=/leaderboard" size="lg">
                     Sign in
                 </Button>

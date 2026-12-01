@@ -17,6 +17,8 @@ const MAX = 280;
 // own have Edit and Delete; an admin can take down anyone's.
 export function Replies({ sighting, onChange }: { sighting: Sighting; onChange: () => void }) {
     const { me } = useAuth();
+    // private, you can't reply on others' nights: they couldn't see it
+    const locked = !!me?.private && !sighting.mine;
     const comments = sighting.comments ?? [];
     const [all, setAll] = useState(false);
     const [writing, setWriting] = useState(false);
@@ -148,7 +150,8 @@ export function Replies({ sighting, onChange }: { sighting: Sighting; onChange: 
             )}
             {writing
                 ? box
-                : editing === undefined && (
+                : editing === undefined &&
+                  !locked && (
                       <button
                           type="button"
                           onClick={() => setWriting(true)}

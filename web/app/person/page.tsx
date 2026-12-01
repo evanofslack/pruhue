@@ -28,7 +28,7 @@ function PersonPage() {
     if (me === null) {
         return (
             <div className="flex flex-col items-start gap-4 rounded-xl bg-panel p-6">
-                <p className="text-lg">Sign in to see the family&apos;s nights.</p>
+                <p className="text-lg">Sign in to see people&apos;s nights.</p>
                 <Button
                     component={Link}
                     href={`/login?next=${encodeURIComponent(`/person?id=${id}`)}`}

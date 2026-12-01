@@ -123,7 +123,7 @@ export default function PracticePage() {
                     <Link href="/login?next=/prudle" className="text-fg underline underline-offset-4">
                         Sign in to keep them
                     </Link>{" "}
-                    and see how the family did.
+                    and see how everyone did.
                 </p>
             )}
             {me && mine.data && <YourRounds summary={mine.data} />}

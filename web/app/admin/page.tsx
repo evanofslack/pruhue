@@ -14,6 +14,8 @@ import type {
     FeedbackDone,
     FeedbackInfo,
     FrameConfig,
+    GroupInfo,
+    GroupRequest,
     OverrideBody,
     OverrideInfo,
     PaletteResponse,
@@ -68,7 +70,21 @@ const fmtTime = (iso: string) =>
     });
 
 function People() {
-    const { data } = useApi<UserInfo[]>("/admin/users");
+    const { data, reload } = useApi<UserInfo[]>("/admin/users");
+    const { data: groups } = useApi<GroupInfo[]>("/admin/groups");
+    const [moveError, setMoveError] = useState<string>();
+    const move = async (u: UserInfo, group: string) => {
+        setMoveError(undefined);
+        try {
+            await api<void>(`/admin/users/${u.id}/group`, {
+                method: "PUT",
+                body: json<GroupRequest>({ group }),
+            });
+            reload();
+        } catch (e) {
+            setMoveError(`${u.name}: ${(e as Error).message}`);
+        }
+    };
     const [inviting, setInviting] = useState<{ id: number; name: string } | null>(null);
     const [newPerson, setNewPerson] = useState(false);
     return (
@@ -87,6 +103,7 @@ function People() {
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Name</Table.Th>
+                                <Table.Th>Group</Table.Th>
                                 <Table.Th>Joined</Table.Th>
                                 <Table.Th>Nights logged</Table.Th>
                                 <Table.Th />
@@ -102,6 +119,34 @@ function People() {
                                                 admin
                                             </Badge>
                                         )}
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <div className="flex items-center gap-2">
+                                            <Select
+                                                size="xs"
+                                                w={110}
+                                                aria-label={`${u.name}'s group`}
+                                                data={(groups ?? []).map((g) => ({
+                                                    value: g.slug,
+                                                    label: g.name,
+                                                }))}
+                                                value={u.group}
+                                                allowDeselect={false}
+                                                onChange={(g) => g && g !== u.group && move(u, g)}
+                                            />
+                                            {u.private ? (
+                                                <Badge size="sm" variant="light" color="gray">
+                                                    private
+                                                </Badge>
+                                            ) : (
+                                                u.open &&
+                                                !groups?.find((g) => g.slug === u.group)?.open && (
+                                                    <Badge size="sm" variant="light" color="gray">
+                                                        in public
+                                                    </Badge>
+                                                )
+                                            )}
+                                        </div>
                                     </Table.Td>
                                     <Table.Td>{shortDate(u.created_at.slice(0, 10))}</Table.Td>
                                     <Table.Td>{u.sightings}</Table.Td>
@@ -120,6 +165,7 @@ function People() {
                     </Table>
                 </Table.ScrollContainer>
             )}
+            {moveError && <p className="text-danger">{moveError}</p>}
             <InviteModal opened={newPerson} onClose={() => setNewPerson(false)} />
             <InviteModal
                 opened={inviting !== null}

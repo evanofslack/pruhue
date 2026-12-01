@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Button, CopyButton, Modal, Switch } from "@mantine/core";
+import { Button, CopyButton, Modal, SegmentedControl, Switch } from "@mantine/core";
 import { QRCodeSVG } from "qrcode.react";
-import type { CreateInvite, InviteLink } from "@/interfaces/api";
-import { api, json } from "@/lib/api";
+import type { CreateInvite, GroupInfo, InviteLink } from "@/interfaces/api";
+import { api, json, useApi } from "@/lib/api";
 
 // InviteModal makes an invite link, with a QR code to scan from a phone. With
 // forUser it's a re-invite: the link adds a passkey to that person.
@@ -18,12 +18,15 @@ export function InviteModal({
     forUser?: { id: number; name: string };
 }) {
     const [admin, setAdmin] = useState(false);
+    const [group, setGroup] = useState("family");
+    const { data: groups } = useApi<GroupInfo[]>(opened && !forUser ? "/admin/groups" : null);
     const [link, setLink] = useState<InviteLink>();
     const [error, setError] = useState<string>();
     const close = () => {
         setLink(undefined);
         setError(undefined);
         setAdmin(false);
+        setGroup("family");
         onClose();
     };
     const create = async () => {
@@ -32,7 +35,7 @@ export function InviteModal({
                 await api<InviteLink>("/admin/invites", {
                     method: "POST",
                     body: json<CreateInvite>(
-                        forUser ? { is_admin: false, for_user_id: forUser.id } : { is_admin: admin },
+                        forUser ? { is_admin: false, for_user_id: forUser.id } : { is_admin: admin, group },
                     ),
                 }),
             );
@@ -76,11 +79,21 @@ export function InviteModal({
                             passkey to their account.
                         </p>
                     ) : (
-                        <Switch
-                            label="Make them an admin (they can invite others)"
-                            checked={admin}
-                            onChange={(e) => setAdmin(e.currentTarget.checked)}
-                        />
+                        <>
+                            {groups && groups.length > 1 && (
+                                <SegmentedControl
+                                    aria-label="Group"
+                                    data={groups.map((g) => ({ value: g.slug, label: g.name }))}
+                                    value={group}
+                                    onChange={setGroup}
+                                />
+                            )}
+                            <Switch
+                                label="Make them an admin (they can invite others)"
+                                checked={admin}
+                                onChange={(e) => setAdmin(e.currentTarget.checked)}
+                            />
+                        </>
                     )}
                     <Button onClick={create}>Make link</Button>
                     {error && <p className="text-danger">{error}</p>}

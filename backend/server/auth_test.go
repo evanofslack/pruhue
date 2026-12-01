@@ -252,6 +252,10 @@ func TestAdminGroups(t *testing.T) {
 	if me.Group != "public" || !me.Open {
 		t.Errorf("moved me = %+v", me)
 	}
+	groups := decodeAs[[]GroupInfo](t, call(t, s, "GET", "/api/v1/admin/groups", "", admin).Body.Bytes())
+	if len(groups) != 2 || groups[0] != (GroupInfo{Slug: "family", Name: "Family"}) || !groups[1].Open {
+		t.Errorf("groups = %+v", groups)
+	}
 	users := decodeAs[[]UserInfo](t, call(t, s, "GET", "/api/v1/admin/users", "", admin).Body.Bytes())
 	if len(users) != 2 || users[0].Group != "family" || users[1].Group != "public" {
 		t.Errorf("users = %+v", users)

@@ -11,6 +11,7 @@ import type {
     Sighting,
     SightingReactions,
 } from "@/interfaces/api";
+import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { usePalette } from "@/lib/palette";
 import { UNLIT } from "@/lib/blackout";
@@ -69,6 +70,9 @@ export function Reactions({
     onChange?: () => void;
 }) {
     const kinds = useKinds();
+    const { me } = useAuth();
+    // private, you can't add to others' nights (they couldn't see it), only take yours back
+    const locked = !!me?.private && !sighting.mine;
     const [reactions, setReactions] = useState<ReactionCount[]>(sighting.reactions ?? []);
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -154,7 +158,7 @@ export function Reactions({
                             type="button"
                             aria-label={label}
                             aria-pressed={r.mine}
-                            disabled={busy || (veiled && !r.mine)}
+                            disabled={busy || ((veiled || locked) && !r.mine)}
                             onClick={() => toggle(r.emoji, !r.mine)}
                             className={`inline-flex h-11 items-center gap-1.5 rounded-full px-3 transition-colors ${
                                 r.mine ? "ring-2 ring-accent" : "ring-1 ring-line hover:ring-muted"
@@ -166,7 +170,7 @@ export function Reactions({
                     </Tooltip>
                 );
             })}
-            {phone ? (
+            {locked ? null : phone ? (
                 <>
                     {add}
                     <Drawer

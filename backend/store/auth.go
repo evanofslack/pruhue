@@ -29,6 +29,7 @@ type User struct {
 	CreatedAt time.Time
 	GroupID   int64
 	Group     string // the group's slug
+	GroupOpen bool   // the group's default for Open
 	// Open is whether they see, and are seen by, open people of other groups:
 	// their own choice, else their group's (OpenSet says which).
 	Open    bool
@@ -53,7 +54,7 @@ func HashToken(token string) []byte {
 
 // userCols are a user's columns from users u joined to their group g
 // (userFrom).
-const userCols = `u.id, u.handle, u.name, u.is_admin, u.created_at, g.id, g.slug,
+const userCols = `u.id, u.handle, u.name, u.is_admin, u.created_at, g.id, g.slug, g.open,
 	coalesce(u.open, g.open), u.open is not null, u.private`
 
 const userFrom = ` from users u join groups g on g.id = coalesce(u.group_id, 1) `
@@ -61,7 +62,7 @@ const userFrom = ` from users u join groups g on g.id = coalesce(u.group_id, 1) 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var created string
-	err := row.Scan(&u.ID, &u.Handle, &u.Name, &u.IsAdmin, &created, &u.GroupID, &u.Group, &u.Open, &u.OpenSet, &u.Private)
+	err := row.Scan(&u.ID, &u.Handle, &u.Name, &u.IsAdmin, &created, &u.GroupID, &u.Group, &u.GroupOpen, &u.Open, &u.OpenSet, &u.Private)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, ErrNotFound
 	}
@@ -318,7 +319,7 @@ func (s *Store) SessionByToken(ctx context.Context, token string, now time.Time)
 		from sessions s join users u on u.id = s.user_id join groups g on g.id = coalesce(u.group_id, 1)
 		where s.token_hash = ?`, HashToken(token)).
 		Scan(&sess.User.ID, &sess.User.Handle, &sess.User.Name, &sess.User.IsAdmin, &created,
-			&sess.User.GroupID, &sess.User.Group, &sess.User.Open, &sess.User.OpenSet, &sess.User.Private, &seen, &expires)
+			&sess.User.GroupID, &sess.User.Group, &sess.User.GroupOpen, &sess.User.Open, &sess.User.OpenSet, &sess.User.Private, &seen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sess, ErrNotFound
 	}

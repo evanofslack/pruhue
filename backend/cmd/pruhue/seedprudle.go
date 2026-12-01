@@ -21,7 +21,7 @@ var seedPlayers = []struct{ plays, skill float64 }{{0.9, 0.25}, {0.65, 0.15}, {0
 
 // seedPrudle plays the people's Prudle games for past December nights, so the
 // leaderboard has seasons to show: the first plays most nights and plays best.
-func seedPrudle(ctx context.Context, st *store.Store, ids []int64, out []seedSummary, rng *rand.Rand, now time.Time) error {
+func seedPrudle(ctx context.Context, st *store.Store, ids []int64, ranks []int, out []seedSummary, rng *rand.Rand, now time.Time) error {
 	tonight := schedule.Tonight(now)
 	year := tonight.Time().Year()
 	for y := year - seedDecembers + 1; y <= year; y++ {
@@ -39,7 +39,7 @@ func seedPrudle(ctx context.Context, st *store.Store, ids []int64, out []seedSum
 				continue // no Prudle that night (as on the leaderboard)
 			}
 			for i, id := range ids {
-				p := seedPlayers[min(i, len(seedPlayers)-1)]
+				p := seedPlayers[min(ranks[i], len(seedPlayers)-1)]
 				if rng.Float64() >= p.plays {
 					continue
 				}

@@ -17,6 +17,17 @@ type MeResponse struct {
 	Open bool `json:"open"`
 	// Private: nobody else sees them, but they still see others.
 	Private bool `json:"private"`
+	// GroupOpen is the group's default for Open. A closed group's people may
+	// open up (Open); an open group's may go private (Private).
+	GroupOpen bool `json:"group_open"`
+}
+
+// VisibilityRequest is PUT /api/v1/me/visibility: who sees you. Open is
+// for people in a closed group (family's "Join the public"), Private for an
+// open group's (public's "Private"). The answer is the MeResponse.
+type VisibilityRequest struct {
+	Open    *bool `json:"open,omitempty"`
+	Private *bool `json:"private,omitempty"`
 }
 
 // InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
@@ -58,6 +69,14 @@ type CreateInvite struct {
 	ForUserID *int64 `json:"for_user_id,omitempty"`
 	// Group is the slug of the group a new person joins; empty is family.
 	Group string `json:"group,omitempty"`
+}
+
+// GroupInfo is a group, as GET /api/v1/admin/groups lists them. Open is its
+// members' default: open people see, and are seen by, other groups' open people.
+type GroupInfo struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	Open bool   `json:"open"`
 }
 
 // GroupRequest is PUT /api/v1/admin/users/{id}/group: move someone to
