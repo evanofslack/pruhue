@@ -69,8 +69,9 @@ func (s *Store) CommentByID(ctx context.Context, id int64) (Comment, error) {
 	return xs[0], nil
 }
 
-// Comments is every reply under the given sightings, oldest first.
-func (s *Store) Comments(ctx context.Context, keys []SightingKey) (map[SightingKey][]Comment, error) {
+// Comments is every reply by someone v sees under the given sightings,
+// oldest first.
+func (s *Store) Comments(ctx context.Context, v Viewer, keys []SightingKey) (map[SightingKey][]Comment, error) {
 	out := map[SightingKey][]Comment{}
 	if len(keys) == 0 {
 		return out, nil
@@ -80,7 +81,7 @@ func (s *Store) Comments(ctx context.Context, keys []SightingKey) (map[SightingK
 		args = append(args, k.UserID, k.Date)
 	}
 	xs, err := s.comments(ctx, `where (c.owner_id, c.date) in (values `+
-		strings.TrimSuffix(strings.Repeat("(?, ?), ", len(keys)), ", ")+`)`, args...)
+		strings.TrimSuffix(strings.Repeat("(?, ?), ", len(keys)), ", ")+`) and `+v.Sees("u"), args...)
 	for _, x := range xs {
 		out[x.SightingKey] = append(out[x.SightingKey], x)
 	}

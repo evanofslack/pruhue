@@ -62,3 +62,25 @@ func (s *Store) SetUserGroup(ctx context.Context, userID, groupID int64) error {
 	}
 	return nil
 }
+
+// SetOpen is someone's own choice to see, and be seen by, open people of
+// other groups (family's "Join the public").
+func (s *Store) SetOpen(ctx context.Context, userID int64, open bool) error {
+	return s.setUser(ctx, `update users set open = ? where id = ?`, open, userID)
+}
+
+// SetPrivate hides someone from everyone else (public's "Private").
+func (s *Store) SetPrivate(ctx context.Context, userID int64, private bool) error {
+	return s.setUser(ctx, `update users set private = ? where id = ?`, private, userID)
+}
+
+func (s *Store) setUser(ctx context.Context, query string, args ...any) error {
+	res, err := s.DB.ExecContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

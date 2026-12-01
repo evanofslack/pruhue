@@ -155,7 +155,7 @@ func (s *Server) servePhoto(thumb bool) http.HandlerFunc {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
-		b, err := s.store.PhotoImage(r.Context(), sha, thumb)
+		b, err := s.store.PhotoImage(r.Context(), viewerFrom(r.Context()), sha, thumb)
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "no such photo")
 			return

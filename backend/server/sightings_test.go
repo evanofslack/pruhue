@@ -77,9 +77,16 @@ func TestSharedSightings(t *testing.T) {
 		t.Errorf("names are for invitees only: %d", rec.Code)
 	}
 
-	// the public gets totals, no names
+	// the public gets totals, no names, of the people shown to it: family
+	// keep to themselves until they join the public
 	stats, rec := getJSON[NightStatsResponse](t, s, "/api/v1/lightings/2026-12-12/stats")
-	if rec.Code != 200 || stats.Seen != 2 || stats.Rated != 1 || stats.Average != 5 || strings.Contains(rec.Body.String(), "Mom") {
+	if rec.Code != 200 || stats.Seen != 0 {
+		t.Errorf("public stats count family = %d %s", rec.Code, rec.Body.String())
+	}
+	momU, _ := s.store.UserByName(context.Background(), "Mom")
+	s.store.SetOpen(context.Background(), momU.ID, true)
+	stats, rec = getJSON[NightStatsResponse](t, s, "/api/v1/lightings/2026-12-12/stats")
+	if rec.Code != 200 || stats.Seen != 1 || stats.Rated != 1 || stats.Average != 5 || strings.Contains(rec.Body.String(), "Mom") {
 		t.Errorf("public stats = %d %s", rec.Code, rec.Body.String())
 	}
 

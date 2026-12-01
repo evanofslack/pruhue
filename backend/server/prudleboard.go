@@ -63,7 +63,7 @@ func (s *Server) prudleBoard(r *http.Request, year int, viewer int64) (board, er
 		out.Nights = append(out.Nights, PrudleBoardNight{Date: l.Date, Tier: string(t), Worth: t.Worth()})
 		possible += t.Worth()
 	}
-	games, err := s.store.PrudleSeason(ctx, from, last)
+	games, err := s.store.PrudleSeason(ctx, viewerFrom(ctx), from, last)
 	if err != nil {
 		return out, err
 	}

@@ -44,7 +44,7 @@ func TestPrudleGames(t *testing.T) {
 	}
 	s.SavePrudleGame(ctx, PrudleGame{UserID: evan.ID, Date: "2026-12-10", Answer: []schedule.ColorKey{"red"},
 		Status: PrudlePlaying, CreatedAt: now})
-	if night, _ := s.PrudleNight(ctx, "2026-12-10"); len(night) != 1 || night[0].Name != "Mom" {
+	if night, _ := s.PrudleNight(ctx, Everyone, "2026-12-10"); len(night) != 1 || night[0].Name != "Mom" {
 		t.Errorf("night = %+v (still playing doesn't show)", night)
 	}
 	if mine, _ := s.PrudleGames(ctx, mom.ID, "2026-12-01", "2026-12-31"); len(mine) != 1 {

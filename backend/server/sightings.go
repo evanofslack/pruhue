@@ -138,7 +138,7 @@ func (s *Server) getNightSightings(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	xs, err := s.store.NightSightings(r.Context(), d)
+	xs, err := s.store.NightSightings(r.Context(), viewerFrom(r.Context()), d)
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -165,7 +165,7 @@ func (s *Server) getNightSightings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getRecentSightings(w http.ResponseWriter, r *http.Request) {
 	me := userFrom(r.Context()).ID
 	tonight := schedule.Tonight(s.now())
-	xs, err := s.store.RecentSightings(r.Context(), me, tonight.AddDays(-LogWindow), tonight, recentLimit)
+	xs, err := s.store.RecentSightings(r.Context(), viewerFrom(r.Context()), tonight.AddDays(-LogWindow), tonight, recentLimit)
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -240,7 +240,7 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := s.store.UserByID(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !viewerFrom(r.Context()).CanSee(u)) {
 		writeError(w, http.StatusNotFound, "no such person")
 		return
 	}
@@ -328,7 +328,7 @@ func (s *Server) getNightStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n, err := s.store.NightStats(r.Context(), d)
+	n, err := s.store.NightStats(r.Context(), store.Anyone, d)
 	if err != nil {
 		s.internalError(w, err)
 		return

@@ -36,24 +36,24 @@ func TestPhotos(t *testing.T) {
 
 	// one per night: a second replaces the first
 	s.SavePhoto(ctx, mom.ID, "2026-12-12", photo("ccc"), now)
-	if _, err := s.PhotoImage(ctx, "bbb", false); !errors.Is(err, ErrNotFound) {
+	if _, err := s.PhotoImage(ctx, Everyone, "bbb", false); !errors.Is(err, ErrNotFound) {
 		t.Errorf("replaced photo still served: %v", err)
 	}
-	if b, _ := s.PhotoImage(ctx, "ccc", true); string(b) != "thumb ccc" {
+	if b, _ := s.PhotoImage(ctx, Everyone, "ccc", true); string(b) != "thumb ccc" {
 		t.Errorf("thumb = %q", b)
 	}
 
 	if ok, _ := s.DeletePhoto(ctx, mom.ID, "2026-12-12"); !ok {
 		t.Error("delete found nothing")
 	}
-	night, _ := s.NightSightings(ctx, "2026-12-12")
+	night, _ := s.NightSightings(ctx, Everyone, "2026-12-12")
 	if len(night) != 1 || night[0].Photo != nil {
 		t.Errorf("after delete = %+v", night)
 	}
 
 	// taking back the sighting takes the photo with it
 	s.DeleteSighting(ctx, mom.ID, "2026-12-10")
-	if _, err := s.PhotoImage(ctx, "aaa", false); !errors.Is(err, ErrNotFound) {
+	if _, err := s.PhotoImage(ctx, Everyone, "aaa", false); !errors.Is(err, ErrNotFound) {
 		t.Errorf("photo outlived its sighting: %v", err)
 	}
 }

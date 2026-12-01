@@ -101,7 +101,7 @@ func (s *Server) getNightReports(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	xs, err := s.store.NightReports(r.Context(), d)
+	xs, err := s.store.NightReports(r.Context(), viewerFrom(r.Context()), d)
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -184,7 +184,7 @@ func (s *Server) acceptReports(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !decode(w, r, &b) {
 		return
 	}
-	xs, err := s.store.NightReports(r.Context(), d)
+	xs, err := s.store.NightReports(r.Context(), store.Everyone, d)
 	if err != nil {
 		s.internalError(w, err)
 		return

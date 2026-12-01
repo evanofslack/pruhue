@@ -156,6 +156,15 @@ func (s *Server) withUser(next http.Handler) http.Handler {
 	})
 }
 
+// viewerFrom is who's asking, for whom they see: the signed-in user, or the
+// public.
+func viewerFrom(ctx context.Context) store.Viewer {
+	if u := userFrom(ctx); u != nil {
+		return store.ViewerOf(*u)
+	}
+	return store.Anyone
+}
+
 func (s *Server) requireUser(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if userFrom(r.Context()) == nil {

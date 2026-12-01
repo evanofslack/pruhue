@@ -27,22 +27,22 @@ func TestSightings(t *testing.T) {
 	s.SaveSighting(ctx, evan.ID, "2026-12-12", 0, "", now.Add(time.Minute))
 	s.SaveSighting(ctx, mom.ID, "2026-12-10", 3.5, "", now)
 	s.SaveSighting(ctx, evan.ID, "2026-12-10", 4, "", now)
-	if half, _ := s.NightSightings(ctx, "2026-12-10"); len(half) != 2 || half[0].Rating != 3.5 {
+	if half, _ := s.NightSightings(ctx, Everyone, "2026-12-10"); len(half) != 2 || half[0].Rating != 3.5 {
 		t.Errorf("half stars = %+v", half)
 	}
-	if st, _ := s.NightStats(ctx, "2026-12-10"); st != (NightStats{Seen: 2, Rated: 2, Average: 3.75}) {
+	if st, _ := s.NightStats(ctx, Everyone, "2026-12-10"); st != (NightStats{Seen: 2, Rated: 2, Average: 3.75}) {
 		t.Errorf("half star stats = %+v", st)
 	}
 
-	night, err := s.NightSightings(ctx, "2026-12-12")
+	night, err := s.NightSightings(ctx, Everyone, "2026-12-12")
 	if err != nil || len(night) != 2 || night[0].Name != "Mom" || night[0].Rating != 5 || night[1].Rating != 0 {
 		t.Errorf("night = %+v %v", night, err)
 	}
-	stats, _ := s.NightStats(ctx, "2026-12-12")
+	stats, _ := s.NightStats(ctx, Everyone, "2026-12-12")
 	if stats != (NightStats{Seen: 2, Rated: 1, Average: 5}) {
 		t.Errorf("stats = %+v", stats)
 	}
-	if empty, _ := s.NightStats(ctx, "2026-12-01"); empty != (NightStats{}) {
+	if empty, _ := s.NightStats(ctx, Everyone, "2026-12-01"); empty != (NightStats{}) {
 		t.Errorf("empty night = %+v", empty)
 	}
 
@@ -93,7 +93,7 @@ func TestHalfStarsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if got, _ := s.NightSightings(ctx, "2026-12-10"); len(got) != 1 || got[0].Rating != 4 {
+	if got, _ := s.NightSightings(ctx, Everyone, "2026-12-10"); len(got) != 1 || got[0].Rating != 4 {
 		t.Errorf("after migrating = %+v", got)
 	}
 }
