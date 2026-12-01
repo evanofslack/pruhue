@@ -72,8 +72,9 @@ export default function HomePage() {
                             )}
                         </Night>
                     )}
+                    <Lately tonight={data.date} />
                     {/* on a computer: the week over the calendar on the left, your
-                        side (Prudle or practice, your nights, lately) on the right. Signed out
+                        side (Prudle, your nights) on the right. Signed out
                         there's no right side, so the calendar takes it. */}
                     <div className="flex flex-col gap-12 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
                         <section
@@ -93,7 +94,6 @@ export default function HomePage() {
                             <div className="flex min-w-0 flex-col gap-12 lg:col-start-2 lg:row-span-2 lg:row-start-1">
                                 <PrudleCard />
                                 <MyNights />
-                                <Lately tonight={data.date} />
                             </div>
                         )}
                         <div

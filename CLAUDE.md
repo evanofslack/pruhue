@@ -116,7 +116,7 @@ ICS UIDs. Don't rename them without a migration.
 - Web pages: `/` is the whole site on one page, in sections: tonight, `#week`, `#nights` (signed in only,
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
   nights get a dot, a noted one links to `/night?d=…#note`). On a computer (`wide`, `lg:`) it's two columns under
-  tonight: the week over the calendar on the left, Prudle, your nights and lately on the right (signed out, the
+  tonight: the week over the calendar on the left, Prudle and your nights on the right (signed out, the
   week over the Prudle card on the left, the calendar on the right). The Prudle card (`PrudleCard`) is there all
   year, right after This week on a phone. The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
   phone a game (`PrudleBoard scene`, tonight's December board and practice) shows only the top (`.scene-crop`,
@@ -185,8 +185,8 @@ ICS UIDs. Don't rename them without a migration.
   e2e` sets `BASE_URL=http://localhost:8099` so passkeys accept that origin, and `BIN` for invites.
   The e2e scripts run in parallel against one db and names are unique, so each script signs up its own names.
 - Sightings (`server/sightings.go`): "I saw it" + stars in halves (0.5–5, 0 for none; `half_stars` in the db, the old whole-star `rating` column is unused) + a note, open for tonight and the 7 nights before
-  (`canLog`). `/me/stats` and `/me/sightings` both come from `myNights`. `Lately.tsx` after Your nights is a row of
-  badges ("Shiv saw it ★4") for everyone else's sightings in the `canLog` window (`/sightings/recent`), hidden when empty. `GET /sightings/{date}` (names,
+  (`canLog`). `/me/stats` and `/me/sightings` both come from `myNights`. `Lately.tsx`, right under tonight, is one
+  sideways-scrolling row of chips (crown, name, "★4 · Tue"; never wraps, fades at the edge while there's more) for everyone else's sightings in the `canLog` window (`/sightings/recent`), hidden when empty. `GET /sightings/{date}` (names,
   notes) is members only; the public sees only totals at `/lightings/{date}/stats`. Admin corrections
   (`/admin/overrides`) beat the scraped schedule. Embedded response structs use `tstype:",extends"` so
   tygo flattens them.
