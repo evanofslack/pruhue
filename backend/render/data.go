@@ -20,7 +20,7 @@ const (
 	ViewWifi      View = "wifi"
 )
 
-// Views lists every view, the ones the button cycles through first.
+// Views lists every screen available to developer previews.
 var Views = []View{ViewTonight, ViewWeek, ViewMonth, ViewLog, ViewSetup, ViewGoodnight, ViewWifi}
 
 // Sighting is what the frame's owner logged for a night.

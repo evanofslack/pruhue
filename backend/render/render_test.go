@@ -27,6 +27,16 @@ func goldenCases() []goldenCase {
 	dec12 := func() Data { return SampleData("2026-12-12") }
 	return []goldenCase{
 		{"tonight", ViewTonight, dec12},
+		{"tonight-light", ViewTonight, func() Data {
+			d := SampleData("2026-12-10")
+			d.Look.Light = true
+			return d
+		}},
+		{"tonight-paper-white", ViewTonight, func() Data {
+			d := SampleData("2026-11-21")
+			d.Look = Look{Light: true, Words: WordsNone}
+			return d
+		}},
 		{"tonight-seen", ViewTonight, func() Data {
 			d := dec12()
 			d.Sightings["2026-12-12"] = Sighting{Seen: true, Rating: 4}
@@ -124,6 +134,22 @@ func TestRenderDeterministic(t *testing.T) {
 	c, _ := Render(ViewTonight, SampleData("2026-12-13"))
 	if a.SHA256() == c.SHA256() {
 		t.Error("different nights rendered the same")
+	}
+}
+
+func TestTowerWindowsKeepTheirPatternWithText(t *testing.T) {
+	d := SampleData("2026-12-10")
+	d.Look = Look{Light: true, Words: WordsNone}
+	picture, _ := Render(ViewTonight, d)
+	d.Look.Words = WordsCause
+	withText, _ := Render(ViewTonight, d)
+	// Compare a stretch of the shaft above either skyline.
+	for y := 205; y < 300; y++ {
+		for x := Width/2 - towerHalf; x < Width/2+towerHalf; x++ {
+			if picture.At(x, y) != withText.At(x, y) {
+				t.Fatalf("text changed the tower at %d,%d", x, y)
+			}
+		}
 	}
 }
 

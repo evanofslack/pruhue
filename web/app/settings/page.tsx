@@ -6,7 +6,7 @@ import {
     ActionIcon,
     Alert,
     Button,
-    Checkbox,
+    Radio,
     Popover,
     SegmentedControl,
     Skeleton,
@@ -27,39 +27,19 @@ import { usePrudle } from "@/lib/blackout";
 import { Shell } from "@/components/Shell";
 
 // /settings is everyone's settings: your name, who sees you, whether you play
-// Prudle in December, and, once you have one, your frames (what each shows, quiet hours,
-// pause, and letting one go).
+// Prudle in December, and what your frames show.
 
 const THEMES = [
-    { value: "dark", label: "Dark" },
-    { value: "auto", label: "Dark at night" },
     { value: "light", label: "Light" },
+    { value: "auto", label: "Dark at night" },
+    { value: "dark", label: "Night" },
 ];
 
 const THEME_NOTES: Record<string, string> = {
-    dark: "The night sky, all day.",
-    auto: "Light by day. Dark from when the crown lights up until sunrise.",
-    light: "Black on white, all day.",
+    light: "White background all day.",
+    auto: "Light from Boston sunrise until the crown lights up. PhotoPainter switches on its next refresh.",
+    dark: "Night sky all day.",
 };
-
-const SCENES = [
-    { value: "tower", label: "Just the tower" },
-    { value: "skyline", label: "With the skyline" },
-    { value: "river", label: "Across the river" },
-];
-
-const WORDS = [
-    { value: "none", label: "Picture only" },
-    { value: "color", label: "Colors" },
-    { value: "cause", label: "And cause" },
-];
-
-const VIEWS = [
-    { value: "tonight", label: "Tonight", long: "Tonight's colors" },
-    { value: "week", label: "Week", long: "The week ahead" },
-    { value: "month", label: "Month", long: "The month" },
-    { value: "log", label: "Log", long: "Your log" },
-];
 
 export default function SettingsPage() {
     const { me } = useAuth();
@@ -361,7 +341,6 @@ function FrameCard({ device, onChange }: { device: DeviceInfo; onChange: () => v
         setS((prev) => ({ ...prev, ...c }));
         setSaved(false);
     };
-    const quiet = s.quiet_start !== "" && s.quiet_end !== "";
 
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -414,81 +393,13 @@ function FrameCard({ device, onChange }: { device: DeviceInfo; onChange: () => v
 
             <Looks device={device} s={s} change={change} />
 
-            <Checkbox.Group
-                label="The button steps through"
-                size="md"
-                value={s.views}
-                onChange={(v) => change({ views: VIEWS.map((x) => x.value).filter((x) => v.includes(x)) })}
-                error={s.views.length === 0 ? "Pick at least one" : undefined}
-            >
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                    {VIEWS.map((v) => (
-                        <Checkbox key={v.value} value={v.value} label={v.long} />
-                    ))}
-                </div>
-            </Checkbox.Group>
-
             <div className="flex flex-col gap-2">
-                <span className="font-bold">Shows first</span>
-                <SegmentedControl
-                    size="md"
-                    value={s.default_view}
-                    onChange={(v) => change({ default_view: v })}
-                    data={VIEWS.map((v) => ({ value: v.value, label: v.label }))}
-                    aria-label="Shows first"
-                />
-                <p className="text-sm text-muted">After it updates, and when the night changes.</p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-                <Switch
-                    size="md"
-                    label="Quiet at night"
-                    description="Shows “Good night” and doesn't change."
-                    checked={quiet}
-                    onChange={(e) =>
-                        change(
-                            e.currentTarget.checked
-                                ? { quiet_start: "22:00", quiet_end: "07:00" }
-                                : { quiet_start: "", quiet_end: "" },
-                        )
-                    }
-                />
-                {quiet && (
-                    <div className="flex gap-3">
-                        <TextInput
-                            type="time"
-                            size="md"
-                            label="From"
-                            value={s.quiet_start}
-                            onChange={(e) => change({ quiet_start: e.currentTarget.value })}
-                        />
-                        <TextInput
-                            type="time"
-                            size="md"
-                            label="Until"
-                            value={s.quiet_end}
-                            onChange={(e) => change({ quiet_end: e.currentTarget.value })}
-                        />
-                    </div>
-                )}
-                <Switch
-                    size="md"
-                    label="Pause"
-                    description="Keeps the picture it has and checks in once a day."
-                    checked={s.paused}
-                    onChange={(e) => change({ paused: e.currentTarget.checked })}
-                />
-            </div>
-
-            <div className="flex flex-col gap-2">
-                <Button type="submit" size="lg" loading={busy} disabled={!dirty || s.views.length === 0}>
+                <Button type="submit" size="lg" loading={busy} disabled={!dirty}>
                     Save
                 </Button>
                 {saved && !dirty && (
                     <p role="status" className="text-muted">
-                        Saved. The frame picks it up the next time it checks in, or press its button twice to
-                        update it now.
+                        Saved. Press KEY on the frame to refresh, or wait for its next scheduled update.
                     </p>
                 )}
                 {error && (
@@ -525,17 +436,11 @@ function FrameCard({ device, onChange }: { device: DeviceInfo; onChange: () => v
 }
 
 // preview is the frame's picture with choices that may not be saved yet.
-function preview(id: number, s: DeviceSettings, o: { light: boolean; scene?: string; words?: string }) {
-    const q = new URLSearchParams({
-        view: "tonight",
-        scene: o.scene ?? s.scene,
-        words: o.words ?? s.words,
-        ...(o.light ? { light: "1" } : {}),
-    });
+function preview(id: number, s: DeviceSettings, light: boolean) {
+    const q = new URLSearchParams({ view: s.default_view, words: s.words, light: light ? "1" : "0" });
     return `/api/v1/me/devices/${id}/preview.png?${q}`;
 }
 
-// Looks: how tonight's picture is drawn, chosen by looking at it.
 function Looks({
     device,
     s,
@@ -545,11 +450,47 @@ function Looks({
     s: DeviceSettings;
     change: (c: Partial<DeviceSettings>) => void;
 }) {
-    // the picture the choices are drawn on: dark, unless it's always light
-    const light = s.theme === "light";
+    const display = s.default_view === "week" ? "week" : s.words === "none" ? "building" : "text";
+    const label = display === "week" ? "Week ahead" : display === "text" ? "Building + text" : "Building";
+
     return (
         <fieldset className="flex flex-col gap-5">
             <legend className="mb-3 text-xl font-bold">How it looks</legend>
+
+            <Radio.Group
+                label="Display"
+                value={display}
+                onChange={(value) => {
+                    if (value === "week") {
+                        change({ default_view: "week" });
+                    } else {
+                        change({
+                            default_view: "tonight",
+                            words: value === "building" ? "none" : s.words === "none" ? "cause" : s.words,
+                        });
+                    }
+                }}
+            >
+                <div className="flex flex-col">
+                    <Radio className="flex min-h-11 items-center" value="building" label="Building" />
+                    <Radio className="flex min-h-11 items-center" value="text" label="Building + text" />
+                    <Radio className="flex min-h-11 items-center" value="week" label="Week ahead" />
+                </div>
+            </Radio.Group>
+
+            {display === "text" && (
+                <SegmentedControl
+                    size="md"
+                    value={s.words}
+                    onChange={(words) => change({ words })}
+                    data={[
+                        { value: "color", label: "Date and colors" },
+                        { value: "cause", label: "Include cause" },
+                    ]}
+                    fullWidth
+                    aria-label="Words under the tower"
+                />
+            )}
 
             <div className="flex flex-col gap-2">
                 <span className="font-bold" id={`theme-${device.id}`}>
@@ -566,72 +507,14 @@ function Looks({
                 <p className="text-sm text-muted">{THEME_NOTES[s.theme]}</p>
             </div>
 
-            <div className="flex flex-col gap-2">
-                <span className="font-bold" id={`scene-${device.id}`}>
-                    Picture
-                </span>
-                <div
-                    role="radiogroup"
-                    aria-labelledby={`scene-${device.id}`}
-                    className="grid grid-cols-3 gap-3"
-                >
-                    {SCENES.map((o) => {
-                        const on = s.scene === o.value;
-                        return (
-                            <button
-                                key={o.value}
-                                type="button"
-                                role="radio"
-                                aria-checked={on}
-                                onClick={() => change({ scene: o.value })}
-                                className={`flex flex-col items-center gap-2 rounded-lg p-2 text-center transition-colors ${
-                                    on ? "bg-raised ring-2 ring-accent" : "hover:bg-raised"
-                                }`}
-                            >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                    src={preview(device.id, s, { light, scene: o.value, words: "none" })}
-                                    alt=""
-                                    width={480}
-                                    height={800}
-                                    className="aspect-[3/5] w-full rounded-sm bg-black"
-                                />
-                                <span className={on ? "font-bold" : ""}>{o.label}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            <div className="flex flex-col gap-2">
-                <span className="font-bold" id={`words-${device.id}`}>
-                    Words under the tower
-                </span>
-                <SegmentedControl
-                    size="md"
-                    value={s.words}
-                    onChange={(v) => change({ words: v })}
-                    data={WORDS}
-                    fullWidth
-                    aria-labelledby={`words-${device.id}`}
-                />
-                <p className="text-sm text-muted">
-                    {s.words === "none"
-                        ? "Just the tower."
-                        : s.words === "color"
-                          ? "The date and tonight's colors."
-                          : "The date, tonight's colors, and what they're for."}
-                </p>
-            </div>
-
             <figure className="flex flex-col gap-2">
                 <div className="flex gap-4">
-                    {(s.theme === "auto" ? [true, false] : [light]).map((l) => (
+                    {(s.theme === "auto" ? [true, false] : [s.theme === "light"]).map((l) => (
                         <div key={String(l)} className="flex flex-1 flex-col items-center gap-2 sm:flex-none">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                                src={preview(device.id, s, { light: l })}
-                                alt={`Tonight on the frame${s.theme === "auto" ? (l ? ", by day" : ", at night") : ""}`}
+                                src={preview(device.id, s, l)}
+                                alt={`${label} on the frame${s.theme === "auto" ? (l ? ", by day" : ", at night") : ""}`}
                                 width={480}
                                 height={800}
                                 className="aspect-[3/5] w-full max-w-[240px] rounded-md border-[10px] border-[#1b1d22] bg-black shadow-lg"
@@ -642,9 +525,7 @@ function Looks({
                         </div>
                     ))}
                 </div>
-                <figcaption className="text-sm text-muted">
-                    Tonight, as the frame will show it once you save.
-                </figcaption>
+                <figcaption className="text-sm text-muted">Preview of the selected display.</figcaption>
             </figure>
         </fieldset>
     );

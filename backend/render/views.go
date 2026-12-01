@@ -85,7 +85,7 @@ func tonightView(c *canvas, d *Data, th theme) {
 		h += 18
 	}
 	bottom := Height - h
-	drawScene(c, newScene(d.Look, th, l.Colors, bottom))
+	drawScene(c, newScene(d.Look, th, l.Colors, d.Tonight, bottom))
 	if words == WordsNone {
 		return
 	}
@@ -284,7 +284,7 @@ func qrCard(c *canvas, at image.Point, size int, text string, th theme) image.Re
 // of the tower in tonight's colors.
 func setupView(c *canvas, d *Data, th theme) {
 	l := d.night(d.Tonight)
-	s := newScene(Look{Light: th.light, Scene: SceneTower}, th, l.Colors, 330)
+	s := newScene(Look{Light: th.light, Scene: SceneTower}, th, l.Colors, d.Tonight, 330)
 	drawScene(c, s)
 	c.fade(image.Rect(0, 230, Width, 330), th.bg, false)
 
@@ -360,7 +360,7 @@ func wifiQR(ssid, password string) string {
 // into the dark, and a line about tonight.
 func goodnightView(c *canvas, d *Data, th theme) {
 	l := d.night(d.Tonight)
-	s := newScene(Look{Light: th.light, Scene: SceneTower}, th, l.Colors, 470)
+	s := newScene(Look{Light: th.light, Scene: SceneTower}, th, l.Colors, d.Tonight, 470)
 	s.top = 96
 	drawScene(c, s)
 	c.fade(image.Rect(0, 330, Width, 470), th.bg, false)

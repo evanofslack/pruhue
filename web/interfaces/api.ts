@@ -250,40 +250,19 @@ export interface FeedbackDone {
 // source: devicetypes.go
 
 /**
- * DeviceSettings are what a frame's owner chooses. Views are render view
- * names: tonight, week, month, log.
+ * DeviceSettings are the display and look chosen by the frame's owner.
  */
 export interface DeviceSettings {
   /**
-   * DefaultView is what the frame shows after it syncs or redraws.
+   * DefaultView is the selected display: tonight or week.
    */
   default_view: string;
   /**
-   * Views are the ones the button cycles through, in order.
-   */
-  views: string[];
-  /**
-   * QuietStart and QuietEnd ("22:00", "07:00", Boston time) bound when the
-   * frame shows "good night" and doesn't redraw. Both empty for none.
-   */
-  quiet_start: string;
-  quiet_end: string;
-  /**
-   * Paused frames keep their picture and only check in once a day.
-   */
-  paused: boolean;
-  /**
-   * Theme is "dark" (the night sky, always), "auto" (paper by day, the
-   * night sky from lights-on until sunrise) or "light" (paper, always).
+   * Theme is light (paper), auto (paper from sunrise to lights-on), or dark.
    */
   theme: string;
   /**
-   * Scene is what's drawn around the tower: "tower", "skyline" or "river".
-   */
-  scene: string;
-  /**
-   * Words is how much tonight's picture says: "none", "color" (the date
-   * and colors) or "cause" (and what they're for).
+   * Words under the building: none, color (date and colors), or cause.
    */
   words: string;
 }

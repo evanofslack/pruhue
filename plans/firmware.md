@@ -1,7 +1,13 @@
 # Frame firmware: what it reads and how it behaves
 
-The server and the emulator (`/emulator?mode=device`) already speak this. Firmware is the last phase
-(see `pruhue.md`); this is the contract it has to meet.
+The PhotoPainter uses upstream [ESP32 PhotoFrame](https://github.com/aitjcize/esp32-photoframe)
+in URL mode with `https://pruhue.com/api/device/compat/current.png` and the prepared frame's access token.
+Assign the frame to its owner and choose the display in PruHue Settings. Press KEY to fetch the picture
+or let the firmware's schedule fetch it. Schedule a daily fetch at 4:05 a.m. Boston time for Light or Night,
+or hourly checks for Dark at night so the look changes after sunrise and lights-on. Unchanged images
+return HTTP 304.
+
+The device API below is implemented by the server and exercised by the emulator.
 
 ## Preparing a frame
 
@@ -10,7 +16,7 @@ The server and the emulator (`/emulator?mode=device`) already speak this. Firmwa
    give it to someone straight away (pick them, or `-for-user NAME`); otherwise whoever scans its code
    signed in gets it, or an admin gives it to someone later from `/admin`. A frame given to someone
    drops its claim code, so the welcome screen on its SD card is only seen until its first sync.
-2. **Wi-Fi, locally.** `just frame-config -from frame.json -wifi "Home:password" -wifi "Cape:password"
+2. **Wi-Fi for device API clients, locally.** `just frame-config -from frame.json -wifi "Home:password" -wifi "Cape:password"
    -out sd`. The networks go only into these files, never to the server.
 3. Copy `sd/` onto the frame's SD card (or write `config.json` into NVS when flashing).
 
@@ -57,12 +63,11 @@ The server and the emulator (`/emulator?mode=device`) already speak this. Firmwa
    SD.
 5. Show the right picture, redrawing only when it changed:
    - unclaimed: the `setup` item for tonight
-   - in quiet hours: `goodnight` for tonight
-   - else the current view for tonight (the default after a sync or rollover)
+   - else the owner's selected display for tonight
    - past the last night: the `stale` item
    - no network and nothing saved: `wifi`
 
-   A frame set to "dark at night" (`settings.theme` `auto`) gets each night's views twice: `theme`
+   A frame set to "dark at night" (`settings.theme` `auto`) gets each night's display twice: `theme`
    `dark`, and `theme` `light` with `from` and `until` (sunrise to lights-on). Of the items for a
    night and view, show the one whose window holds the time, else the one without a window. Redraw
    when the window opens or closes: wake at `from` and `until` as well as at the 4am rollover.
@@ -73,12 +78,8 @@ The server and the emulator (`/emulator?mode=device`) already speak this. Firmwa
 
 ## The button
 
-| Gesture | Does |
-|---|---|
-| Short | Next view from the bundle, no Wi-Fi. Queue `short`. |
-| Long | Instant feedback, queue `long` + `seen` (with tonight's date), then sync. |
-| Double (400 ms window) | Queue `double`, sync now. |
-| Hold ~8 s | Open the Wi-Fi setup hotspot and show `wifi.bin.gz`. |
+KEY checks in immediately and shows the owner's selected display. Wi-Fi setup is a separate action
+in the device emulator. The upstream PhotoFrame firmware handles its own setup and networking.
 
 ## Setup hotspot
 

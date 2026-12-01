@@ -111,8 +111,8 @@ ICS UIDs. Don't rename them without a migration.
   halftone only in the sky and the crown's glow, and paper grain (`feTurbulence`) over it all.
   Lit windows are solid inks. Its windows follow the night (`lib/windows.ts`, fixed per date: tenants of a few
   floors empty out in patches, lights left on till 11, a crew sweeping a floor, rooms in homes, the
-  observatory; weekends and holidays nearly dark; three dim levels, it's smoked glass); `live` follows the clock, other nights show 9pm. Web only, the frame keeps
-  its own windows. The red beacons blink in their own svg layer (`.beacon`), so blinking never repaints the scene.
+  observatory; weekends and holidays nearly dark; three dim levels, it's smoked glass); `live` follows the clock, other nights show 9pm. The frame draws its own date-seeded 9 p.m. window snapshot. The red beacons blink
+  in their own svg layer (`.beacon`), so blinking never repaints the scene.
 - Web pages: `/` is the whole site on one page, in sections: tonight, `#week`, `#nights` (signed in only,
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
   nights get a dot, a noted one links to `/night?d=…#note`). On a computer (`wide`, `lg:`) it's two columns under
@@ -218,16 +218,16 @@ ICS UIDs. Don't rename them without a migration.
   Prudle blackout, since both give the colors away.
 - Frames (`server/devices.go`): `/api/device/v1/{register,state,bundle,images/{sha}.bin.gz,events}` with a
   bearer token (no cookie, so no origin check); a 401 means "register again". `POST /events` is the
-  check-in and answers with the state. A bundle is every enabled view for tonight + 6 nights (plus
-  "goodnight" with quiet hours, and one `stale` picture for the night after); an unclaimed frame gets
-  only `setup`. Its version hashes the pictures' hashes, so it changes exactly when a picture would;
+  check-in and answers with the state. A bundle is the selected display for tonight + 6 nights (plus
+  one `stale` picture for the night after); an unclaimed frame gets `setup`. Both get a Wi-Fi screen. Its version hashes the pictures' hashes, so it changes exactly when a picture would;
   built bundles are cached in memory by the json of their inputs, pictures kept in `device_images` by
   sha256. A `seen` event is `MarkSeen` for the owner inside `canLog` (keeps stars and notes). Claim codes
   are `XXX-XXX` (`NormalizeClaimCode`); `DELETE /me/devices/{id}` unclaims (back to setup), the admin
-  delete forgets the token. Settings carry the look: `theme` (`dark` default, `auto`, `light`),
-  `scene`, `words` (`withDefaults` fills them for older settings). An `auto` frame's bundle has each
+  delete forgets the token. Settings choose Tonight or Week ahead, the words under the skyline, and the theme
+  (`light` default, `auto`, `dark`). An `auto` frame's bundle has each
   night twice, `dark` and `light` with `from`/`until` (sunrise to lights-on, `daylight`).
-  `/settings` draws its choices from `GET /me/devices/{id}/preview.png?view=&light=1&scene=&words=`. `/api/device/compat/current.png?token=` is for the stock firmware.
+  `/settings` draws its choices from `GET /me/devices/{id}/preview.png?view=&light=1&words=`.
+  `/api/device/compat/current.png?token=` is for upstream PhotoFrame in URL mode. KEY refreshes the selected image.
 - Prudle (December only): each night, guess tonight's colors with its cause as the clue. Only tonight is
   playable. A guess is a whole set (at most 3) and wins only when it is the answer exactly; each color comes back on,
   close (same family) or off; colors found on ride along in the next guess; the count is never shown, only "more
