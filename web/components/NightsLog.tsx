@@ -12,6 +12,7 @@ import { CauseLink } from "./CauseLink";
 import { Reactions } from "./Reactions";
 
 const RECENT = 5;
+const MORE = 10;
 
 // useFavorites is someone's top colors, or none while a night they logged is
 // Prudle-hidden (it would show in their colors).
@@ -22,7 +23,7 @@ export function useFavorites(stats: MyStats, nights: LoggedNight[]): ColorCount[
 
 // NightsLog is someone's logged nights: the stat tiles (unless the page says
 // them another way), then the newest few nights, each opening its night, with
-// its note first, and "Show all". When some nights have notes and some don't,
+// its note first, and "Show 10 more" a page at a time. When some nights have notes and some don't,
 // a switch shows only the noted ones (the first view on someone else's page).
 // Yours on the home page, anyone's on /person.
 export function NightsLog({
@@ -38,12 +39,13 @@ export function NightsLog({
 }) {
     const palette = usePalette();
     const { hidden } = usePrudle();
-    const [all, setAll] = useState(false);
+    const [count, setCount] = useState(RECENT);
     const noted = nights.filter((n) => n.note).length;
     const filter = noted > 0 && noted < nights.length;
     const [notes, setNotes] = useState(!own);
     const list = filter && notes ? nights.filter((n) => n.note) : nights;
-    const shown = all ? list : list.slice(0, RECENT);
+    const shown = list.slice(0, count);
+    const left = list.length - shown.length;
     const favorites = useFavorites(st, nights);
     // nothing logged yet: just the invitation, not a row of zeros
     if (nights.length === 0) {
@@ -88,7 +90,10 @@ export function NightsLog({
                 <SegmentedControl
                     size="md"
                     value={notes ? "notes" : "all"}
-                    onChange={(v) => setNotes(v === "notes")}
+                    onChange={(v) => {
+                        setNotes(v === "notes");
+                        setCount(RECENT);
+                    }}
                     data={[
                         { value: "notes", label: `With notes (${noted})` },
                         { value: "all", label: `All (${nights.length})` },
@@ -144,10 +149,23 @@ export function NightsLog({
                     </li>
                 ))}
             </ul>
-            {list.length > RECENT && (
-                <Button variant="default" size="md" onClick={() => setAll(!all)} className="self-start">
-                    {all ? "Show fewer" : `Show all (${list.length})`}
-                </Button>
+            {(left > 0 || count > RECENT) && (
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    {left > 0 && (
+                        <Button variant="default" size="md" onClick={() => setCount(count + MORE)}>
+                            {left > MORE ? `Show ${MORE} more (${left} left)` : `Show ${left} more`}
+                        </Button>
+                    )}
+                    {count > RECENT && (
+                        <button
+                            type="button"
+                            onClick={() => setCount(RECENT)}
+                            className="min-h-11 text-muted underline-offset-4 hover:text-fg hover:underline"
+                        >
+                            Show fewer
+                        </button>
+                    )}
+                </div>
             )}
         </>
     );

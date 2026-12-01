@@ -84,6 +84,9 @@ interface Row {
     report?: Report;
 }
 
+// OTHERS is how many of everyone else a night shows before "N more people".
+const OTHERS = 4;
+
 function Members({ date }: { date: string }) {
     const { data, reload } = useApi<NightSightings>(`/sightings/${date}`);
     const reports = useReports(date);
@@ -95,6 +98,10 @@ function Members({ date }: { date: string }) {
     const [error, setError] = useState<string>();
     const [reporting, setReporting] = useState(false);
     const [confirmUndo, setConfirmUndo] = useState(false);
+    // everyone else shows the first few; a link to one of them (#s-{id}) opens them all
+    const [allOthers, setAllOthers] = useState(
+        () => typeof location !== "undefined" && location.hash.startsWith("#s-"),
+    );
 
     useEffect(() => setNote(mine?.note ?? ""), [mine?.note, date]);
 
@@ -151,6 +158,8 @@ function Members({ date }: { date: string }) {
         if (row) row.report = r;
         else rows.set(r.user_id, { userId: r.user_id, name: r.name, report: r });
     }
+    const people = [...rows.values()];
+    const shownPeople = allOthers ? people : people.slice(0, OTHERS);
     const myReport = reports?.mine;
     const canReport = reports?.canReport ?? false;
 
@@ -305,7 +314,7 @@ function Members({ date }: { date: string }) {
             {error && <p className="text-danger">{error}</p>}
             {rows.size > 0 && (
                 <ul className="flex flex-col gap-3 border-t border-line pt-3" aria-label="Everyone else">
-                    {[...rows.values()].map((x) => (
+                    {shownPeople.map((x) => (
                         <li
                             key={x.userId}
                             id={`s-${x.userId}`}
@@ -343,6 +352,17 @@ function Members({ date }: { date: string }) {
                         </li>
                     ))}
                 </ul>
+            )}
+            {people.length > shownPeople.length && (
+                <button
+                    type="button"
+                    onClick={() => setAllOthers(true)}
+                    className="min-h-11 self-start text-muted underline-offset-4 hover:text-fg hover:underline"
+                >
+                    {people.length - shownPeople.length === 1
+                        ? "1 more person"
+                        : `${people.length - shownPeople.length} more people`}
+                </button>
             )}
             {reports && (
                 <ReportModal

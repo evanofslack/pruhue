@@ -209,7 +209,8 @@ ICS UIDs. Don't rename them without a migration.
   person per night, for the week before tonight and any night after (`canReport`). They change nothing on their
   own: `/admin/reports/{date}/accept` writes an override (picked colors, the night keeps its cause) and closes
   the night's open reports; `…/dismiss` just closes them. Re-reporting opens it again. The panel (`SawIt.tsx`)
-  is you first, then one row per other person with their sighting and report together (`useReports`); a report
+  is you first, then one row per other person with their sighting and report together (`useReports`; the first 4, then "N more
+  people", all of them when the url is `#s-{id}`); a report
   shows as a flag and `Swatches`. Take-backs (Undo, Clear stars, Change, Take back) are icon buttons: a word under
   `sm`, a tooltip above, found by `aria-label` in e2e.
 - Photos (`server/photos.go`, `components/Photos.tsx`): one per person per night inside `canLog`, members only.
