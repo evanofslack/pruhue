@@ -3,23 +3,29 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Skeleton } from "@mantine/core";
-import type { PrudleGuess, PrudleNight, PrudleState } from "@/interfaces/api";
+import type {
+    PracticeRoundCard,
+    PracticeRounds,
+    PrudleGuess,
+    PrudleNight,
+    PrudleState,
+} from "@/interfaces/api";
 import type { Color, ColorKey } from "@/interfaces/schedule";
 import { api, json, useApi } from "@/lib/api";
 import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
+import { nextRound, played, usePractice } from "@/lib/practice";
 import { type Mark, type Turn, guessError, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
-import { ColorLamp, LampRows } from "./Lamp";
+import { LampRows } from "./Lamp";
 import { ResultHeading, STATUS_WORD, ScoreReceipt } from "./PrudleBits";
 import { Rank, Standings } from "./Standings";
-import { PrudleBoard as Board, WORD, crown } from "./Prudle";
+import { PrudleBoard as Board, crown } from "./Prudle";
 
-// Prudle on the home page, December only. PrudleBoard is tonight's game, in
+// Prudle on the home page. PrudleBoard is tonight's game, in
 // the place of tonight's colors until it's over; the server grades each guess
-// and never sends the answer before then. PrudleResult, PrudleSection (your
-// wins and streak, and how the family did tonight) and PrudleSignIn come after.
-// Outside December, PracticeCard leads to /prudle.
+// and never sends the answer before then. PrudleResult and PrudleSignIn come
+// after. PrudleCard is Prudle's card on the home page, all year.
 
 // a guess, or {} to pass
 const post = <T,>(path: string, body: PrudleGuess | Record<string, never>) =>
@@ -170,45 +176,92 @@ export function PrudleResult({ date }: { date: string }) {
     );
 }
 
-// PrudleSection is a small card: your place, wins and streak, once you've
-// played tonight how the family did, the top of the board, and the way to
-// practice and your past rounds.
-export function PrudleSection({ tonight }: { tonight: string }) {
+// PrudleCard is Prudle on the home page, all year: a status line, in
+// December how everyone did tonight once you've played and the top of the
+// board, then Learn more (/prudle) and Play past nights, the next practice
+// round, wearing the Play now! sticker unless tonight's board is still to play.
+export function PrudleCard() {
     const { summary } = usePrudle();
-    if (!summary?.season || summary.off) return null;
-    if (!summary.done && summary.games.length === 0) return null;
+    const { me, saved, mine } = usePractice();
+    const cards = useApi<PracticeRounds>(me === null || mine.data ? "/prudle/practice/rounds" : null);
+    if (summary?.off || me === undefined) return null;
+    const n = (c: PracticeRoundCard) => played(c, saved, !!me);
+    const list = cards.data?.rounds ?? [];
+    const left = list.filter((c) => n(c) < c.nights.length).length;
+    const next = me ? mine.data?.next : nextRound(list, n)?.round;
+    const total = mine.data?.total ?? 0;
+    const season = !!summary?.season;
+    const tonightFirst = season && !!summary?.playable && !summary?.done;
+    // the board changes once tonight's game ends: load it again then
+    const done = summary?.done ? "done" : "playing";
+    const status = season
+        ? undefined
+        : !cards.data
+          ? ""
+          : total > 0
+            ? `${total} practice points · ${left} rounds left`
+            : `${left} rounds to play`;
     return (
         <section
-            id={summary.done || !summary.playable ? "prudle" : "prudle-card"}
+            id={summary?.done || !summary?.playable ? "prudle" : "prudle-card"}
             aria-label="Prudle"
             className="flex scroll-mt-4 flex-col gap-3"
         >
             <div className="flex flex-wrap items-baseline gap-x-4">
                 <h2 className="text-2xl font-bold">Prudle</h2>
                 <span className="text-lg text-muted">
-                    <Rank />
-                    {summary.won} won
-                    {summary.streak > 0 && ` · ${summary.streak} in a row`}
+                    {season && summary ? (
+                        <>
+                            <Rank key={done} />
+                            {summary.won} won
+                            {summary.streak > 0 && ` · ${summary.streak} in a row`}
+                        </>
+                    ) : (
+                        status
+                    )}
                 </span>
             </div>
-            {summary.done && <Family date={tonight} />}
-            <Standings />
-            <Button
-                component={Link}
-                href="/prudle"
-                variant="default"
-                size="lg"
-                className="w-full sm:w-auto sm:self-start"
-            >
-                Practice &amp; past rounds
-            </Button>
+            {!me && !season && (
+                <p className="text-lg text-muted">
+                    Guess the tower&apos;s colors from the night&apos;s cause.
+                </p>
+            )}
+            {season && summary?.done && <Everyone date={summary.tonight} />}
+            {season && me && <Standings key={done} />}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                {next ? (
+                    <span className="relative w-full sm:w-auto">
+                        {!tonightFirst && (
+                            <span className="sticker pointer-events-none absolute -top-4 right-3 z-10 rounded-lg bg-pop px-3 py-1 text-base font-extrabold text-on-pop shadow-lg ring-2 ring-surface">
+                                Play now!
+                            </span>
+                        )}
+                        <Button
+                            component={Link}
+                            href={`/prudle/play?r=${next}`}
+                            variant="default"
+                            size="lg"
+                            className="w-full sm:w-auto"
+                        >
+                            Play past nights
+                        </Button>
+                    </span>
+                ) : null}
+                <Link
+                    href="/prudle"
+                    className="inline-flex min-h-11 items-center text-lg text-muted underline underline-offset-4 hover:text-fg"
+                >
+                    Learn more
+                </Link>
+            </div>
         </section>
     );
 }
 
-// Family is how everyone did tonight: a card each with their guesses as lamps
-// (the night is open to you, so the colors give nothing away) and their points.
-function Family({ date }: { date: string }) {
+// Everyone is how everyone you can see did tonight: a card each with their
+// guesses as lamps (the night is open to you, so the colors give nothing away)
+// and their points.
+function Everyone({ date }: { date: string }) {
     const { data } = useApi<PrudleNight>(`/prudle/${date}`, 5 * 60_000);
     const palette = usePalette();
     if (!data || data.locked || data.players.length === 0 || !palette) return null;
@@ -232,12 +285,7 @@ function Family({ date }: { date: string }) {
                             <span className="font-bold text-fg">{p.points}</span> pts
                         </span>
                     </div>
-                    <LampRows
-                        turns={p.rows as Turn[]}
-                        palette={palette}
-                        won={p.status === "won"}
-                        size={16}
-                    />
+                    <LampRows turns={p.rows as Turn[]} palette={palette} won={p.status === "won"} size={16} />
                 </li>
             ))}
         </ul>
@@ -256,51 +304,5 @@ export function PrudleSignIn() {
                 Sign in to play
             </Button>
         </div>
-    );
-}
-
-// PracticeCard leads to practice on past nights, outside December. It shows
-// the game instead of naming it: three colors marked the way the board marks
-// them (correct, close, wrong), and a tilted "Play now!" sticker on its corner.
-const SAMPLE: [ColorKey, Mark][] = [
-    ["red", "hit"],
-    ["pink", "close"],
-    ["blue", "miss"],
-];
-
-export function PracticeCard() {
-    const palette = usePalette();
-    return (
-        <Link
-            href="/prudle"
-            className="relative mt-3 flex items-center justify-between gap-4 rounded-xl bg-panel px-4 py-4 hover:bg-raised"
-        >
-            <span className="sticker absolute -top-4 right-3 rounded-lg bg-pop px-3 py-1 text-base font-extrabold text-on-pop shadow-lg ring-2 ring-surface">
-                Play now!
-            </span>
-            <span className="flex min-w-0 flex-col gap-2">
-                <span className="text-2xl font-bold">Prudle</span>
-                <span className="text-lg text-muted">
-                    Guess the tower&apos;s colors from the night&apos;s cause.
-                </span>
-                {palette && (
-                    <span className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-hidden>
-                        {SAMPLE.map(([k, m]) => {
-                            const c = palette.get(k);
-                            if (!c) return null;
-                            return (
-                                <span key={k} className="inline-flex items-center gap-1.5 text-muted">
-                                    <ColorLamp pick={{ key: k, mark: m }} palette={palette} size={28} />
-                                    {WORD[m]}
-                                </span>
-                            );
-                        })}
-                    </span>
-                )}
-            </span>
-            <span className="text-3xl text-muted" aria-hidden>
-                ›
-            </span>
-        </Link>
     );
 }

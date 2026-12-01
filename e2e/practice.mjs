@@ -48,14 +48,17 @@ async function roundCard(r) {
 // home: Prudle, what it is, Play now!
 await p.goto(URL);
 await p.waitForSelector("#week");
-const card = p.locator("a[href='/prudle']");
+const card = p.locator("section[aria-label=Prudle]");
+await card.locator("a[href^='/prudle/play']").waitFor();
 check("home has the Prudle card outside December", await card.isVisible());
 check("the card says what the game is", (await card.textContent()).includes("Guess the tower"));
-check("the card says Play now!", await card.locator("text=Play now!").isVisible());
+check("the card counts the rounds", /\d+ rounds to play/.test(await card.textContent()), await card.textContent());
+check("Play past nights wears Play now!", await card.locator("text=Play now!").isVisible());
+const firstRound = await card.locator("a[href^='/prudle/play']").getAttribute("href");
 await shot(p, "practice-card");
 
 // the Prudle page: how to play open, then the rounds, the easiest unplayed on top with the sticker
-await card.click();
+await card.locator("text=Learn more").click();
 await p.waitForSelector("#rounds a[href^='/prudle/play']");
 check("practice has no sideways scroll", !(await sideways(p)));
 check("how to play is open before you've played", await p.locator("details[open] >> text=How to play").isVisible());
@@ -70,6 +73,7 @@ const top = p.locator("#rounds a[href^='/prudle/play']").first();
 const pick = Number((await top.getAttribute("href")).split("r=")[1]);
 check("the top round is the easiest", rounds.find((r) => r.round === pick).possible === easiest, String(pick));
 check("the top round wears the sticker", await top.locator("text=Play now!").isVisible());
+check("the home card plays the same round", firstRound === `/prudle/play?r=${pick}`, firstRound);
 await shot(p, "practice-hub");
 
 // play it: night 1, the right guess first time is Called it
@@ -177,23 +181,31 @@ await p.waitForSelector("[aria-label=Everyone] >> text=You");
 check("a finished round shows everyone's guesses", (await p.locator("[aria-label=Everyone] [role=img]").count()) > 0);
 await shot(p, "practice-everyone");
 
-// signed in, the card comes before Your nights
+// signed in: Prudle in the menu, and the card comes before Your nights with your points
+await p.click("[aria-label=Account]");
+const menuPrudle = await p.locator("[role=menuitem]:has-text('Prudle')").waitFor({ timeout: 5000 }).then(() => true, () => false);
+check("the menu has Prudle", menuPrudle);
+await p.keyboard.press("Escape");
 await p.goto(URL);
 await p.waitForSelector("#nights");
-await p.waitForSelector("a[href='/prudle']");
+await p.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
 check(
     "signed in, the card comes before Your nights",
-    await p.evaluate(() =>
-        document.querySelector("#nights")?.previousElementSibling?.matches("a[href='/prudle']"),
-    ),
+    await p.evaluate(() => document.querySelector("#nights")?.previousElementSibling?.matches("section[aria-label=Prudle]")),
 );
+const pts = await p
+    .locator(`section[aria-label=Prudle] >> text=${total[1]} practice points`)
+    .waitFor({ timeout: 5000 })
+    .then(() => true, () => false);
+check("signed in, the card has your practice points", pts, await p.locator("section[aria-label=Prudle]").textContent());
 await shot(p, "practice-card-signed-in");
 
-// December has the real game: no practice card
+// December: the card is still there, past nights and all
 const dec = await open(browser, views.phone, process.env.DECEMBER_NOW);
 await dec.goto(DECEMBER);
 await dec.waitForSelector("#week");
-check("no practice card in December", (await dec.locator("a[href='/prudle']").count()) === 0);
+await dec.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
+check("in December the card still plays past nights", true);
 
 await browser.close();
 finish();

@@ -117,7 +117,8 @@ ICS UIDs. Don't rename them without a migration.
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
   nights get a dot, a noted one links to `/night?d=…#note`). On a computer (`wide`, `lg:`) it's two columns under
   tonight: the week over the calendar on the left, Prudle, your nights and lately on the right (signed out, the
-  calendar takes the right). The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
+  week over the Prudle card on the left, the calendar on the right). The Prudle card (`PrudleCard`) is there all
+  year, right after This week on a phone. The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
   phone a game (`PrudleBoard scene`, tonight's December board and practice) shows only the top (`.scene-crop`,
   spire to setback) and opens to the whole scene when the game ends. On a computer it's
   about the window's height and sticky, so it stays in view beside long notes. In
@@ -125,8 +126,9 @@ ICS UIDs. Don't rename them without a migration.
   `/docs` (stock Swagger UI from `swagger-ui-dist`, copied to `public/swagger` by `npm run swagger` before
   dev/build; don't bundle swagger-ui through next, its OpenAPI 3.1 support breaks), `/emulator` (frame
   previews; only when `/meta` says `dev`, settings live in the url), `/claim?code=` (a frame's setup QR
-  lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
-  below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
+  lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (Prudle's page:
+  how to play, December's game and board in season, the rounds of past nights, your record; "Prudle" in the account
+  menu), `/prudle/play?r=` (a practice round, below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
   cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, in two sections, Sightings (the stats and
   nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
@@ -271,10 +273,12 @@ ICS UIDs. Don't rename them without a migration.
   rounds, `next` (the list's first you haven't finished), `left` and `total`. A round's results
   (`…/rounds/{n}/results`, everyone's guesses as lamps) are locked until you've played every night it shows. Signed
   out, rounds live in localStorage (`lib/practice.ts`, also the game in progress) and are sent on sign-in. The home
-  page's
-  `PracticeCard` (outside December; above Your nights signed in, under This week signed out) shows the game as
-  three marked swatches (`MarkedSwatch`) with a tilted "Play now!" sticker (`.sticker`, the `pop` token, the one
-  loud color). Tonight's December board is the same big scene. e2e `practice.mjs`.
+  page's `PrudleCard` (`PrudleGame.tsx`, all year) has a status line (December: wins and streak; else rounds to play
+  or your practice points), in December how everyone did tonight once you've played and the top of the board, then
+  Learn more (`/prudle`) and Play past nights (`next`, or the list's first unplayed signed out). One tilted "Play
+  now!" sticker per screen (`.sticker`, the `pop` token, the one loud color) sits on the way into the next round:
+  Play past nights, the hub's top round, Next round; it's hidden in December while tonight's game is unplayed (the
+  board comes first). Tonight's December board is the same big scene. e2e `practice.mjs`.
 - Frame setup: an unclaimed frame's bundle is the welcome screen (`setup`, tonight + 6) plus `wifi`; a
   claimed one adds `wifi` (empty date) to its views. A frame gets an owner by its code on `/claim`
   (signed in; signed out it offers sign in or `/join`), or from an admin: `PUT /admin/devices/{id}/owner`

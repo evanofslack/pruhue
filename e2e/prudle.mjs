@@ -56,6 +56,8 @@ await wren.waitForSelector(`${night("2026-12-11")} [data-mark=hidden]`);
 check("later nights are hidden on the calendar", true);
 check("no colors named in the week", !(await wren.locator("#week").textContent()).includes("Red"));
 await shot(wren, "prudle-board");
+await wren.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
+check("no sticker on past nights while tonight waits", (await wren.locator("section[aria-label=Prudle] >> text=Play now!").count()) === 0);
 
 // red and pink holds the answer but isn't it: no win, and red stays in
 await wren.click('button[aria-label="Red"]');
