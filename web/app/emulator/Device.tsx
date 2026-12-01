@@ -13,7 +13,6 @@ import {
     TextInput,
 } from "@mantine/core";
 import {
-    IconCheck,
     IconExternalLink,
     IconFileUpload,
     IconPlugConnected,
@@ -38,7 +37,6 @@ import {
     POWER,
     WIDTH,
     clockAt,
-    cycle,
     daysOnCharge,
     decodeFrame,
     paint,
@@ -49,8 +47,7 @@ import {
 
 // Device mode: a virtual frame. It registers, waits to be claimed, checks in
 // on the schedule the server gives it, downloads the pictures it's missing
-// and decodes them the way the firmware will, and answers the button: short
-// for the next view (no Wi-Fi), long to log "seen" and sync, double to sync.
+// and decodes them the way the firmware will. KEY refreshes the selected display.
 // The token stays in localStorage; everything else is in the url or memory.
 
 export interface DeviceParams {
@@ -182,7 +179,6 @@ export function Device({
     const [state, setState] = useState<DeviceState>();
     const [bundle, setBundle] = useState<Bundle>();
     const [picsVersion, setPicsVersion] = useState(0);
-    const [view, setView] = useState("tonight");
     const [queue, setQueue] = useState<DeviceEventIn[]>([]);
     const [log, setLog] = useState<Line[]>([]);
     const [syncing, setSyncing] = useState(false);
@@ -190,11 +186,9 @@ export function Device({
     const [nextAt, setNextAt] = useState<number>();
     const [shown, setShown] = useState<string>();
     const [flashing, setFlashing] = useState(false);
-    const [feedback, setFeedback] = useState<string>();
     const [usage, setUsage] = useState({ syncs: 0, refreshes: 0, wakes: 0 });
     const [pressesPerDay, setPressesPerDay] = useState(4);
-    const [frozen, setFrozen] = useState<number>(); // a paused frame's moment
-    // wifi: no known network answered ("lost"), or the button was held to
+    // wifi: no known network answered ("lost"), or setup was opened to
     // add one ("setup"); either way the frame shows its Wi-Fi screen
     const [wifi, setWifi] = useState<"lost" | "setup">();
     const fails = useRef(0);
@@ -309,7 +303,6 @@ export function Device({
                 fails.current = 0;
                 setWifi((w) => (w === "lost" ? undefined : w));
                 setQueue([]);
-                setState(st);
                 setUsage((u) => ({ ...u, syncs: u.syncs + 1 }));
                 let got = "";
                 if (st.bundle_version !== bundle?.version) {
@@ -317,17 +310,17 @@ export function Device({
                         creds.token,
                         `/bundle${bundle ? `?have=${bundle.version}` : ""}`,
                     );
-                    if (b.status === 200) {
-                        const nb: Bundle = await b.json();
-                        const d = await download(creds.token, nb, inks);
-                        setBundle(nb);
-                        got = `, new bundle ${nb.version.slice(0, 6)}: ${nb.items.length} pictures, downloaded ${d.count} (${Math.round(d.bytes / 1024)} KB)`;
+                    const nb: Bundle | undefined = b.status === 200 ? await b.json() : undefined;
+                    if (nb?.version !== st.bundle_version) {
+                        throw new Error("the bundle changed during refresh");
                     }
+                    const d = await download(creds.token, nb, inks);
+                    setBundle(nb);
+                    got = `, new bundle ${nb.version.slice(0, 6)}: ${nb.items.length} pictures, downloaded ${d.count} (${Math.round(d.bytes / 1024)} KB)`;
                 }
-                setView(st.settings.default_view);
+                setState(st);
                 const at = clock();
                 setLastSync(at);
-                setFrozen(at);
                 setNextAt(at + st.next_checkin_s * 1000);
                 note(
                     `synced (${reason}), sent ${events.length} event${events.length === 1 ? "" : "s"}${got || ", bundle unchanged"}; next in ${until(st.next_checkin_s * 1000)}`,
@@ -382,9 +375,7 @@ export function Device({
 
     const settings: DeviceSettings | undefined = state?.settings;
     const claimed = !!state?.claimed;
-    // a paused frame keeps its picture until the button or a sync moves it
-    const at = settings?.paused && frozen ? frozen : now;
-    const target = pick(bundle, claimed, settings, view, at, !!wifi);
+    const target = pick(bundle, claimed, settings, now, !!wifi);
 
     // redraw only when the picture changes, with a flash like the panel's
     useEffect(() => {
@@ -407,37 +398,13 @@ export function Device({
         if (pic && inks && canvas.current) paint(canvas.current, pic, inks, palette);
     }, [shown, inks, palette, picsVersion]);
 
-    const stamp = () => new Date(clock()).toISOString();
-    const short = () => {
+    const refresh = () => {
         setUsage((u) => ({ ...u, wakes: u.wakes + 1 }));
-        setQueue((q) => [...q, { type: "short", at: stamp() }]);
-        setFrozen(clock());
-        if (!settings || !claimed) return note("short press: nothing to cycle until the frame is claimed");
-        const order = cycle(settings);
-        const next = order[(order.indexOf(view) + 1) % order.length];
-        setView(next);
-        note(`short press: ${next}`);
+        sync("KEY refresh", [{ type: "short", at: new Date(clock()).toISOString() }]);
     };
-    const long = () => {
-        setUsage((u) => ({ ...u, wakes: u.wakes + 1 }));
-        const night = tonightAt(clock());
-        setFeedback(claimed ? "Logged tonight" : "Not set up yet");
-        setTimeout(() => setFeedback(undefined), 2500);
-        note(`long press: seen ${night}`);
-        sync("long press", [
-            { type: "long", at: stamp() },
-            { type: "seen", at: stamp(), date: night },
-        ]);
-    };
-    const double = () => {
-        setUsage((u) => ({ ...u, wakes: u.wakes + 1 }));
-        note("double press: sync now");
-        sync("double press", [{ type: "double", at: stamp() }]);
-    };
-    const hold = () => {
-        setUsage((u) => ({ ...u, wakes: u.wakes + 1 }));
+    const openWifiSetup = () => {
         setWifi("setup");
-        note(`held 8 s: Wi-Fi setup, hotspot ${creds?.ap.ssid} open`);
+        note(`Wi-Fi setup, hotspot ${creds?.ap.ssid} open`);
     };
     // join is the setup page's "Join": the frame learns the network and,
     // since it answers, gets back online
@@ -677,26 +644,13 @@ export function Device({
                                     }}
                                 />
                             )}
-                            {feedback && (
-                                <div className="absolute inset-x-0 top-1/2 mx-auto flex w-max -translate-y-1/2 items-center gap-2 rounded-full bg-black/80 px-4 py-2 font-bold text-white">
-                                    <IconCheck size={18} /> {feedback}
-                                </div>
-                            )}
                         </div>
-                        <div className="flex gap-2" role="group" aria-label="The frame's button">
-                            <Button variant="default" onClick={short} disabled={!creds}>
-                                Short press
-                            </Button>
-                            <Button variant="default" onClick={long} disabled={!creds}>
-                                Long press
-                            </Button>
-                            <Button variant="default" onClick={double} disabled={!creds} loading={syncing}>
-                                Double press
-                            </Button>
-                            <Button variant="default" onClick={hold} disabled={!creds}>
-                                Hold 8 s
-                            </Button>
-                        </div>
+                        <Button variant="default" onClick={refresh} disabled={!creds} loading={syncing}>
+                            KEY refresh
+                        </Button>
+                        <Button variant="subtle" onClick={openWifiSetup} disabled={!creds}>
+                            Wi-Fi setup
+                        </Button>
                         {wifi && creds && (
                             <SetupPage creds={creds} onJoin={join} onClose={() => setWifi(undefined)} />
                         )}
@@ -717,7 +671,6 @@ export function Device({
                                     ? `${showing.stale ? "out of date: " : ""}${showing.view}${showing.date ? `, ${showing.date}` : ""}${showing.theme ? ` (${showing.theme === "light" ? "by day" : "at night"})` : ""}`
                                     : "nothing yet"}
                                 {flashing && " (refreshing…)"}
-                                {settings?.paused && " · paused"}
                             </dd>
                             <dt className="text-muted">Bundle</dt>
                             <dd data-items={bundle?.items.length ?? 0}>

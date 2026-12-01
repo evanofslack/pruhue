@@ -21,7 +21,7 @@ Status: planning (2026-11-08). No hardware in hand yet; firmware is the last pha
 | Notifications | None: no push, email or text. The QR code on the frame opens a mobile web page. |
 | Display | A responsive desktop layout **and** an always-on `/display` route. |
 | Renderer | Pure Go drawing → dither → pack into the panel's format. The emulator shows the same images. |
-| Frame | Waveshare ESP32-S3 PhotoPainter, **portrait 480×800**, on battery (USB is a bonus). Firmware in C on ESP-IDF via `idf.py`, forked from `aitjcize/esp32-photoframe`. |
+| Frame | Waveshare ESP32-S3 PhotoPainter, **portrait 480×800**, on battery (USB is a bonus). Upstream `aitjcize/esp32-photoframe` in URL mode. |
 | Default color | **White** on any night with no listed lighting (`scheduled:false`). |
 | Ops | Docker Compose + Caddy on the amd64 VPS. GitHub Actions publish to Docker Hub (copy go-poker's `publish.yml`). The VPS runs `docker compose pull && up -d`. |
 | Commands | A `justfile` (submodules `mod web` / `mod firmware` later if useful). |
@@ -99,7 +99,7 @@ pruhue/
 - `sightings`: `user_id`, `date`, `seen_at`, `rating` (1–5, nullable), `note`, `source` (`web` | `device`), `updated_at`. Unique on (`user_id`, `date`).
 - `devices`
   - Identity: `id`, hash of the token, `user_id` (who claimed it), `name`, `claim_code`, `claimed_at`
-  - Settings (JSON): default view, which views the button cycles through, quiet hours, paused
+  - Settings (JSON): selected display, theme, words
   - Last reported: `last_checkin_at`, `battery_mv`, `power` (`usb` | `battery`), `fw_version`
 - `device_events`: `device_id`, `type`, `at`, `payload`. Events arrive in batches and may be delayed, sent after the frame was offline.
 
@@ -204,7 +204,7 @@ Everything under `/api/v1`. JSON only. tygo generates the TypeScript types, and 
   - `week`: 7 color swatches with names
   - `month`: a calendar grid of colors
   - `log`: her counts, favorite colors and recent ratings
-  - system screens: setup (QR to link the frame), good night (quiet hours), stale-data banner, low-battery icon
+  - system screens: setup (QR to link the frame), stale-data banner, low-battery icon
 - **Iteration loop:** `GET /dev/render/{view}?date=&user=&palette=measured|ideal` (dev only), plus
   `just render view=tonight date=2026-12-12` writing a PNG, and `air` to rebuild Go on save. This keeps
   Go layout work quick despite having no HTML.
@@ -220,7 +220,7 @@ Static export can't generate pages for dynamic paths, so routes take query param
 | `/night?d=` | The same for any date. **The QR code on the frame points here.** |
 | `/calendar` | A month grid of colors. December is the showcase. |
 | `/log` | Her sightings, ratings and stats. |
-| `/settings` | Frame settings (default view, which views the button cycles, quiet hours, pause) and her passkeys. Says "applies on the frame's next sync, or double-press to sync now." |
+| `/settings` | Frame display, theme, text, and her passkeys. Press KEY for an immediate refresh. |
 | `/claim?code=` | Link a frame to the account. |
 | `/invite?t=`, `/login` | Passkey registration and sign-in. |
 | `/admin` | Invites, overrides, scrape runs and warnings, devices. |
@@ -236,7 +236,7 @@ Static export can't generate pages for dynamic paths, so routes take query param
   - A frame graphic at **true size** (~128 ppi), in portrait.
   - Toggle between measured, ideal and raw-pixel views, with a zoom/pixel inspector.
   - An optional ~20 s redraw flash animation.
-- **Controls:** buttons for KEY short, long and double press; a clock override (time travel); USB/battery switch with battery-level slider; offline toggle; "simulate a broken scrape."
+- **Controls:** KEY refresh; a clock override (time travel); USB/battery switch with battery-level slider; offline toggle; "simulate a broken scrape."
 - **Debug output:** a log of syncs and redraws, the queued events, and a running estimate of battery use per day.
 
 ## Firmware (last phase; ESP-IDF, `idf.py`)
@@ -250,20 +250,9 @@ Static export can't generate pages for dynamic paths, so routes take query param
    - Does the stand support portrait?
    - What's the sleep current, and how much does one sync cost?
 
-**Stage B, fork it:**
-- **Wake reasons:** the clock (noon redraw, rollover just after midnight, daily sync) or KEY.
-- **Button gestures:** read after waking (hold time measured at boot, 400 ms window for a double press).
-  - Short: show the next view from the saved bundle, with no Wi-Fi.
-  - Long: log "seen," with immediate feedback, then sync and redraw.
-  - Double: sync now.
-- **Bundle storage:** saved to flash or the SD card. Downloads are verified by hash. Events are queued in NVS (on-chip settings storage).
-- **Power-aware:** checks hourly on USB, once a day on battery. Redraws only when the image changed.
-- **Setup and updates:**
-  - Wi-Fi via captive portal or `wifi.txt` on the SD card (both already in aitjcize).
-  - Then device register, then the claim QR.
-  - Over-the-air updates with rollback.
-- **Reference code:** Waveshare's repo for pins and charging, `tuanpmt/esp_epaper` for the panel, FlightPortrait's frame for the protocol and backoff patterns.
-- `firmware/justfile`: `build`, `flash`, `monitor`, `menuconfig`, `erase` (wrapping `idf.py`).
+**Current frame:** Keep upstream PhotoFrame in URL mode and use KEY to refresh the chosen display.
+See [the frame setup and device API contract](firmware.md) for scheduling and emulator behavior.
+
 
 ## Ops
 

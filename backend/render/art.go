@@ -108,6 +108,7 @@ type scene struct {
 	th      theme
 	kind    Scene
 	colors  []schedule.ColorKey
+	windows windowNight
 	cx, top int // the spire's tip
 	horizon int // the foot of the buildings, or the river's far bank
 	bottom  int // the picture's lower edge
@@ -115,8 +116,8 @@ type scene struct {
 
 // newScene lays out a full-width picture from the top of the canvas down to
 // bottom.
-func newScene(l Look, th theme, colors []schedule.ColorKey, bottom int) scene {
-	s := scene{th: th, kind: l.scene(), colors: colors, cx: Width / 2, top: 30, horizon: bottom, bottom: bottom}
+func newScene(l Look, th theme, colors []schedule.ColorKey, day schedule.Date, bottom int) scene {
+	s := scene{th: th, kind: l.scene(), colors: colors, windows: windowsAtNine(day), cx: Width / 2, top: 30, horizon: bottom, bottom: bottom}
 	if s.kind == SceneRiver {
 		s.horizon = bottom - max(90, (bottom-300)/4)
 	}
@@ -133,7 +134,7 @@ func drawScene(c *canvas, s scene) {
 	if s.kind != SceneTower {
 		farSkyline(c, s)
 	}
-	drawTower(c, s.cx, s.top, s.horizon, s.colors, s.th)
+	drawTower(c, s.cx, s.top, s.horizon, s.colors, s.th, s.windows)
 	switch s.kind {
 	case SceneTower:
 		// the shaft fades into the night (or the paper) instead of ending
@@ -149,13 +150,21 @@ func drawScene(c *canvas, s scene) {
 // nightSky: black overhead, a little city glow toward the horizon, a few
 // stars, and the crown's light on the sky around it.
 func nightSky(c *canvas, s scene) {
-	if s.kind != SceneTower { // the city's glow on the sky, behind the skyline
-		from := s.horizon * 45 / 100
-		for y := from; y < s.horizon; y++ {
-			t := float64(y-from) / float64(s.horizon-from)
-			c.fill(image.Rect(0, y, Width, y+1), Mix{A: Black, B: Blue, Amount: 0.02 + 0.2*t*t})
-		}
+	top := 0
+	for _, band := range []struct {
+		end   int
+		paint Mix
+	}{
+		{22, Mix{A: Black, B: Blue, Amount: 0.65}},
+		{42, Mix{A: Blue, B: White, Amount: 0.06}},
+		{66, Mix{A: Blue, B: White, Amount: 0.13}},
+		{100, Mix{A: Blue, B: White, Amount: 0.21}},
+	} {
+		bottom := s.horizon * band.end / 100
+		c.fill(image.Rect(0, top, Width, bottom), band.paint)
+		top = bottom
 	}
+
 	for _, p := range [][2]int{{38, 52}, {92, 128}, {61, 214}, {140, 40}, {22, 300}, {118, 262},
 		{350, 70}, {412, 34}, {438, 150}, {376, 196}, {452, 248}, {330, 118}, {406, 312}, {70, 380}} {
 		x, y := p[0], p[1]
@@ -197,7 +206,7 @@ func glow(c *canvas, cx, cy, rx, ry int, ink Ink, amount float64) {
 
 // drawTower draws the tower with its spire's tip at (cx, top), its shaft
 // running down to bottom.
-func drawTower(c *canvas, cx, top, bottom int, colors []schedule.ColorKey, th theme) {
+func drawTower(c *canvas, cx, top, bottom int, colors []schedule.ColorKey, th theme, night windowNight) {
 	bands := expandBands(colors)
 	R := func(x0, y0, x1, y1 int) image.Rectangle {
 		return image.Rect(cx+x0, top+y0, cx+x1, top+y1)
@@ -206,6 +215,9 @@ func drawTower(c *canvas, cx, top, bottom int, colors []schedule.ColorKey, th th
 	edge := Paint(Mix{A: Black, B: White, Amount: 0.4})
 	if th.light {
 		lit, edge = Solid(Black), Solid(Black)
+	} else if firstInk(bands[0]) == Blue {
+		// The blue mast needs a lighter ink against the blue sky.
+		lit = Mix{A: Blue, B: White, Amount: 0.65}
 	}
 
 	// the spire: a whip on top, then a lattice mast widening to its legs
@@ -267,24 +279,7 @@ func drawTower(c *canvas, cx, top, bottom int, colors []schedule.ColorKey, th th
 		c.fill(image.Rect(shaft.Min.X, shaft.Min.Y, shaft.Min.X+1, shaft.Max.Y), edge)
 		c.fill(image.Rect(shaft.Max.X-1, shaft.Min.Y, shaft.Max.X, shaft.Max.Y), edge)
 	}
-	for f, y := 0, top+shaftTop+5; y < bottom; f, y = f+1, y+floorPitch {
-		if f%14 == 13 { // a mechanical floor: no windows
-			continue
-		}
-		for x := -towerHalf + 4; x+2 <= towerHalf-3; x += 4 {
-			r := image.Rect(cx+x, y, cx+x+2, y+5)
-			switch n := noise(x, f, 3); {
-			case th.light:
-				c.fill(r, Solid(White))
-			case n < 0.07:
-				c.fill(r, Solid(White))
-			case n < 0.1:
-				c.fill(r, Mix{A: White, B: Yellow, Amount: 0.5})
-			default:
-				c.fill(r, Mix{A: Black, B: Blue, Amount: 0.2})
-			}
-		}
-	}
+	towerWindows(c, shaft, night, th.light)
 	// the crown's light spills down the top floors
 	if !th.light {
 		c.fade(image.Rect(cx-towerHalf+1, top+shaftTop+1, cx+towerHalf-1, top+shaftTop+16), Black, false)
@@ -321,8 +316,8 @@ type building struct {
 func farSkyline(c *canvas, s scene) {
 	H := float64(s.horizon - (s.top + ringTop))
 	top := func(h float64) int { return s.horizon - int(h*H) }
-	glass := Paint(Mix{A: Black, B: Blue, Amount: 0.16})
-	dark := Paint(Solid(Black))
+	glass := Paint(Mix{A: Black, B: Blue, Amount: 0.72})
+	dark := Paint(Mix{A: Black, B: Blue, Amount: 0.53})
 	if s.th.light {
 		glass, dark = Mix{A: White, B: Blue, Amount: 0.22}, Mix{A: White, B: Black, Amount: 0.18}
 	}
@@ -332,7 +327,7 @@ func farSkyline(c *canvas, s scene) {
 	c.fill(image.Rect(hx0+22, top(0.74), hx0+25, s.horizon), Solid(s.th.bg))
 	// a dark tower behind the right side of the Pru
 	c.fill(image.Rect(s.cx+70, top(0.6), s.cx+142, s.horizon), dark)
-	windows(c, image.Rect(s.cx+86, top(0.6)+6, s.cx+142, s.horizon), 0.05, 11, s.th)
+	neighborWindows(c, image.Rect(s.cx+86, top(0.6)+6, s.cx+142, s.horizon), 0.05, 11, s.windows, false)
 }
 
 // nearSkyline: 111 Huntington's dome to the left, slabs to the right, and
@@ -340,7 +335,7 @@ func farSkyline(c *canvas, s scene) {
 func nearSkyline(c *canvas, s scene) {
 	H := float64(s.horizon - (s.top + ringTop))
 	top := func(h float64) int { return s.horizon - int(h*H) }
-	body := Paint(Solid(Black))
+	body := Paint(Mix{A: Black, B: Blue, Amount: 0.29})
 	trim := Paint(Mix{A: Black, B: White, Amount: 0.7})
 	if s.th.light {
 		body, trim = Mix{A: White, B: Black, Amount: 0.3}, Solid(White)
@@ -348,7 +343,7 @@ func nearSkyline(c *canvas, s scene) {
 	for i, b := range []building{{-246, -176, 0.3}, {120, 182, 0.38}, {176, 246, 0.27}, {86, 132, 0.2}} {
 		r := image.Rect(s.cx+b.x0, top(b.h), s.cx+b.x1, s.horizon)
 		c.fill(r, body)
-		windows(c, r.Inset(4), 0.09, 20+i, s.th)
+		neighborWindows(c, r.Inset(4), 0.09, 20+i, s.windows, false)
 	}
 
 	// 111 Huntington: a round-shouldered tower capped with a ribbed dome
@@ -357,7 +352,7 @@ func nearSkyline(c *canvas, s scene) {
 	mid := float64(bx0+bx1) / 2
 	rx, ry := float64(bx1-bx0)/2-4, 24.0
 	c.fill(image.Rect(bx0, bt, bx1, s.horizon), body)
-	windows(c, image.Rect(bx0+4, bt+8, bx1-4, s.horizon), 0.14, 31, s.th)
+	neighborWindows(c, image.Rect(bx0+4, bt+8, bx1-4, s.horizon), 0.14, 31, s.windows, false)
 	c.fill(image.Rect(bx0+2, bt-4, bx1-2, bt), body)
 	var dome []pt
 	for i := 0; i <= 24; i++ {
@@ -387,23 +382,8 @@ func nearSkyline(c *canvas, s scene) {
 			cx := x + 4 + int(noise(i, 3, 41)*float64(w-10))
 			c.fill(image.Rect(cx, r.Min.Y-7, cx+4, r.Min.Y), roof)
 		}
-		windows(c, image.Rect(x+3, r.Min.Y+6, x+w-3, s.horizon-2), 0.16, 50+i, s.th)
+		neighborWindows(c, image.Rect(x+3, r.Min.Y+6, x+w-3, s.horizon-2), 0.16, 50+i, s.windows, true)
 		x += w
-	}
-}
-
-// windows lights a few windows in r (the dark only).
-func windows(c *canvas, r image.Rectangle, chance float64, seed int, th theme) {
-	if th.light {
-		return
-	}
-	warm := Mix{A: Yellow, B: White, Amount: 0.4}
-	for y := r.Min.Y; y+3 <= r.Max.Y; y += 7 {
-		for x := r.Min.X; x+2 <= r.Max.X; x += 5 {
-			if noise(x, y, seed) < chance {
-				c.fill(image.Rect(x, y, x+2, y+3), warm)
-			}
-		}
 	}
 }
 

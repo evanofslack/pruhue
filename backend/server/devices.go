@@ -43,11 +43,8 @@ const (
 	dailyCheckinHour = 12
 )
 
-// dayViews are the views a frame can show for a night; the button cycles
-// through the ones its owner picks.
-var dayViews = []render.View{render.ViewTonight, render.ViewWeek, render.ViewMonth, render.ViewLog}
+var dayViews = []render.View{render.ViewTonight, render.ViewWeek}
 
-// Themes: dark is the default.
 const (
 	themeDark  = "dark"
 	themeAuto  = "auto"
@@ -55,20 +52,13 @@ const (
 )
 
 func defaultSettings() DeviceSettings {
-	return DeviceSettings{DefaultView: string(render.ViewTonight),
-		Views: []string{string(render.ViewTonight), string(render.ViewWeek), string(render.ViewMonth), string(render.ViewLog)},
-		Theme: themeDark, Scene: string(render.SceneSkyline), Words: string(render.WordsCause)}
+	return DeviceSettings{DefaultView: string(render.ViewTonight), Theme: themeLight, Words: string(render.WordsCause)}
 }
 
-// withDefaults fills in the choices that were left out (a client that
-// doesn't send them).
 func (set DeviceSettings) withDefaults() DeviceSettings {
 	def := defaultSettings()
 	if set.Theme == "" {
 		set.Theme = def.Theme
-	}
-	if set.Scene == "" {
-		set.Scene = def.Scene
 	}
 	if set.Words == "" {
 		set.Words = def.Words
@@ -76,74 +66,47 @@ func (set DeviceSettings) withDefaults() DeviceSettings {
 	return set
 }
 
-// look is how the settings draw, by day (light) or by night.
 func (set DeviceSettings) look(light bool) render.Look {
-	return render.Look{Light: light, Scene: render.Scene(set.Scene), Words: render.Words(set.Words)}
+	return render.Look{Light: light, Scene: render.SceneSkyline, Words: render.Words(set.Words)}
 }
 
-// settingsOf reads stored settings, filling in what's missing.
 func settingsOf(raw []byte) DeviceSettings {
-	set := defaultSettings()
-	var got DeviceSettings
-	if json.Unmarshal(raw, &got) == nil {
-		if got.DefaultView != "" {
-			set.DefaultView = got.DefaultView
-		}
-		if len(got.Views) > 0 {
-			set.Views = got.Views
-		}
-		set.QuietStart, set.QuietEnd, set.Paused = got.QuietStart, got.QuietEnd, got.Paused
-		set.Theme, set.Scene, set.Words = got.Theme, got.Scene, got.Words
+	def := defaultSettings()
+	var set DeviceSettings
+	if json.Unmarshal(raw, &set) != nil {
+		return def
 	}
-	return set.withDefaults()
-}
-
-var clockRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
-
-func validSettings(set DeviceSettings) string {
-	if len(set.Views) == 0 {
-		return "pick at least one view"
-	}
-	for i, v := range set.Views {
-		if !slices.Contains(dayViews, render.View(v)) {
-			return "unknown view " + v
-		}
-		if slices.Contains(set.Views[:i], v) {
-			return "a view is listed twice"
-		}
+	if set.DefaultView == string(render.ViewMonth) || set.DefaultView == string(render.ViewLog) {
+		set.Words = string(render.WordsNone)
 	}
 	if !slices.Contains(dayViews, render.View(set.DefaultView)) {
-		return "unknown default view"
+		set.DefaultView = def.DefaultView
 	}
+	if !validFrameTheme(set.Theme) {
+		set.Theme = def.Theme
+	}
+	if !slices.Contains(render.WordsList, render.Words(set.Words)) {
+		set.Words = def.Words
+	}
+	return set
+}
+
+func validFrameTheme(theme string) bool {
+	return theme == themeLight || theme == themeAuto || theme == themeDark
+}
+
+func validSettings(set DeviceSettings) string {
 	set = set.withDefaults()
-	if !slices.Contains([]string{themeDark, themeAuto, themeLight}, set.Theme) {
-		return "theme is dark, auto or light"
+	if !slices.Contains(dayViews, render.View(set.DefaultView)) {
+		return "unknown display"
 	}
-	if !slices.Contains(render.Scenes, render.Scene(set.Scene)) {
-		return "scene is tower, skyline or river"
+	if !validFrameTheme(set.Theme) {
+		return "theme is dark, auto or light"
 	}
 	if !slices.Contains(render.WordsList, render.Words(set.Words)) {
 		return "words is none, color or cause"
 	}
-	if (set.QuietStart == "") != (set.QuietEnd == "") {
-		return "quiet hours need a start and an end"
-	}
-	if set.QuietStart != "" && (!clockRE.MatchString(set.QuietStart) || !clockRE.MatchString(set.QuietEnd) || set.QuietStart == set.QuietEnd) {
-		return "quiet hours are like 22:00 to 07:00"
-	}
 	return ""
-}
-
-// quiet is whether a Boston clock time falls in the quiet hours.
-func (set DeviceSettings) quiet(t time.Time) bool {
-	if set.QuietStart == "" {
-		return false
-	}
-	now := t.In(schedule.Boston).Format("15:04")
-	if set.QuietStart < set.QuietEnd {
-		return now >= set.QuietStart && now < set.QuietEnd
-	}
-	return now >= set.QuietStart || now < set.QuietEnd // overnight
 }
 
 // daylight is when a night's "light" pictures apply, for theme "auto":
@@ -287,7 +250,7 @@ func (s *Server) writeState(w http.ResponseWriter, r *http.Request, d store.Devi
 	now := s.now()
 	set := settingsOf(d.Settings)
 	st := DeviceState{Claimed: d.Claimed(), Name: d.Name, BundleVersion: b.Version,
-		NextCheckinS: int(nextCheckin(now, d, set).Seconds()), ServerTime: now.UTC(),
+		NextCheckinS: int(nextCheckin(now, d).Seconds()), ServerTime: now.UTC(),
 		TZ: schedule.Boston.String(), Tonight: schedule.Tonight(now), Settings: set}
 	if !d.Claimed() {
 		st.ClaimCode, st.ClaimURL = d.ClaimCode, s.claimURL(d.ClaimCode)
@@ -298,11 +261,11 @@ func (s *Server) writeState(w http.ResponseWriter, r *http.Request, d store.Devi
 }
 
 // nextCheckin is how long a frame should sleep before checking in again.
-func nextCheckin(now time.Time, d store.Device, set DeviceSettings) time.Duration {
+func nextCheckin(now time.Time, d store.Device) time.Duration {
 	if !d.Claimed() {
 		return unclaimedCheckin
 	}
-	if d.Power == "usb" && !set.Paused {
+	if d.Power == "usb" {
 		return usbCheckin
 	}
 	t := now.In(schedule.Boston)
@@ -445,13 +408,10 @@ func (s *Server) getCompatPNG(w http.ResponseWriter, r *http.Request) {
 	}
 	set := settingsOf(d.Settings)
 	view := render.View(set.DefaultView)
-	switch {
-	case !d.Claimed():
+	if !d.Claimed() {
 		view = render.ViewSetup
-	case set.quiet(now):
-		view = render.ViewGoodnight
 	}
-	data.Look = set.look(set.lightAt(now, data.Nights, tonight) && view != render.ViewGoodnight)
+	data.Look = set.look(set.lightAt(now, data.Nights, tonight))
 	f, err := render.Render(view, data)
 	if err != nil {
 		s.internalError(w, err)
@@ -480,21 +440,10 @@ func (s *Server) getCompatPNG(w http.ResponseWriter, r *http.Request) {
 
 // --- what a frame draws
 
-// frameData gathers what a frame's views draw from: the nights around
-// tonight and, once claimed, its owner's sightings and log.
+// frameData gathers the schedule and the owner's sightings for live frame pictures.
 func (s *Server) frameData(r *http.Request, d store.Device, tonight schedule.Date) (render.Data, error) {
-	// the month views of every night in the bundle, and the week after the last
-	from := firstOfMonth(tonight)
-	if back := tonight.AddDays(-LogWindow); back < from {
-		from = back
-	}
-	last := tonight.AddDays(bundleNights) // the stale picture's night
-	to := firstOfMonth(last).Time().AddDate(0, 1, -1)
-	toDate := schedule.DateOf(to)
-	if after := last.AddDays(6); after > toDate {
-		toDate = after
-	}
-	nights, err := s.lightings(r, from, toDate)
+	// The stale picture can itself show seven nights.
+	nights, err := s.lightings(r, tonight, tonight.AddDays(bundleNights+6))
 	if err != nil {
 		return render.Data{}, err
 	}
@@ -505,48 +454,15 @@ func (s *Server) frameData(r *http.Request, d store.Device, tonight schedule.Dat
 		data.ClaimCode, data.ClaimURL = d.ClaimCode, s.claimURL(d.ClaimCode)
 		return data, nil
 	}
-	logged, err := s.myNights(r, d.UserID, d.UserID)
+	logged, err := s.store.UserSightings(r.Context(), store.Everyone, d.UserID, tonight, tonight)
 	if err != nil {
 		return render.Data{}, err
 	}
 	data.Sightings = map[schedule.Date]render.Sighting{}
-	st := statsOf(logged, tonight)
-	stats := &render.Stats{Seen: st.Seen, Rated: st.Rated, AvgRating: st.Average}
-	for _, f := range st.Favorites {
-		stats.Favorites = append(stats.Favorites, render.ColorCount{Color: f.Color, Count: f.Count})
-	}
 	for _, n := range logged {
-		if n.Date >= from {
-			data.Sightings[n.Date] = render.Sighting{Seen: true, Rating: n.Rating}
-		}
-		if len(stats.Nights) < 8 {
-			stats.Nights = append(stats.Nights, render.RatedNight{Date: n.Date, Colors: n.Lighting.Colors,
-				Cause: n.Lighting.Cause, Rating: n.Rating})
-		}
-		if n.Rating > 0 && len(stats.Recent) < 4 {
-			stats.Recent = append(stats.Recent, render.RatedNight{Date: n.Date, Colors: n.Lighting.Colors,
-				Cause: n.Lighting.Cause, Rating: n.Rating})
-		}
+		data.Sightings[n.Date] = render.Sighting{Seen: true, Rating: n.Rating}
 	}
-	data.Stats = stats
 	return data, nil
-}
-
-func firstOfMonth(d schedule.Date) schedule.Date { return schedule.Date(string(d)[:8] + "01") }
-
-// bundleViews are the views a frame needs each night: the ones it cycles
-// through, its default, and "good night" when it has quiet hours.
-func bundleViews(set DeviceSettings) []render.View {
-	var out []render.View
-	for _, v := range append([]string{set.DefaultView}, set.Views...) {
-		if !slices.Contains(out, render.View(v)) && slices.Contains(dayViews, render.View(v)) {
-			out = append(out, render.View(v))
-		}
-	}
-	if set.QuietStart != "" {
-		out = append(out, render.ViewGoodnight)
-	}
-	return out
 }
 
 // bundles caches built bundles by what went into them, so a frame checking
@@ -591,13 +507,12 @@ func (s *Server) bundleFor(r *http.Request, d store.Device) (*Bundle, error) {
 		return nil, err
 	}
 	set := settingsOf(d.Settings)
-	views := bundleViews(set)
+	view := render.View(set.DefaultView)
 	in, err := json.Marshal(struct {
 		Data     render.Data
-		Views    []render.View
 		Settings DeviceSettings
 		Claimed  bool
-	}{data, views, set, d.Claimed()})
+	}{data, set, d.Claimed()})
 	if err != nil {
 		return nil, err
 	}
@@ -643,7 +558,7 @@ func (s *Server) bundleFor(r *http.Request, d store.Device) (*Bundle, error) {
 		if err := add(v, day, stale, themeDark); err != nil {
 			return err
 		}
-		if v == render.ViewGoodnight || stale { // quiet hours are night; so is running out
+		if stale {
 			return nil
 		}
 		return add(v, day, stale, themeLight)
@@ -657,13 +572,11 @@ func (s *Server) bundleFor(r *http.Request, d store.Device) (*Bundle, error) {
 		}
 	} else {
 		for i := range bundleNights {
-			for _, v := range views {
-				if err := addNight(v, tonight.AddDays(i), false); err != nil {
-					return nil, err
-				}
+			if err := addNight(view, tonight.AddDays(i), false); err != nil {
+				return nil, err
 			}
 		}
-		if err := addNight(render.View(set.DefaultView), tonight.AddDays(bundleNights), true); err != nil {
+		if err := addNight(view, tonight.AddDays(bundleNights), true); err != nil {
 			return nil, err
 		}
 	}
@@ -810,24 +723,21 @@ func (s *Server) patchDevice(w http.ResponseWriter, r *http.Request) {
 
 // getDevicePreview draws one of the frame's views, as the panel would show
 // it, with choices that may not be saved yet: ?view=tonight&light=1
-// &scene=river&words=color. The settings page shows it as you choose.
+// &words=color. The settings page shows it as you choose.
 func (s *Server) getDevicePreview(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.myDevice(w, r)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
+	set := settingsOf(d.Settings)
 	view := render.View(q.Get("view"))
 	if view == "" {
-		view = render.ViewTonight
+		view = render.View(set.DefaultView)
 	}
-	if !slices.Contains(dayViews, view) && view != render.ViewGoodnight {
+	if !slices.Contains(dayViews, view) {
 		writeError(w, http.StatusBadRequest, "unknown view")
 		return
-	}
-	set := settingsOf(d.Settings)
-	if v := q.Get("scene"); v != "" {
-		set.Scene = v
 	}
 	if v := q.Get("words"); v != "" {
 		set.Words = v
@@ -836,12 +746,17 @@ func (s *Server) getDevicePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	data, err := s.frameData(r, d, schedule.Tonight(s.now()))
+	now := s.now()
+	data, err := s.frameData(r, d, schedule.Tonight(now))
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	data.Look = set.look(q.Get("light") == "1")
+	light := set.lightAt(now, data.Nights, data.Tonight)
+	if q.Has("light") {
+		light = q.Get("light") == "1"
+	}
+	data.Look = set.look(light)
 	f, err := render.Render(view, data)
 	if err != nil {
 		s.internalError(w, err)

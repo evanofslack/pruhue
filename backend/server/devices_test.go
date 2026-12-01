@@ -125,20 +125,20 @@ func TestDeviceLifecycle(t *testing.T) {
 		t.Fatalf("claim = %d %s", rec.Code, rec.Body.String())
 	}
 	info := decodeAs[DeviceInfo](t, rec.Body.Bytes())
-	if info.Name != "Kitchen" || info.Settings.DefaultView != "tonight" || len(info.Settings.Views) != 4 {
+	if info.Name != "Kitchen" || info.Settings.DefaultView != "tonight" || info.Settings.Theme != "light" || info.Settings.Words != "cause" {
 		t.Errorf("claimed = %+v", info)
 	}
 	if rec := call(t, s, "POST", "/api/v1/devices/claim", `{"code":"`+reg.ClaimCode+`"}`, session); rec.Code != http.StatusNotFound {
 		t.Errorf("claim twice = %d", rec.Code)
 	}
 
-	// claimed: a week of every view, plus the picture for when it runs out
+	// claimed: a week of the selected display, plus the picture for when it runs out
 	st = stateOf(t, s, reg.Token)
 	if !st.Claimed || st.Name != "Kitchen" || st.ClaimCode != "" || st.BundleVersion == b.Version {
 		t.Errorf("claimed state = %+v", st)
 	}
 	b = bundleOf(t, s, reg.Token)
-	if len(b.Items) != 7*4+2 {
+	if len(b.Items) != 7+2 {
 		t.Fatalf("claimed bundle has %d items", len(b.Items))
 	}
 	if wifi := b.Items[len(b.Items)-1]; wifi.View != "wifi" {
@@ -187,40 +187,22 @@ func TestDeviceLifecycle(t *testing.T) {
 		}
 	}
 
-	// settings: one view and quiet hours
+	// The owner chooses only one display.
 	devPath := "/api/v1/me/devices/" + itoa(reg.DeviceID)
-	for body, want := range map[string]int{
-		`{"settings":{"default_view":"tonight","views":[]}}`:                                                    400,
-		`{"settings":{"default_view":"tonight","views":["setup"]}}`:                                             400,
-		`{"settings":{"default_view":"tonight","views":["week","week"]}}`:                                       400,
-		`{"settings":{"default_view":"tonight","views":["tonight"],"quiet_start":"22:00"}}`:                     400,
-		`{"settings":{"default_view":"tonight","views":["tonight"],"quiet_start":"25:00","quiet_end":"07:00"}}`: 400,
-		`{"name":""}`: 400,
-		`{"settings":{"default_view":"tonight","views":["tonight"],"theme":"sepia"}}`:  400,
-		`{"settings":{"default_view":"tonight","views":["tonight"],"scene":"harbor"}}`: 400,
-		`{"settings":{"default_view":"tonight","views":["tonight"],"words":"lots"}}`:   400,
+	for _, body := range []string{
+		`{"settings":{"default_view":"month"}}`,
+		`{"settings":{"default_view":"setup"}}`,
+		`{"name":""}`,
+		`{"settings":{"default_view":"tonight","theme":"sepia"}}`,
+		`{"settings":{"default_view":"tonight","words":"lots"}}`,
 	} {
-		if rec := call(t, s, "PATCH", devPath, body, session); rec.Code != want {
-			t.Errorf("PATCH %.60s = %d, want %d", body, rec.Code, want)
+		if rec := call(t, s, "PATCH", devPath, body, session); rec.Code != 400 {
+			t.Errorf("PATCH %s = %d, want 400", body, rec.Code)
 		}
 	}
-	rec = call(t, s, "PATCH", devPath, `{"name":"Desk","settings":{"default_view":"tonight","views":["tonight"],"quiet_start":"22:00","quiet_end":"07:00"}}`, session)
+	rec = call(t, s, "PATCH", devPath, `{"name":"Desk","settings":{"default_view":"week","theme":"auto","words":"none"}}`, session)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("PATCH = %d %s", rec.Code, rec.Body.String())
-	}
-	if b := bundleOf(t, s, reg.Token); len(b.Items) != 7*2+2 {
-		t.Errorf("one view and good night: %d items", len(b.Items))
-	}
-	if list := decodeAs[[]DeviceInfo](t, call(t, s, "GET", "/api/v1/me/devices", "", session).Body.Bytes()); list[0].Settings.Theme != "dark" ||
-		list[0].Settings.Scene != "skyline" || list[0].Settings.Words != "cause" {
-		t.Errorf("left-out choices = %+v, want the defaults", list[0].Settings)
-	}
-
-	// dark at night, paper by day: each night's view twice, the paper one
-	// from sunrise to lights-on; good night and the Wi-Fi screen only dark
-	rec = call(t, s, "PATCH", devPath, `{"settings":{"default_view":"tonight","views":["tonight"],"quiet_start":"22:00","quiet_end":"07:00","theme":"auto","scene":"river","words":"none"}}`, session)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("PATCH auto = %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("PATCH auto week = %d %s", rec.Code, rec.Body.String())
 	}
 	b = bundleOf(t, s, reg.Token)
 	themes := map[string]int{}
@@ -229,20 +211,18 @@ func TestDeviceLifecycle(t *testing.T) {
 		if (it.Theme == "light") != (it.From != nil && it.Until != nil) {
 			t.Errorf("%s %s %s: window %v–%v", it.View, it.Date, it.Theme, it.From, it.Until)
 		}
-		// sunrise around 7; lights on at 5pm (listed) or sunset around 4:12
 		if it.From != nil && (it.From.In(schedule.Boston).Hour() != 7 || it.Until.In(schedule.Boston).Hour() < 16 || it.Until.In(schedule.Boston).Hour() > 17) {
-			t.Errorf("december daylight %s: %s–%s", it.Date, it.From.In(schedule.Boston), it.Until.In(schedule.Boston))
+			t.Errorf("december daylight %s: %s–%s", it.Date, it.From, it.Until)
 		}
 	}
-	if themes["tonight dark"] != 8 || themes["tonight light"] != 7 || themes["goodnight dark"] != 7 ||
-		themes["goodnight light"] != 0 || themes["wifi dark"] != 1 {
+	if len(b.Items) != 16 || themes["week dark"] != 8 || themes["week light"] != 7 || themes["wifi dark"] != 1 {
 		t.Errorf("auto bundle = %v", themes)
 	}
-	for q, want := range map[string]int{"": 200, "?view=month&light=1&scene=tower&words=color": 200,
-		"?view=goodnight": 200, "?view=setup": 400, "?scene=harbor": 400} {
+	for q, want := range map[string]int{"": 200, "?view=week&light=1": 200, "?view=tonight&words=color": 200,
+		"?view=month": 400, "?view=goodnight": 400, "?view=setup": 400, "?words=lots": 400} {
 		rec := call(t, s, "GET", devPath+"/preview.png"+q, "", session)
 		if rec.Code != want || (want == 200 && rec.Header().Get("Content-Type") != "image/png") {
-			t.Errorf("preview%s = %d %s", q, rec.Code, rec.Header().Get("Content-Type"))
+			t.Errorf("preview%s = %d %s", q, rec.Code, rec.Body.String())
 		}
 	}
 
@@ -280,8 +260,8 @@ func TestCompatPNG(t *testing.T) {
 		t.Errorf("portrait = %+v %v", cfg, err)
 	}
 	// ideal colors by default, so the stock firmware's dithering leaves them be
-	if img, err := png.Decode(bytes.NewReader(rec.Body.Bytes())); err != nil || img.At(4, 796) != render.Ideal.Colors[render.Black] {
-		t.Errorf("night = %v, want the ideal black (%v)", img.At(4, 796), err)
+	if img, err := png.Decode(bytes.NewReader(rec.Body.Bytes())); err != nil || img.At(4, 796) != render.Ideal.Colors[render.White] {
+		t.Errorf("default Light background: %v", err)
 	}
 	etag := rec.Header().Get("ETag")
 	if rec := dev(t, s, "GET", "/api/device/compat/current.png", "", reg.Token, "If-None-Match", etag); rec.Code != http.StatusNotModified {
@@ -293,6 +273,33 @@ func TestCompatPNG(t *testing.T) {
 	}
 	if rec := dev(t, s, "GET", "/api/device/compat/current.png", "", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("no token = %d", rec.Code)
+	}
+	owner, session := person(t, s, "Frame owner", false)
+	if _, err := s.store.AssignDevice(t.Context(), reg.DeviceID, owner.ID, s.now()); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/me/devices/" + itoa(reg.DeviceID)
+	if rec := call(t, s, "PATCH", path, `{"settings":{"default_view":"week","theme":"auto"}}`, session); rec.Code != http.StatusOK {
+		t.Fatalf("choose week = %d %s", rec.Code, rec.Body.String())
+	}
+	for _, hour := range []int{12, 19} {
+		s.now = func() time.Time { return time.Date(2026, 12, 12, hour, 0, 0, 0, schedule.Boston) }
+		rec := dev(t, s, "GET", "/api/device/compat/current.png?palette=measured", "", reg.Token)
+		preview := call(t, s, "GET", path+"/preview.png", "", session)
+		if rec.Code != 200 || preview.Code != 200 || !bytes.Equal(rec.Body.Bytes(), preview.Body.Bytes()) {
+			t.Fatalf("preview differs from the current week picture at %d", hour)
+		}
+		img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ink := render.White
+		if hour == 19 {
+			ink = render.Black
+		}
+		if img.At(0, 0) != render.Measured.Colors[ink] {
+			t.Errorf("background at %d = %v, want %v", hour, img.At(0, 0), render.Measured.Colors[ink])
+		}
 	}
 }
 
@@ -316,20 +323,14 @@ func TestAdminDevices(t *testing.T) {
 	}
 }
 
-func TestQuietHours(t *testing.T) {
-	at := func(h, m int) time.Time { return time.Date(2026, 12, 12, h, m, 0, 0, schedule.Boston) }
-	night := DeviceSettings{QuietStart: "22:00", QuietEnd: "07:00"}
-	day := DeviceSettings{QuietStart: "13:00", QuietEnd: "15:00"}
-	for _, c := range []struct {
-		set  DeviceSettings
-		t    time.Time
-		want bool
-	}{
-		{night, at(23, 0), true}, {night, at(3, 0), true}, {night, at(7, 0), false}, {night, at(21, 59), false},
-		{day, at(14, 0), true}, {day, at(15, 0), false}, {DeviceSettings{}, at(3, 0), false},
+func TestLegacyFrameSettings(t *testing.T) {
+	for raw, want := range map[string]DeviceSettings{
+		`{}`: {DefaultView: "tonight", Theme: "light", Words: "cause"},
+		`{"default_view":"log","scene":"river","paused":true,"quiet_start":"22:00","theme":"dark"}`: {DefaultView: "tonight", Theme: "dark", Words: "none"},
+		`{"default_view":"week","views":["month","week"],"theme":"auto","words":"color"}`:           {DefaultView: "week", Theme: "auto", Words: "color"},
 	} {
-		if got := c.set.quiet(c.t); got != c.want {
-			t.Errorf("%s–%s at %s = %v", c.set.QuietStart, c.set.QuietEnd, c.t.Format("15:04"), got)
+		if got := settingsOf([]byte(raw)); got != want || got.look(true).Scene != render.SceneSkyline {
+			t.Errorf("settingsOf(%s) = %+v, want %+v with skyline", raw, got, want)
 		}
 	}
 }

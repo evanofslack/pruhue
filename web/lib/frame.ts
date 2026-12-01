@@ -73,31 +73,11 @@ export function tonightAt(ms: number): string {
 // clockAt is the Boston wall clock, "22:05".
 export const clockAt = (ms: number) => bostonClock.format(new Date(ms));
 
-// quietAt is whether the frame's quiet hours cover a moment.
-export function quietAt(ms: number, s: DeviceSettings): boolean {
-    if (!s.quiet_start || !s.quiet_end) return false;
-    const now = clockAt(ms);
-    return s.quiet_start < s.quiet_end
-        ? now >= s.quiet_start && now < s.quiet_end
-        : now >= s.quiet_start || now < s.quiet_end;
-}
-
-// cycle is the order the button steps through: the owner's views, starting
-// from the default.
-export function cycle(s: DeviceSettings): string[] {
-    return s.views.includes(s.default_view) ? s.views : [s.default_view, ...s.views];
-}
-
-// pick is the picture the frame shows: the Wi-Fi screen when it can't get
-// online (or is being set up), the welcome screen until claimed, "good night"
-// in quiet hours, else the view for tonight (by day or by night, for a frame
-// that changes with the daylight), else (the bundle ran out) the stale
-// picture.
+// pick selects the setup, Wi-Fi, or owner's display for the device clock.
 export function pick(
     bundle: Bundle | undefined,
     claimed: boolean,
     settings: DeviceSettings | undefined,
-    view: string,
     ms: number,
     wifi = false,
 ): BundleItem | undefined {
@@ -108,20 +88,12 @@ export function pick(
         const setup = bundle.items.filter((i) => i.view === "setup");
         return setup.find((i) => i.date === night) ?? setup[setup.length - 1];
     }
-    // a night's view; a frame that changes with the daylight has two, and the
-    // one whose window holds the time wins over the one without a window
-    const day = (v: string) => {
-        const all = bundle.items.filter((i) => !i.stale && i.date === night && i.view === v);
-        return (
-            all.find((i) => i.from && i.until && ms >= Date.parse(i.from) && ms < Date.parse(i.until)) ??
-            all.find((i) => !i.from)
-        );
-    };
-    if (quietAt(ms, settings)) {
-        const gn = day("goodnight");
-        if (gn) return gn;
-    }
-    return day(view) ?? bundle.items.find((i) => i.stale);
+    const all = bundle.items.filter((i) => !i.stale && i.date === night && i.view === settings.default_view);
+    return (
+        all.find((i) => i.from && i.until && ms >= Date.parse(i.from) && ms < Date.parse(i.until)) ??
+        all.find((i) => !i.from) ??
+        bundle.items.find((i) => i.stale)
+    );
 }
 
 // Battery. Every number here is a guess until the frame is measured: the

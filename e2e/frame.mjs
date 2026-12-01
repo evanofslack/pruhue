@@ -1,5 +1,5 @@
 // The frame, end to end in the emulator's device mode: register, claim it on
-// /claim, sync, the button (short cycles views, long logs tonight), settings
+// /claim, sync, KEY refresh, settings
 // that change the bundle, offline queueing, running past the bundle, the
 // admin list, and letting it go. Then the way family gets one: someone signs
 // up with the family code, the admin prepares a frame, the emulator is
@@ -82,50 +82,36 @@ check("claiming says it's connected", true);
 await fran.goto(device);
 await fran.waitForSelector("[data-claimed]:text('Kitchen')");
 await showingStarts("tonight ");
-check("the claimed frame shows tonight", (await fran.getAttribute("[data-items]", "data-items")) === "30");
-
-await fran.click(btn("Short press"));
-await showingStarts("week ");
-check("a short press shows the week", true);
-
-await fran.click(btn("Long press"));
-await logHas("long press: seen");
-await fran.waitForFunction(() => document.querySelector("[data-queued]")?.dataset.queued === "0");
-const stats = await (await fran.request.get(`${URL}/api/v1/me/stats`)).json();
-check("a long press logs tonight", stats.seen === 1, JSON.stringify(stats));
-await showingStarts("tonight ");
-check("after syncing it shows the default view", true);
+check("the claimed frame shows tonight", (await fran.getAttribute("[data-items]", "data-items")) === "9");
 await shot(fran, "frame-emulator");
 
-// settings: only tonight, so the bundle shrinks and the button stays put;
-// dark at night (so light by day), across the river
-await fran.goto(`${URL}/settings`);
-await fran.waitForSelector("form[aria-label='Frame Kitchen']");
-for (const label of ["The week ahead", "The month", "Your log"]) await fran.getByLabel(label).uncheck();
-await fran.click("label:has-text('Dark at night')");
-await fran.click("[role=radio]:has-text('Across the river')");
-await fran.waitForSelector("img[alt='Tonight on the frame, by day']");
-await fran.waitForFunction(() => [...document.querySelectorAll("form img")].every((i) => i.complete), null, {
-    timeout: 15000,
+// Save a different display while the frame is running in its own tab.
+const settings = await fran.context().newPage();
+await settings.goto(`${URL}/settings`);
+await settings.waitForSelector("form[aria-label='Frame Kitchen']");
+await settings.getByRole("radio", { name: "Week ahead", exact: true }).check();
+await settings.click("label:has-text('Dark at night')");
+await settings.waitForSelector("img[alt='Week ahead on the frame, by day']");
+await settings.waitForFunction(() => {
+    const pictures = [...document.querySelectorAll("form img")];
+    return pictures.length === 2 && pictures.every((img) => img.naturalWidth === 480);
 });
-const previews = await fran.$$eval("form img", (imgs) => imgs.map((i) => i.naturalWidth));
-check(
-    "the settings preview the frame by day and at night",
-    previews.length === 5 && previews.every((w) => w === 480),
-    JSON.stringify(previews),
-);
-await fran.click(`section[aria-label="Your frame"] ${btn("Save")}`);
-await fran.waitForSelector("[role=status]:has-text('Saved')");
-check("settings save", true);
-await fran.setViewportSize({ width: 390, height: 844 });
-await shot(fran, "frame-settings");
-await fran.setViewportSize({ width: 1400, height: 1000 });
+await settings.click(`section[aria-label="Your frame"] ${btn("Save")}`);
+await settings.waitForSelector("[role=status]:has-text('Saved')");
+await settings.setViewportSize({ width: 390, height: 844 });
+await shot(settings, "frame-settings");
+await settings.close();
 
-await fran.goto(device);
-await fran.waitForFunction(() => document.querySelector("[data-items]")?.dataset.items === "16");
-check("one view, by day and at night: two weeks of tonight, the stale picture and the Wi-Fi screen", true);
-await showingStarts("tonight ");
-// the frame's clock picks the day or night picture
+await fran.click(btn("KEY refresh"));
+await showingStarts("week ");
+check(
+    "one KEY refresh picks up the saved week display",
+    (await fran.getAttribute("[data-items]", "data-items")) === "16",
+);
+await fran.click(btn("KEY refresh"));
+await logHas("bundle unchanged");
+check("KEY refresh keeps the selected display", (await showing()).startsWith("week "));
+
 const today = (await (await fran.request.get(`${URL}/api/v1/meta`)).json()).tonight;
 for (const [at, theme] of [
     ["12:00", "light"],
@@ -140,20 +126,17 @@ for (const [at, theme] of [
     await shot(fran, `frame-${theme}`);
 }
 await fran.goto(device);
-await showingStarts("tonight ");
-await fran.click(btn("Short press"));
-await logHas("short press: tonight");
-check("the button stays on the only view", (await showing()).startsWith("tonight "));
+await showingStarts("week ");
 
 // offline: presses wait for the next sync
 await fran.click("label:has-text('Out of range')");
 await fran.waitForURL(/offline=1/);
-await fran.click(btn("Double press"));
+await fran.click(btn("KEY refresh"));
 await logHas("no known network answers");
 check("offline keeps events", Number(await fran.getAttribute("[data-queued]", "data-queued")) > 0);
 await fran.click("label:has-text('Out of range')");
 await fran.waitForURL((u) => !u.search.includes("offline"));
-await fran.click(btn("Double press"));
+await fran.click(btn("KEY refresh"));
 await fran.waitForFunction(() => document.querySelector("[data-queued]")?.dataset.queued === "0");
 check("back online they're sent", true);
 
@@ -222,7 +205,7 @@ await fran.waitForSelector(`[data-frame="${prepared.device_id}"] >> ${btn("Back 
 await shot(fran, "frame-given");
 const mine = await (await mabel.request.get(`${URL}/api/v1/me/devices`)).json();
 check("the admin gives mabel the frame", mine.length === 1 && mine[0].id === prepared.device_id);
-await emu.click(btn("Double press"));
+await emu.click(btn("KEY refresh"));
 await emu.waitForFunction(
     (sel) => document.querySelector(sel)?.dataset.showing?.startsWith("tonight "),
     frame,
@@ -231,8 +214,8 @@ check("the frame then shows tonight", true);
 
 // no known network: the Wi-Fi screen, then its setup page gets it back online
 await emu.click(label("Out of range"));
-await emu.click(btn("Double press"));
-await emu.click(btn("Double press"));
+await emu.click(btn("KEY refresh"));
+await emu.click(btn("KEY refresh"));
 await emu.waitForFunction((sel) => document.querySelector(sel)?.dataset.showing?.startsWith("wifi"), frame);
 check("with no Wi-Fi it shows the Wi-Fi screen", true);
 await emu.waitForSelector("[aria-label='Setup page']");

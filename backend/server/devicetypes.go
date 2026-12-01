@@ -9,26 +9,13 @@ import (
 // Bodies for frames (the device api under /api/device/v1, which the emulator
 // uses too) and for managing them when signed in. Not in the public spec.
 
-// DeviceSettings are what a frame's owner chooses. Views are render view
-// names: tonight, week, month, log.
+// DeviceSettings are the display and look chosen by the frame's owner.
 type DeviceSettings struct {
-	// DefaultView is what the frame shows after it syncs or redraws.
+	// DefaultView is the selected display: tonight or week.
 	DefaultView string `json:"default_view"`
-	// Views are the ones the button cycles through, in order.
-	Views []string `json:"views"`
-	// QuietStart and QuietEnd ("22:00", "07:00", Boston time) bound when the
-	// frame shows "good night" and doesn't redraw. Both empty for none.
-	QuietStart string `json:"quiet_start"`
-	QuietEnd   string `json:"quiet_end"`
-	// Paused frames keep their picture and only check in once a day.
-	Paused bool `json:"paused"`
-	// Theme is "dark" (the night sky, always), "auto" (paper by day, the
-	// night sky from lights-on until sunrise) or "light" (paper, always).
+	// Theme is light (paper), auto (paper from sunrise to lights-on), or dark.
 	Theme string `json:"theme"`
-	// Scene is what's drawn around the tower: "tower", "skyline" or "river".
-	Scene string `json:"scene"`
-	// Words is how much tonight's picture says: "none", "color" (the date
-	// and colors) or "cause" (and what they're for).
+	// Words under the building: none, color (date and colors), or cause.
 	Words string `json:"words"`
 }
 
