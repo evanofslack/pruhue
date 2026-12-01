@@ -22,6 +22,7 @@ func (s *Server) mountPrudle(r chi.Router) {
 	r.Get("/me/prudle", s.requireUser(s.getMyPrudle))
 	r.Put("/me/prudle/settings", s.requireUser(s.putPrudleSettings))
 	r.Get("/me/prudle/{date}", s.requireUser(s.getPrudleGame))
+	r.Put("/me/prudle/{date}", s.requireUser(s.putPrudleGame))
 	r.Post("/me/prudle/{date}/guesses", s.requireUser(s.postPrudleGuess))
 	r.Post("/me/prudle/{date}/pass", s.requireUser(s.postPrudlePass))
 	r.Get("/prudle/leaderboard", s.requireUser(s.getPrudleLeaderboard))
@@ -209,6 +210,68 @@ func (s *Server) postPrudleGuess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("prudle guess", "user", me.ID, "date", l.Date, "turn", len(g.Guesses), "status", g.Status)
+	s.writePrudle(w, r, l, g, tonight)
+}
+
+// putPrudleGame takes tonight's game as played signed out (the browser graded
+// it), on sign-in. It's replayed on the server's answer and kept as it stands:
+// over, or still playing to carry on here. A game already kept wins: another
+// device, or the same game sent twice.
+func (s *Server) putPrudleGame(w http.ResponseWriter, r *http.Request) {
+	l, tonight, ok := s.prudleDate(w, r)
+	if !ok {
+		return
+	}
+	var req PrudleGameBody
+	if !decode(w, r, &req) {
+		return
+	}
+	if l.Date != tonight {
+		writeError(w, http.StatusUnprocessableEntity, "only tonight's Prudle is open")
+		return
+	}
+	me := userFrom(r.Context())
+	g, err := s.store.PrudleGame(r.Context(), me.ID, l.Date)
+	switch {
+	case err == nil:
+		s.writePrudle(w, r, l, g, tonight)
+		return
+	case !errors.Is(err, store.ErrNotFound):
+		s.internalError(w, err)
+		return
+	}
+	if g, err = s.prudleGame(r, me.ID, l); err != nil {
+		s.internalError(w, err)
+		return
+	}
+	game, err := prudle.Replay(g.Answer, req.Guesses)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if len(req.Guesses) > 0 {
+		g.Guesses = req.Guesses
+	}
+	switch {
+	case game.Solved():
+		g.Status = store.PrudleWon
+	case game.Lost():
+		g.Status = store.PrudleLost
+	case req.Shown:
+		g.Status = store.PrudlePassed
+	}
+	if g.Status == store.PrudlePlaying && len(g.Guesses) == 0 {
+		s.writePrudle(w, r, l, g, tonight) // nothing played: nothing to keep
+		return
+	}
+	if g.Status != store.PrudlePlaying {
+		g.FinishedAt = s.now()
+	}
+	if err := s.store.SavePrudleGame(r.Context(), g); err != nil {
+		s.internalError(w, err)
+		return
+	}
+	slog.Info("prudle game sent", "user", me.ID, "date", l.Date, "turns", len(g.Guesses), "status", g.Status)
 	s.writePrudle(w, r, l, g, tonight)
 }
 
