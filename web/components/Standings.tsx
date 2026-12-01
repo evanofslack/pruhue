@@ -58,7 +58,7 @@ export function Standings() {
                 href="/leaderboard"
                 className="inline-flex min-h-11 items-center self-end px-2 text-lg text-muted underline-offset-4 hover:text-fg hover:underline"
             >
-                Whole board
+                See full leaderboard
             </Link>
         </div>
     );

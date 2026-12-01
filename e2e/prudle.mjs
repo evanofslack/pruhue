@@ -80,6 +80,11 @@ await shot(wren, "prudle-won");
 
 // Opal peeks, then sees how Wren did, without colors
 const opal = await person(browser, "Opal");
+// the Prudle page before tonight's game: tonight first, no sticker on practice
+await opal.goto(`${URL}/prudle`);
+await opal.waitForSelector("#rounds a[href^='/prudle/play']");
+check("the Prudle page leads to tonight's game", await opal.locator("text=Play tonight's Prudle").isVisible());
+check("no practice sticker before tonight's game", (await opal.locator("text=Play now!").count()) === 0);
 await opal.goto(URL);
 await opal.waitForSelector("[aria-label=\"Tonight's Prudle\"]");
 const locked = await (await opal.request.get(`${URL}/api/v1/prudle/2026-12-10`)).json();
@@ -100,7 +105,16 @@ await opal.waitForSelector('[aria-label="December leaderboard"] >> text=Wren');
 check("the Prudle card ranks the family", /1st\s*Wren/.test(await opal.locator('[aria-label="December leaderboard"]').textContent()));
 check("the Prudle card leads to practice", (await opal.locator('#prudle a[href="/prudle"]').count()) === 1);
 await shot(opal, "prudle-family");
-await opal.click("text=Whole board");
+// after it, the Prudle page has the result, the board and the sticker back
+await opal.goto(`${URL}/prudle`);
+await opal.waitForSelector('[aria-label=December] [aria-label="Your Prudle"]');
+check("the Prudle page has tonight's result and the board", await opal.locator('[aria-label=December] [aria-label="December leaderboard"]').isVisible());
+const sticker = await opal.locator("#rounds >> text=Play now!").waitFor({ timeout: 5000 }).then(() => true, () => false);
+check("the practice sticker is back", sticker);
+await shot(opal, "prudle-hub");
+await opal.goto(URL);
+await opal.waitForSelector('[aria-label="December leaderboard"]');
+await opal.click("text=See full leaderboard");
 await opal.waitForSelector('[aria-label="Prudle leaderboard"]');
 const board = await opal.locator('[aria-label="Prudle leaderboard"]').textContent();
 check("the whole board lists Wren and Opal", board.includes("Wren") && board.includes("You"), board);

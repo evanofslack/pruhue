@@ -55,3 +55,13 @@ export function headline(l: Lighting, palette: Map<ColorKey, Color> | undefined)
     const colors = colorNames(l.colors, palette);
     return l.scheduled && l.cause ? `${colors} for ${l.cause}` : colors;
 }
+
+// dateSpan names a run of nights: "Apr 3 – 19, 2025", "Mar 28 – Apr 3, 2025",
+// "Dec 29, 2025 – Jan 2, 2026".
+export function dateSpan(from: string, to: string): string {
+    const [fy, fm] = [from.slice(0, 4), from.slice(5, 7)];
+    const [ty, tm] = [to.slice(0, 4), to.slice(5, 7)];
+    if (fy !== ty) return `${shortDate(from)}, ${fy} – ${shortDate(to)}, ${ty}`;
+    if (fm !== tm) return `${shortDate(from)} – ${shortDate(to)}, ${ty}`;
+    return `${shortDate(from)} – ${dayOfMonth(to)}, ${ty}`;
+}
