@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button, SegmentedControl, Skeleton } from "@mantine/core";
-import type { PracticeRoundCard, PracticeRounds } from "@/interfaces/api";
+import type { PracticeRoundCard, PracticeRounds, PrudleSettings } from "@/interfaces/api";
 import type { ColorKey } from "@/interfaces/schedule";
-import { useApi } from "@/lib/api";
+import { api, json, useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { inSeason, usePrudle } from "@/lib/blackout";
 import { dateSpan } from "@/lib/format";
@@ -44,6 +44,7 @@ export default function PrudlePage() {
                             Practice on past nights all year.
                         </p>
                     </header>
+                    {tonight && !inSeason(tonight) && <ShowColors />}
                     <HowToPlay />
                     {tonight && inSeason(tonight) && <December />}
                     {me && mine.data && (
@@ -192,6 +193,61 @@ function December() {
             )}
             {summary.done && <PrudleResult date={tonight} />}
             <Standings />
+        </section>
+    );
+}
+
+// ShowColors, out of season, lets you see the coming December's colors
+// without playing: the week and calendar hide them until each night's game.
+// Signed out it's this browser's "Every night"; signed in, Prudle off (as in
+// /settings). Either way it can be taken back.
+function ShowColors() {
+    const { summary, tonight, hidden, guest, reload } = usePrudle();
+    const { me } = useAuth();
+    const [saving, setSaving] = useState(false);
+    if (!tonight || me === undefined || (me && !summary)) return null;
+    const off = me ? !!summary?.off : guest.off;
+    if (!off && !hidden(`${tonight.slice(0, 4)}-12-31`)) return null;
+    const set = async (o: boolean) => {
+        if (!me) return guest.setOff(o);
+        setSaving(true);
+        try {
+            await api("/me/prudle/settings", { method: "PUT", body: json<PrudleSettings>({ off: o }) });
+            reload();
+        } finally {
+            setSaving(false);
+        }
+    };
+    return (
+        <section aria-label="December's colors" className="flex flex-col gap-3 rounded-xl bg-panel p-5">
+            {off ? (
+                <>
+                    <p className="text-lg">December&apos;s colors show on the calendar.</p>
+                    <button
+                        type="button"
+                        onClick={() => set(false)}
+                        disabled={saving}
+                        className="min-h-11 self-start text-lg text-muted underline underline-offset-4 hover:text-fg"
+                    >
+                        Hide them to play Prudle
+                    </button>
+                </>
+            ) : (
+                <>
+                    <p className="text-lg">
+                        December&apos;s colors stay hidden until each night&apos;s game. Not playing?
+                    </p>
+                    <Button
+                        variant="default"
+                        size="lg"
+                        loading={saving}
+                        onClick={() => set(true)}
+                        className="w-full sm:w-auto sm:self-start"
+                    >
+                        Show December&apos;s colors
+                    </Button>
+                </>
+            )}
         </section>
     );
 }
