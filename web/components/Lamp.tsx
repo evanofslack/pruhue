@@ -131,7 +131,9 @@ export function LampRows({
                             label={`Guess ${i + 1}`}
                         />
                     </span>
-                    {captions && <span className="text-sm whitespace-nowrap text-muted">{COUNT[t.count]}</span>}
+                    {captions && (
+                        <span className="text-sm whitespace-nowrap text-muted">{COUNT[t.count]}</span>
+                    )}
                 </li>
             ))}
             {left > 0 && (
