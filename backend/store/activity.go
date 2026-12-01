@@ -32,7 +32,9 @@ type Activity struct {
 // Activities is what others did on your sightings, and replies after yours
 // under others', newest first. It's worked out from the reactions and
 // comments themselves, so a taken-back reaction or reply drops out.
-func (s *Store) Activities(ctx context.Context, userID int64, limit int) ([]Activity, error) {
+// Only what people the user sees did, on sightings they see.
+func (s *Store) Activities(ctx context.Context, v Viewer, limit int) ([]Activity, error) {
+	userID := v.ID
 	rows, err := s.DB.QueryContext(ctx, `
 		select a.kind, a.date, a.owner_id, o.name, a.user_id, b.name, a.emoji, a.body, a.at from (
 			select 'reaction' as kind, r.date, r.owner_id, r.user_id, r.emoji, '' as body, r.created_at as at
@@ -50,6 +52,7 @@ func (s *Store) Activities(ctx context.Context, userID int64, limit int) ([]Acti
 		) a
 		join users o on o.id = a.owner_id
 		join users b on b.id = a.user_id
+		where `+v.Sees("o")+` and `+v.Sees("b")+`
 		order by a.at desc limit ?2`, userID, limit)
 	if err != nil {
 		return nil, err

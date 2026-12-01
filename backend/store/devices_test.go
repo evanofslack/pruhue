@@ -129,7 +129,7 @@ func TestMarkSeen(t *testing.T) {
 	if fresh, _ := s.MarkSeen(ctx, mom.ID, "2026-12-11", now); !fresh {
 		t.Error("new night not new")
 	}
-	xs, _ := s.UserSightings(ctx, mom.ID, "2026-12-01", "2026-12-31")
+	xs, _ := s.UserSightings(ctx, Everyone, mom.ID, "2026-12-01", "2026-12-31")
 	if len(xs) != 2 || xs[0].Rating != 4 || xs[0].Note != "pretty" {
 		t.Errorf("sightings = %+v", xs)
 	}
@@ -153,8 +153,8 @@ func TestAssignAndRelease(t *testing.T) {
 	ctx := context.Background()
 	s := newTest(t)
 	now := time.Date(2026, 12, 12, 23, 0, 0, 0, time.UTC)
-	evan, _ := s.SignUp(ctx, NewHandle(), "Evan", []byte("evan"), []byte(`{}`), now)
-	mom, _ := s.SignUp(ctx, NewHandle(), "Mom", []byte("mom"), []byte(`{}`), now)
+	evan, _ := s.SignUp(ctx, NewHandle(), "Evan", GroupFamily, []byte("evan"), []byte(`{}`), now)
+	mom, _ := s.SignUp(ctx, NewHandle(), "Mom", GroupFamily, []byte("mom"), []byte(`{}`), now)
 	d, _, _ := s.CreateDevice(ctx, "", "", "", now)
 
 	got, err := s.AssignDevice(ctx, d.ID, mom.ID, now)

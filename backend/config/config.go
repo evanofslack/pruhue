@@ -26,6 +26,7 @@ type Config struct {
 
 	PublicRateLimit int // PUBLIC_RATE_LIMIT: public api requests per minute per client
 	AuthRateLimit   int // AUTH_RATE_LIMIT: sign-in attempts (and claim code lookups) per minute per client
+	WriteRateLimit  int // WRITE_RATE_LIMIT: changes (sightings, reactions, replies, …) per minute per person
 
 	ScrapeEnabled  bool          // SCRAPE_ENABLED
 	ScrapeInterval time.Duration // SCRAPE_INTERVAL
@@ -33,7 +34,10 @@ type Config struct {
 	RPID      string   // RP_ID: the WebAuthn relying party id, the host of BASE_URL by default
 	RPOrigins []string // RP_ORIGINS: comma separated origins allowed to use passkeys, BASE_URL by default
 
-	SignupCode string // SIGNUP_CODE: a shared code anyone can sign up with at /join, empty for invite only
+	SignupCode string // SIGNUP_CODE: the family code: anyone with it joins family at /join
+	// PublicSignup (PUBLIC_SIGNUP) lets anyone sign up at /join without a
+	// code, into the public group.
+	PublicSignup bool
 
 	// MovedFrom (MOVED_FROM) is the site's old origin, served by this same
 	// server while people move their passkeys to BASE_URL. Its host
@@ -66,6 +70,7 @@ func Default() Config {
 
 		PublicRateLimit: 60,
 		AuthRateLimit:   30,
+		WriteRateLimit:  120,
 
 		LLMEndpoint: "https://openrouter.ai/api/v1",
 	}
@@ -89,6 +94,8 @@ func Load() Config {
 	}
 	envInt("PUBLIC_RATE_LIMIT", &c.PublicRateLimit)
 	envInt("AUTH_RATE_LIMIT", &c.AuthRateLimit)
+	envInt("WRITE_RATE_LIMIT", &c.WriteRateLimit)
+	envBool("PUBLIC_SIGNUP", &c.PublicSignup)
 	envBool("SCRAPE_ENABLED", &c.ScrapeEnabled)
 	envDuration("SCRAPE_INTERVAL", &c.ScrapeInterval)
 	envString("RP_ID", &c.RPID)

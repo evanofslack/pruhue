@@ -19,7 +19,7 @@ import (
 var seedPool = []string{"Logan", "Kendall", "Roman", "Shiv", "Connor", "Tom", "Greg", "Gerri"}
 
 const (
-	seedMax    = 5
+	seedMax    = 5  // in each group
 	seedNights = 60 // how far back the seeded sightings go
 )
 
@@ -42,7 +42,10 @@ var seedNotes = []string{
 // to see the social parts of the site with company.
 func seedCmd(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("seed", flag.ExitOnError)
-	namesFlag := fs.String("names", "Logan,Shiv,Roman,Greg", "comma-separated, from "+strings.Join(seedPool, ", ")+"; the first logs most nights")
+	namesFlag := fs.String("names", "Logan,Shiv,Roman,Greg", "family, comma-separated, from "+strings.Join(seedPool, ", ")+"; the first logs most nights")
+	publicFlag := fs.String("public", "Connor,Tom,Gerri", "people in the public group, as -names (empty for none)")
+	openFlag := fs.String("open", "Greg", "family who joined the public")
+	privateFlag := fs.String("private", "Gerri", "public people who are private")
 	reset := fs.Bool("reset", false, "delete these people first, with everything they logged")
 	seedN := fs.Uint64("seed", 0, "random seed for repeatable data (0: by the clock)")
 	fs.Parse(args)
@@ -51,7 +54,7 @@ func seedCmd(ctx context.Context, args []string) error {
 	if !cfg.Dev {
 		return errors.New("seed is dev only (set DEV=1)")
 	}
-	names, err := parseSeedNames(*namesFlag)
+	people, err := parseSeedPeople(*namesFlag, *publicFlag, *openFlag, *privateFlag)
 	if err != nil {
 		return err
 	}
@@ -74,14 +77,99 @@ func seedCmd(ctx context.Context, args []string) error {
 	if n == 0 {
 		n = uint64(time.Now().UnixNano())
 	}
-	out, err := seed(ctx, st, names, *reset, rand.New(rand.NewPCG(n, n)), now)
+	out, err := seed(ctx, st, people, *reset, rand.New(rand.NewPCG(n, n)), now)
 	if err != nil {
 		return err
 	}
-	for _, s := range out {
-		fmt.Printf("%-8s %2d nights, %2d notes, %2d Prudles (%d won)\n", s.Name, s.Nights, s.Notes, s.Games, s.Wins)
+	for i, s := range out {
+		fmt.Printf("%-8s %-17s %2d nights, %2d notes, %2d Prudles (%d won)\n", s.Name, people[i].label(), s.Nights, s.Notes,
+			s.Games, s.Wins)
 	}
 	return nil
+}
+
+// seedPerson is someone to make up, and who sees them.
+type seedPerson struct {
+	Name    string
+	Group   int64
+	Rank    int // in their group: the first logs most
+	Open    bool
+	Private bool
+}
+
+func (p seedPerson) label() string {
+	switch {
+	case p.Private:
+		return "public, private"
+	case p.Group == store.GroupPublic:
+		return "public"
+	case p.Open:
+		return "family, in public"
+	}
+	return "family"
+}
+
+// family is names as family members, in order.
+func family(names ...string) []seedPerson {
+	out := make([]seedPerson, len(names))
+	for i, n := range names {
+		out[i] = seedPerson{Name: n, Group: store.GroupFamily, Rank: i}
+	}
+	return out
+}
+
+// parseSeedPeople reads the flags: family, then public.
+func parseSeedPeople(fam, public, open, private string) ([]seedPerson, error) {
+	names, err := parseSeedNames(fam)
+	if err != nil {
+		return nil, err
+	}
+	people := family(names...)
+	if strings.TrimSpace(public) != "" {
+		pub, err := parseSeedNames(public)
+		if err != nil {
+			return nil, err
+		}
+		for i, n := range pub {
+			people = append(people, seedPerson{Name: n, Group: store.GroupPublic, Rank: i})
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range people {
+		if seen[p.Name] {
+			return nil, fmt.Errorf("%s is in both groups", p.Name)
+		}
+		seen[p.Name] = true
+	}
+	mark := func(list string, group int64, set func(*seedPerson)) error {
+		if strings.TrimSpace(list) == "" {
+			return nil
+		}
+		names, err := parseSeedNames(list)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			found := false
+			for i := range people {
+				if people[i].Name == n && people[i].Group == group {
+					set(&people[i])
+					found = true
+				}
+			}
+			if !found {
+				return fmt.Errorf("%s isn't in that group", n)
+			}
+		}
+		return nil
+	}
+	if err := mark(open, store.GroupFamily, func(p *seedPerson) { p.Open = true }); err != nil {
+		return nil, fmt.Errorf("-open: %w", err)
+	}
+	if err := mark(private, store.GroupPublic, func(p *seedPerson) { p.Private = true }); err != nil {
+		return nil, fmt.Errorf("-private: %w", err)
+	}
+	return people, nil
 }
 
 // parseSeedNames reads "logan, Shiv" into pool names, in order.
@@ -123,35 +211,54 @@ type seedSummary struct {
 	Games, Wins   int // Prudle
 }
 
-// seed makes (or reuses) the named people and logs their nights: the first
-// most nights, the second about half, the rest a handful.
-func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng *rand.Rand, now time.Time) ([]seedSummary, error) {
+// seed makes (or reuses) the people and logs their nights: in each group the
+// first most nights, the second about half, the rest a handful. Only people
+// who see each other react and reply.
+func seed(ctx context.Context, st *store.Store, people []seedPerson, reset bool, rng *rand.Rand, now time.Time) ([]seedSummary, error) {
 	tonight := schedule.Tonight(now)
-	out := make([]seedSummary, len(names))
-	ids := make([]int64, len(names))
+	out := make([]seedSummary, len(people))
+	ids := make([]int64, len(people))
+	ranks := make([]int, len(people))
+	users := map[int64]store.User{}
 	var noted []store.SightingKey
-	for i, name := range names {
+	for i, p := range people {
+		name := p.Name
 		u, err := st.UserByName(ctx, name)
 		switch {
 		case err == nil && reset:
 			if err := st.DeleteUser(ctx, u.ID); err != nil {
 				return nil, err
 			}
-			u, err = st.CreateUser(ctx, name, now)
+			u, err = st.CreateUserIn(ctx, name, p.Group, now)
 			if err != nil {
 				return nil, err
 			}
 		case errors.Is(err, store.ErrNotFound):
-			if u, err = st.CreateUser(ctx, name, now); err != nil {
+			if u, err = st.CreateUserIn(ctx, name, p.Group, now); err != nil {
 				return nil, err
 			}
 		case err != nil:
 			return nil, err
 		}
+		if err := st.SetUserGroup(ctx, u.ID, p.Group); err != nil {
+			return nil, err
+		}
+		if p.Open {
+			err = st.SetOpen(ctx, u.ID, true)
+		}
+		if err == nil && p.Private {
+			err = st.SetPrivate(ctx, u.ID, true)
+		}
+		if err == nil {
+			u, err = st.UserByID(ctx, u.ID)
+		}
+		if err != nil {
+			return nil, err
+		}
 		out[i].Name = u.Name
-		ids[i] = u.ID
+		ids[i], ranks[i], users[u.ID] = u.ID, p.Rank, u
 
-		for _, d := range seedDates(i, rng, tonight) {
+		for _, d := range seedDates(p.Rank, rng, tonight) {
 			rating := 0.0
 			if rng.Float64() >= 0.2 {
 				rating = []float64{3, 3.5, 4, 4.5, 5, 5}[rng.IntN(6)]
@@ -172,7 +279,8 @@ func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng 
 	// the others react to and answer some of the notes
 	for _, k := range noted {
 		for _, by := range ids {
-			if by == k.UserID {
+			owner, them := users[k.UserID], users[by]
+			if by == k.UserID || !store.ViewerOf(them).CanSee(owner) || !store.ViewerOf(owner).CanSee(them) {
 				continue
 			}
 			at := seedTime(k.Date, rng, now).Add(time.Hour)
@@ -192,7 +300,7 @@ func seed(ctx context.Context, st *store.Store, names []string, reset bool, rng 
 			}
 		}
 	}
-	if err := seedPrudle(ctx, st, ids, out, rng, now); err != nil {
+	if err := seedPrudle(ctx, st, ids, ranks, out, rng, now); err != nil {
 		return nil, err
 	}
 	return out, nil

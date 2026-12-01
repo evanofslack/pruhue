@@ -13,6 +13,7 @@ services:
       LOG_LEVEL: info
       # the family code for /join, from .env; unset is invite only
       SIGNUP_CODE: ${SIGNUP_CODE:-}
+      PUBLIC_SIGNUP: ${PUBLIC_SIGNUP:-false}
     volumes:
       - prulights-data:/data
     expose:

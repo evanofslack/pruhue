@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evanofslack/pruhue/config"
 	"github.com/evanofslack/pruhue/schedule"
 	"github.com/go-chi/chi/v5"
 	"go.yaml.in/yaml/v3"
@@ -21,7 +22,13 @@ const nightsURL = "https://www.prudentialcenter.com/experiences/events/31-nights
 // 7pm on December 12, 2026.
 func seeded(t *testing.T) *Server {
 	t.Helper()
-	s := newTestServer(t)
+	return seededWith(t, func(*config.Config) {})
+}
+
+// seededWith is seeded with some config changed first.
+func seededWith(t *testing.T, set func(*config.Config)) *Server {
+	t.Helper()
+	s := newTestServerWith(t, set)
 	s.now = func() time.Time { return time.Date(2026, 12, 12, 19, 0, 0, 0, schedule.Boston) }
 	n := func(d schedule.Date, cause, url string, colors ...schedule.ColorKey) schedule.Lighting {
 		return schedule.Lighting{Date: d, Cause: cause, CauseURL: url, Colors: colors, Kind: schedule.Classify(cause),

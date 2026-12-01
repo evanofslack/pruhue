@@ -199,8 +199,27 @@ await mom.goto(URL);
 await mom.waitForSelector("#nights");
 check("lately leaves out her own nights", (await mom.locator("#lately >> text=Nana").count()) === 0);
 
-// the public sees a count, no names
-const stranger = await open(browser, { viewport: { width: 390, height: 844 } });
+// the public sees a count of the people shared with it, no names: family
+// only once they join the public
+let stranger = await open(browser, { viewport: { width: 390, height: 844 } });
+await stranger.goto(URL);
+await stranger.waitForSelector("#week");
+await stranger.waitForLoadState("networkidle");
+check("signed out: family isn't counted", (await stranger.locator("text=Seen by").count()) === 0);
+const joined = await mom.evaluate(
+    async () =>
+        (
+            await fetch("/api/v1/me/visibility", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ open: true }),
+            })
+        ).status,
+);
+check("mom joins the public", joined === 200, joined);
+// a new browser: the count is cached for a minute
+await stranger.context().close();
+stranger = await open(browser, { viewport: { width: 390, height: 844 } });
 await stranger.goto(URL);
 await stranger.waitForSelector("text=Seen by 1");
 check("signed out: a count and no names", (await stranger.locator("text=Nana").count()) === 0);

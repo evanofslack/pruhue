@@ -44,8 +44,9 @@ func (s *Store) Unreact(ctx context.Context, k SightingKey, byID int64, emoji st
 	return err
 }
 
-// Reactions is every reaction on the given sightings, oldest first.
-func (s *Store) Reactions(ctx context.Context, keys []SightingKey) (map[SightingKey][]Reaction, error) {
+// Reactions is every reaction by someone v sees on the given sightings,
+// oldest first.
+func (s *Store) Reactions(ctx context.Context, v Viewer, keys []SightingKey) (map[SightingKey][]Reaction, error) {
 	out := map[SightingKey][]Reaction{}
 	if len(keys) == 0 {
 		return out, nil
@@ -57,6 +58,7 @@ func (s *Store) Reactions(ctx context.Context, keys []SightingKey) (map[Sighting
 	rows, err := s.DB.QueryContext(ctx, `select r.owner_id, r.date, r.user_id, u.name, r.emoji, r.created_at
 		from reactions r join users u on u.id = r.user_id
 		where (r.owner_id, r.date) in (values `+strings.TrimSuffix(strings.Repeat("(?, ?), ", len(keys)), ", ")+`)
+		and `+v.Sees("u")+`
 		order by r.created_at, r.rowid`, args...)
 	if err != nil {
 		return nil, err

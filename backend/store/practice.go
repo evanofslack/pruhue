@@ -162,11 +162,12 @@ func (s *Store) PracticeGames(ctx context.Context, userID int64) ([]PracticeGame
 	return s.practiceGames(ctx, `where g.user_id = ?`, userID)
 }
 
-// PracticeRoundGames are everyone's games of some rounds, by round, person and slot.
-func (s *Store) PracticeRoundGames(ctx context.Context, rounds []int) ([]PracticeGame, error) {
+// PracticeRoundGames are the games of everyone v sees of some rounds, by
+// round, person and slot.
+func (s *Store) PracticeRoundGames(ctx context.Context, v Viewer, rounds []int) ([]PracticeGame, error) {
 	if len(rounds) == 0 {
 		return []PracticeGame{}, nil
 	}
 	b, _ := json.Marshal(rounds)
-	return s.practiceGames(ctx, `where g.round in (select value from json_each(?))`, string(b))
+	return s.practiceGames(ctx, `where g.round in (select value from json_each(?)) and `+v.Sees("u"), string(b))
 }

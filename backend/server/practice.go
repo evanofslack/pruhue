@@ -309,7 +309,7 @@ func (s *Server) myPractice(ctx context.Context, userID int64) (PracticeSummary,
 			rounds = append(rounds, g.Round)
 		}
 	}
-	all, err := s.store.PracticeRoundGames(ctx, rounds)
+	all, err := s.store.PracticeRoundGames(ctx, viewerFrom(ctx), rounds)
 	if err != nil {
 		return out, err
 	}
@@ -351,7 +351,7 @@ func (s *Server) getPracticeResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	me := userFrom(r.Context()).ID
-	games, err := s.store.PracticeRoundGames(r.Context(), []int{round})
+	games, err := s.store.PracticeRoundGames(r.Context(), viewerFrom(r.Context()), []int{round})
 	if err != nil {
 		s.internalError(w, err)
 		return

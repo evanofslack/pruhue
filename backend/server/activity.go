@@ -19,7 +19,7 @@ func (s *Server) mountActivity(r chi.Router) {
 
 func (s *Server) getActivity(w http.ResponseWriter, r *http.Request) {
 	me := userFrom(r.Context()).ID
-	xs, err := s.store.Activities(r.Context(), me, activityLimit)
+	xs, err := s.store.Activities(r.Context(), viewerFrom(r.Context()), activityLimit)
 	if err != nil {
 		s.internalError(w, err)
 		return

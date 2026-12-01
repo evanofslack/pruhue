@@ -84,7 +84,11 @@ func (s *Server) getReactionKinds(w http.ResponseWriter, r *http.Request) {
 
 // sightingParam reads {date} and {user}, answering 404 when there's no such
 // sighting.
-func (s *Server) sightingParam(w http.ResponseWriter, r *http.Request) (store.SightingKey, bool) {
+//
+// To add to a sighting (write) you and its owner must see each other: one
+// you can't see is 404, and you can't add to one whose owner can't see you
+// (you're private), or they'd never see it.
+func (s *Server) sightingParam(w http.ResponseWriter, r *http.Request, write bool) (store.SightingKey, bool) {
 	d, ok := dateParam(w, r)
 	if !ok {
 		return store.SightingKey{}, false
@@ -103,6 +107,21 @@ func (s *Server) sightingParam(w http.ResponseWriter, r *http.Request) (store.Si
 	if !has {
 		writeError(w, http.StatusNotFound, "no such sighting")
 		return k, false
+	}
+	if write {
+		owner, err := s.store.UserByID(r.Context(), id)
+		if err != nil {
+			s.internalError(w, err)
+			return k, false
+		}
+		if !viewerFrom(r.Context()).CanSee(owner) {
+			writeError(w, http.StatusNotFound, "no such sighting")
+			return k, false
+		}
+		if !store.ViewerOf(owner).CanSee(*userFrom(r.Context())) {
+			writeError(w, http.StatusForbidden, "you're private, so others can't see you react or reply")
+			return k, false
+		}
 	}
 	return k, true
 }
@@ -123,7 +142,7 @@ func (s *Server) changeReaction(w http.ResponseWriter, r *http.Request, on bool)
 		writeError(w, http.StatusBadRequest, "not one of the reactions")
 		return
 	}
-	k, ok := s.sightingParam(w, r)
+	k, ok := s.sightingParam(w, r, on)
 	if !ok {
 		return
 	}
@@ -137,7 +156,7 @@ func (s *Server) changeReaction(w http.ResponseWriter, r *http.Request, on bool)
 		s.internalError(w, err)
 		return
 	}
-	all, err := s.store.Reactions(r.Context(), []store.SightingKey{k})
+	all, err := s.store.Reactions(r.Context(), viewerFrom(r.Context()), []store.SightingKey{k})
 	if err != nil {
 		s.internalError(w, err)
 		return
@@ -172,11 +191,11 @@ func (s *Server) addSocial(ctx context.Context, me int64, xs ...*Sighting) error
 	for i, x := range xs {
 		keys[i] = store.SightingKey{UserID: x.UserID, Date: x.Date}
 	}
-	reactions, err := s.store.Reactions(ctx, keys)
+	reactions, err := s.store.Reactions(ctx, viewerFrom(ctx), keys)
 	if err != nil {
 		return err
 	}
-	comments, err := s.store.Comments(ctx, keys)
+	comments, err := s.store.Comments(ctx, viewerFrom(ctx), keys)
 	if err != nil {
 		return err
 	}

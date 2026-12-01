@@ -60,7 +60,9 @@ The scraped schedule can always be rebuilt: `pruhue backfill` for what the site 
 | `PUBLIC_RATE_LIMIT` | `60` | Public api requests per minute per client |
 | `AUTH_RATE_LIMIT` | `30` | Sign-in attempts per minute per client |
 | `MOVED_FROM` | empty | The site's old origin while people move to `BASE_URL` (below). Old passkeys still sign in there, with a "Move my account" banner; no new accounts. |
-| `SIGNUP_CODE` | empty | The family code: anyone with it signs up at `/join` (or `/join?code=…`). Set it in `.env`; empty is invite only. Case and spacing don't matter. |
+| `SIGNUP_CODE` | empty | The family code: anyone with it joins family at `/join` (or `/join?code=…`). Set it in `.env`; empty is invite only. Case and spacing don't matter. |
+| `PUBLIC_SIGNUP` | false | Anyone can sign up at `/join` with no code, into the public group (`plans/groups.md`). |
+| `WRITE_RATE_LIMIT` | 120 | Changes (sightings, reactions, replies, photos…) per minute per signed-in person. |
 | `RP_ID` / `RP_ORIGINS` | from `BASE_URL` | Only for unusual setups |
 
 ## Moving to a new domain

@@ -128,16 +128,39 @@ ICS UIDs. Don't rename them without a migration.
   lands here), `/settings` (Prudle; your frames only once you have one, admins always), `/prudle` (practice,
   below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
   cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, in two sections, Sightings (the stats and
-  nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up with the family code. Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  nights of `NightsLog.tsx`) and Prudle (December's place and month from the leaderboard, practice rounds); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).
   The servers' clocks and the browsers' (`open` in `lib.mjs`) are pinned in `run.sh`: `NOW` (Nov 20, 2026) on :8099,
   `DECEMBER_NOW` (Dec 10) on :8097, so no check depends on the real date; take "tonight" from `/meta`.
 - `render.Render` holds a lock: the cached font faces aren't safe to share between goroutines.
-- Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or the family code:
-  with `SIGNUP_CODE` set anyone who has it signs up at `/join` (`?code=` prefills; case and spaces
-  ignored; never an admin; `GET /auth/signup` says whether it's open). `pruhue invite
+- Groups (`store/groups.go`, plan in `plans/groups.md`): everyone is in one (`family`, `public`; rows in `groups`,
+  `users.group_id`, null reads as family). The family code and invites (default) join family; `pruhue invite
+  -group public`. Admins move people (`PUT /admin/users/{id}/group`, which resets their own visibility choices).
+  `users.open` (null = the group's `open`) and `users.private` decide who sees whom: `store.Viewer`
+  (`store/visibility.go`): yourself and admins always, a private person never, your own group always, another
+  group when you're both open. Every query that shows other people takes a `Viewer` and adds `v.Sees("u")` on
+  the person's `users` row (`viewerFrom(ctx)` in handlers; `store.Anyone` is the public api, `store.Everyone`
+  admin work); a person page you can't see is 404. `TestVisibility` and `TestVisibilityRoutes` pin it: add a
+  route that shows people to the latter. Adding to a sighting (react, reply) needs you and its owner to see each
+  other (`sightingParam(…, write)`): 404 if you can't see it, 403 if you're private; taking your own back always works.
+  Photos have one more rule (`CanSeePhotos`/`v.SeesPhotos("u")`, `users.photos`, null = the group's `open`): you
+  see someone's photos when you see them and they share photos, or you're both in their closed group; so family's
+  photos stay in the family unless shared, and an unshared public photo is its owner's alone. The sighting shows
+  either way, without its photo (`UserSightings` takes the viewer too). `TestPhotoVisibility`, `TestPhotoSharing`.
+  You choose in `/settings` ("Who sees you", `PUT /me/visibility`): the same two switches in both groups. "Show me
+  to everyone" is `open` for a closed group (family, off by default) and not `private` for an open one (public, on);
+  while it's on, "Include my photos" (`photos`) sits under it. Private people see no add buttons on others' nights
+  (`Reactions`, `Replies`). `/admin` moves people (a group picker per person,
+  `GET /admin/groups`) and invites to a group.
+- Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or `/join`: with
+  `SIGNUP_CODE` set anyone who has it joins family (`?code=` prefills and shows it; with public signup the field
+  waits behind a quiet "Have a code?" and never says family; case and spaces ignored; never an admin),
+  and with `PUBLIC_SIGNUP=1` anyone joins the public with no code (a wrong code is still refused, never public).
+  `GET /auth/signup` says whether it's open (`code`, `public`). Every signed-in write is rate limited per person
+  (`WRITE_RATE_LIMIT`, 120/min); admins remove a person and all they logged (`DELETE /admin/users/{id}`, "Remove"
+  on `/admin`, not yourself). e2e `visibility.mjs` (the :8099 server has `PUBLIC_SIGNUP=1`). `pruhue invite
   [-admin] [-for-user NAME]` / `just invite` makes a link + terminal QR; `-for-user` adds a passkey to
   that person (recovery). Session = random token in the HttpOnly `prulights_session` cookie, sha256 in
   `sessions`, 1 year, slid forward daily. Writes under `/api/v1` need an `Origin` in `RP_ORIGINS` and a
@@ -150,9 +173,10 @@ ICS UIDs. Don't rename them without a migration.
   /auth/move` makes a 15-minute `ForUser` invite on `BASE_URL`, so the invite page adds a new-domain
   passkey to the same account. e2e `move.mjs` (its own server on :8096, `old.localhost` as the old
   host). Steps in `deploy/RUNBOOK.md`.
-- `just seed [-names Logan,Shiv,Roman,Greg] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`, at `DEV_NOW` when set) fills the
-  dev db with Succession people (no passkeys) logging the last 60 nights (the first most, the second about
-  half, the rest a few), with some reactions and replies on the notes, and Prudle games for the past nights of
+- `just seed [-names Logan,Shiv,Roman,Greg] [-public Connor,Tom,Gerri] [-open Greg] [-private Gerri] [-reset] [-seed N]` (dev only, `cmd/pruhue/seed.go`, at `DEV_NOW` when set) fills the
+  dev db with Succession people (no passkeys; `-names` family, `-public` public, `-open` family who joined the
+  public, `-private` public who went private) logging the last 60 nights (in each group the first most, the second
+  about half, the rest a few), with some reactions and replies on the notes between people who see each other, and Prudle games for the past nights of
   the last three Decembers (`seedprudle.go`: played through `prudle`'s rules by a guesser with a chance of knowing
   each color; it applies the history first, so 2024 and 2025 have nights).
 - e2e `auth.mjs` uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`); `just

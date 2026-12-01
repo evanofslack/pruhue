@@ -14,6 +14,8 @@ import type {
     FeedbackDone,
     FeedbackInfo,
     FrameConfig,
+    GroupInfo,
+    GroupRequest,
     OverrideBody,
     OverrideInfo,
     PaletteResponse,
@@ -68,7 +70,34 @@ const fmtTime = (iso: string) =>
     });
 
 function People() {
-    const { data } = useApi<UserInfo[]>("/admin/users");
+    const { data, reload } = useApi<UserInfo[]>("/admin/users");
+    const { data: groups } = useApi<GroupInfo[]>("/admin/groups");
+    const [moveError, setMoveError] = useState<string>();
+    const { me } = useAuth();
+    // removing takes two taps: Remove, then the button asks again
+    const [removing, setRemoving] = useState<number>();
+    const remove = async (u: UserInfo) => {
+        setMoveError(undefined);
+        try {
+            await api<void>(`/admin/users/${u.id}`, { method: "DELETE" });
+            setRemoving(undefined);
+            reload();
+        } catch (e) {
+            setMoveError(`${u.name}: ${(e as Error).message}`);
+        }
+    };
+    const move = async (u: UserInfo, group: string) => {
+        setMoveError(undefined);
+        try {
+            await api<void>(`/admin/users/${u.id}/group`, {
+                method: "PUT",
+                body: json<GroupRequest>({ group }),
+            });
+            reload();
+        } catch (e) {
+            setMoveError(`${u.name}: ${(e as Error).message}`);
+        }
+    };
     const [inviting, setInviting] = useState<{ id: number; name: string } | null>(null);
     const [newPerson, setNewPerson] = useState(false);
     return (
@@ -87,6 +116,7 @@ function People() {
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Name</Table.Th>
+                                <Table.Th>Group</Table.Th>
                                 <Table.Th>Joined</Table.Th>
                                 <Table.Th>Nights logged</Table.Th>
                                 <Table.Th />
@@ -103,9 +133,42 @@ function People() {
                                             </Badge>
                                         )}
                                     </Table.Td>
+                                    <Table.Td>
+                                        <div className="flex items-center gap-2">
+                                            <Select
+                                                size="xs"
+                                                w={110}
+                                                aria-label={`${u.name}'s group`}
+                                                data={(groups ?? []).map((g) => ({
+                                                    value: g.slug,
+                                                    label: g.name,
+                                                }))}
+                                                value={u.group}
+                                                allowDeselect={false}
+                                                onChange={(g) => g && g !== u.group && move(u, g)}
+                                            />
+                                            {u.private ? (
+                                                <Badge size="sm" variant="light" color="gray">
+                                                    private
+                                                </Badge>
+                                            ) : (
+                                                u.open &&
+                                                !groups?.find((g) => g.slug === u.group)?.open && (
+                                                    <Badge size="sm" variant="light" color="gray">
+                                                        in public
+                                                    </Badge>
+                                                )
+                                            )}
+                                            {!u.private && u.open && !u.photos && (
+                                                <Badge size="sm" variant="light" color="gray">
+                                                    photos kept
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </Table.Td>
                                     <Table.Td>{shortDate(u.created_at.slice(0, 10))}</Table.Td>
                                     <Table.Td>{u.sightings}</Table.Td>
-                                    <Table.Td className="text-right">
+                                    <Table.Td className="text-right whitespace-nowrap">
                                         <Button
                                             size="xs"
                                             variant="subtle"
@@ -113,6 +176,24 @@ function People() {
                                         >
                                             New passkey link
                                         </Button>
+                                        {u.id !== me?.id && (
+                                            <Button
+                                                size="xs"
+                                                variant={removing === u.id ? "filled" : "subtle"}
+                                                color="red"
+                                                leftSection={<IconTrash size={14} />}
+                                                onClick={() =>
+                                                    removing === u.id ? remove(u) : setRemoving(u.id)
+                                                }
+                                                onBlur={() =>
+                                                    setRemoving((r) => (r === u.id ? undefined : r))
+                                                }
+                                            >
+                                                {removing === u.id
+                                                    ? `Remove ${u.name} and all they logged`
+                                                    : "Remove"}
+                                            </Button>
+                                        )}
                                     </Table.Td>
                                 </Table.Tr>
                             ))}
@@ -120,6 +201,7 @@ function People() {
                     </Table>
                 </Table.ScrollContainer>
             )}
+            {moveError && <p className="text-danger">{moveError}</p>}
             <InviteModal opened={newPerson} onClose={() => setNewPerson(false)} />
             <InviteModal
                 opened={inviting !== null}

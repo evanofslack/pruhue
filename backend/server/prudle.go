@@ -319,7 +319,7 @@ func (s *Server) getPrudleNight(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !out.Locked {
-		games, err := s.store.PrudleNight(r.Context(), d)
+		games, err := s.store.PrudleNight(r.Context(), viewerFrom(r.Context()), d)
 		if err != nil {
 			s.internalError(w, err)
 			return

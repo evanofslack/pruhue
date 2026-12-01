@@ -26,7 +26,7 @@ export DATABASE_PATH="$dir/e2e.db" METRICS_ADDR= SCRAPE_ENABLED=false LLM_API_KE
 # the servers' clocks (and the browsers', lib.mjs) are pinned, so no check depends on the real date: a
 # November night here, outside December's blackout
 export NOW=2026-11-20T20:00:00-05:00 DECEMBER_NOW=2026-12-10T20:00:00-05:00
-DEV=1 DEV_NOW="$NOW" PORT=8099 STATIC_DIR=web/out PUBLIC_RATE_LIMIT=10000 AUTH_RATE_LIMIT=10000 SIGNUP_CODE="back bay lights" "$dir/pruhue" serve >/dev/null 2>&1 &
+DEV=1 DEV_NOW="$NOW" PORT=8099 STATIC_DIR=web/out PUBLIC_RATE_LIMIT=10000 AUTH_RATE_LIMIT=10000 SIGNUP_CODE="back bay lights" PUBLIC_SIGNUP=1 "$dir/pruhue" serve >/dev/null 2>&1 &
 server=$!
 # prudle.mjs gets its own server and database, its clock set to a December night
 cp "$dir/e2e.db" "$dir/prudle.db"

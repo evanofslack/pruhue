@@ -59,13 +59,16 @@ func (s *Store) DeleteSighting(ctx context.Context, userID int64, date schedule.
 	return err
 }
 
-const sightingCols = `s.user_id, u.name, s.date, coalesce(s.half_stars, 0) / 2.0, s.note, s.created_at, s.updated_at,
+// sightingCols are a sighting with its photo when v sees the person's photos.
+func sightingCols(v Viewer) string {
+	return `s.user_id, u.name, s.date, coalesce(s.half_stars, 0) / 2.0, s.note, s.created_at, s.updated_at,
 	coalesce(p.sha256, ''), coalesce(p.width, 0), coalesce(p.height, 0)
 	from sightings s join users u on u.id = s.user_id
-	left join photos p on p.user_id = s.user_id and p.date = s.date`
+	left join photos p on p.user_id = s.user_id and p.date = s.date and ` + v.SeesPhotos("u")
+}
 
-func (s *Store) sightings(ctx context.Context, query string, args ...any) ([]Sighting, error) {
-	rows, err := s.DB.QueryContext(ctx, `select `+sightingCols+` `+query, args...)
+func (s *Store) sightings(ctx context.Context, v Viewer, query string, args ...any) ([]Sighting, error) {
+	rows, err := s.DB.QueryContext(ctx, `select `+sightingCols(v)+` `+query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -88,21 +91,22 @@ func (s *Store) sightings(ctx context.Context, query string, args ...any) ([]Sig
 	return out, rows.Err()
 }
 
-// UserSightings lists a user's sightings between two nights, newest first.
-func (s *Store) UserSightings(ctx context.Context, userID int64, from, to schedule.Date) ([]Sighting, error) {
-	return s.sightings(ctx, `where s.user_id = ? and s.date between ? and ? order by s.date desc`, userID, from, to)
+// UserSightings lists a user's sightings between two nights, newest first,
+// as v sees them (their photos only when v sees those).
+func (s *Store) UserSightings(ctx context.Context, v Viewer, userID int64, from, to schedule.Date) ([]Sighting, error) {
+	return s.sightings(ctx, v, `where s.user_id = ? and s.date between ? and ? order by s.date desc`, userID, from, to)
 }
 
-// NightSightings lists everyone who saw a night, first to say so first.
-func (s *Store) NightSightings(ctx context.Context, date schedule.Date) ([]Sighting, error) {
-	return s.sightings(ctx, `where s.date = ? order by s.created_at, s.user_id`, date)
+// NightSightings lists everyone v sees who saw a night, first to say so first.
+func (s *Store) NightSightings(ctx context.Context, v Viewer, date schedule.Date) ([]Sighting, error) {
+	return s.sightings(ctx, v, `where s.date = ? and `+v.Sees("u")+` order by s.created_at, s.user_id`, date)
 }
 
-// RecentSightings lists everyone but one user's sightings between two
+// RecentSightings lists the sightings of everyone else v sees between two
 // nights, newest night first, at most limit of them.
-func (s *Store) RecentSightings(ctx context.Context, except int64, from, to schedule.Date, limit int) ([]Sighting, error) {
-	return s.sightings(ctx, `where s.user_id != ? and s.date between ? and ?
-		order by s.date desc, s.created_at desc, s.user_id limit ?`, except, from, to, limit)
+func (s *Store) RecentSightings(ctx context.Context, v Viewer, from, to schedule.Date, limit int) ([]Sighting, error) {
+	return s.sightings(ctx, v, `where s.user_id != ? and s.date between ? and ? and `+v.Sees("u")+`
+		order by s.date desc, s.created_at desc, s.user_id limit ?`, v.ID, from, to, limit)
 }
 
 // NightStats are a night's anonymous totals.
@@ -112,11 +116,13 @@ type NightStats struct {
 	Average float64 // of the ratings, 0 when none
 }
 
-// NightStats counts a night's sightings and averages their ratings.
-func (s *Store) NightStats(ctx context.Context, date schedule.Date) (NightStats, error) {
+// NightStats counts the sightings v sees of a night and averages their
+// ratings.
+func (s *Store) NightStats(ctx context.Context, v Viewer, date schedule.Date) (NightStats, error) {
 	var n NightStats
 	var avg sql.NullFloat64
-	err := s.DB.QueryRowContext(ctx, `select count(*), count(half_stars), avg(half_stars) / 2.0 from sightings where date = ?`, date).
+	err := s.DB.QueryRowContext(ctx, `select count(*), count(s.half_stars), avg(s.half_stars) / 2.0
+		from sightings s join users u on u.id = s.user_id where s.date = ? and `+v.Sees("u"), date).
 		Scan(&n.Seen, &n.Rated, &avg)
 	n.Average = avg.Float64
 	return n, err

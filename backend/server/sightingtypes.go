@@ -206,6 +206,10 @@ type UserInfo struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	IsAdmin   bool      `json:"is_admin"`
+	Group     string    `json:"group"`
+	Open      bool      `json:"open"`
+	Private   bool      `json:"private"`
+	Photos    bool      `json:"photos"`
 	CreatedAt time.Time `json:"created_at"`
 	Sightings int       `json:"sightings"`
 }

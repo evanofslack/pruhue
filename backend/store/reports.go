@@ -80,9 +80,9 @@ func (s *Store) reports(ctx context.Context, query string, args ...any) ([]Repor
 	return out, rows.Err()
 }
 
-// NightReports is everyone's reports on a night, oldest first.
-func (s *Store) NightReports(ctx context.Context, date schedule.Date) ([]Report, error) {
-	return s.reports(ctx, `where r.date = ? order by r.created_at, r.id`, date)
+// NightReports is the reports of everyone v sees on a night, oldest first.
+func (s *Store) NightReports(ctx context.Context, v Viewer, date schedule.Date) ([]Report, error) {
+	return s.reports(ctx, `where r.date = ? and `+v.Sees("u")+` order by r.created_at, r.id`, date)
 }
 
 // OpenReports is every report waiting on an admin, by night (newest first).

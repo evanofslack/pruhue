@@ -108,8 +108,9 @@ paths:
       operationId: getNightStats
       summary: How many people saw a night, and how they rated it
       description: |
-        Invited people can say they saw the crown on a night (tonight or the week before) and
-        rate it 1–5. This is the anonymous total; names and notes are only shown to them.
+        Signed-in people can say they saw the crown on a night (tonight or the week before) and
+        rate it 1–5. This is the anonymous total of the people who share their nights publicly;
+        names and notes are only shown to members.
       parameters:
         - name: date
           in: path

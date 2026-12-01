@@ -125,7 +125,7 @@ func (s *Server) putPhoto(w http.ResponseWriter, r *http.Request) {
 
 // writeMySighting answers with a user's sighting of a night, as it is now.
 func (s *Server) writeMySighting(w http.ResponseWriter, r *http.Request, me int64, d schedule.Date) {
-	xs, err := s.store.UserSightings(r.Context(), me, d, d)
+	xs, err := s.store.UserSightings(r.Context(), viewerFrom(r.Context()), me, d, d)
 	if err != nil || len(xs) != 1 {
 		s.internalError(w, errors.Join(errors.New("sighting missing after photo"), err))
 		return
@@ -155,7 +155,7 @@ func (s *Server) servePhoto(thumb bool) http.HandlerFunc {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
-		b, err := s.store.PhotoImage(r.Context(), sha, thumb)
+		b, err := s.store.PhotoImage(r.Context(), viewerFrom(r.Context()), sha, thumb)
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "no such photo")
 			return

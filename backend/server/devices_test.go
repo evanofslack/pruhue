@@ -13,6 +13,7 @@ import (
 
 	"github.com/evanofslack/pruhue/render"
 	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/store"
 )
 
 // dev makes a request as a frame would: a bearer token, no cookie or origin.
@@ -167,7 +168,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	if want := int((17*time.Hour + 5*time.Minute).Seconds()); st.NextCheckinS != want {
 		t.Errorf("next check-in on battery = %d, want %d", st.NextCheckinS, want)
 	}
-	xs, _ := s.store.UserSightings(t.Context(), mom.ID, "2026-11-01", "2026-12-31")
+	xs, _ := s.store.UserSightings(t.Context(), store.Everyone, mom.ID, "2026-11-01", "2026-12-31")
 	if len(xs) != 1 || xs[0].Date != "2026-12-12" {
 		t.Errorf("mom's sightings = %+v", xs)
 	}

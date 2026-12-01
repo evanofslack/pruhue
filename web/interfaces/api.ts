@@ -88,6 +88,40 @@ export interface MeResponse {
   id: number /* int64 */;
   name: string;
   is_admin: boolean;
+  /**
+   * Group is the slug of the group they're in ("family", "public").
+   */
+  group: string;
+  /**
+   * Open: they see, and are seen by, open people in other groups (family's
+   * "Join the public"; public is open unless they change it).
+   */
+  open: boolean;
+  /**
+   * Private: nobody else sees them, but they still see others.
+   */
+  private: boolean;
+  /**
+   * GroupOpen is the group's default for Open. A closed group's people may
+   * open up (Open); an open group's may go private (Private).
+   */
+  group_open: boolean;
+  /**
+   * Photos: people outside a closed group see their photos ("Include my
+   * photos"); off, family's stay in the family and public's are theirs alone.
+   */
+  photos: boolean;
+}
+/**
+ * VisibilityRequest is PUT /api/v1/me/visibility: who sees you. Open is
+ * for people in a closed group (family's "Join the public"), Private for an
+ * open group's (public's "Private"), Photos for anyone. The answer is the
+ * MeResponse.
+ */
+export interface VisibilityRequest {
+  open?: boolean;
+  private?: boolean;
+  photos?: boolean;
 }
 /**
  * InviteInfo is GET /api/v1/auth/invites/{token}: what an invite link is for.
@@ -109,7 +143,8 @@ export interface InviteInfo {
 export interface RegisterBegin {
   invite?: string;
   /**
-   * Code is the family code (SIGNUP_CODE): anyone with it can sign up.
+   * Code is the family code (SIGNUP_CODE): anyone with it joins family.
+   * With neither Code nor Invite it's a public sign-up (PUBLIC_SIGNUP).
    */
   code?: string;
   /**
@@ -118,11 +153,21 @@ export interface RegisterBegin {
   name: string;
 }
 /**
- * SignupInfo is GET /api/v1/auth/signup: whether anyone with the family
- * code can sign up at /join.
+ * SignupInfo is GET /api/v1/auth/signup: whether /join is open, and how.
  */
 export interface SignupInfo {
+  /**
+   * Open: someone can sign up at /join (Code or Public).
+   */
   open: boolean;
+  /**
+   * Code: a family code works (SIGNUP_CODE).
+   */
+  code: boolean;
+  /**
+   * Public: anyone can sign up without a code, into the public group.
+   */
+  public: boolean;
 }
 /**
  * Ceremony is the reply to a register or login begin: the options to pass to
@@ -142,6 +187,26 @@ export interface CreateInvite {
    * ForUserID makes a re-invite: a link that adds a passkey to that person.
    */
   for_user_id?: number /* int64 */;
+  /**
+   * Group is the slug of the group a new person joins; empty is family.
+   */
+  group?: string;
+}
+/**
+ * GroupInfo is a group, as GET /api/v1/admin/groups lists them. Open is its
+ * members' default: open people see, and are seen by, other groups' open people.
+ */
+export interface GroupInfo {
+  slug: string;
+  name: string;
+  open: boolean;
+}
+/**
+ * GroupRequest is PUT /api/v1/admin/users/{id}/group: move someone to
+ * another group (their visibility goes back to the group's default).
+ */
+export interface GroupRequest {
+  group: string;
 }
 /**
  * InviteLink is a new invite.
@@ -1001,6 +1066,10 @@ export interface UserInfo {
   id: number /* int64 */;
   name: string;
   is_admin: boolean;
+  group: string;
+  open: boolean;
+  private: boolean;
+  photos: boolean;
   created_at: string;
   sightings: number /* int */;
 }

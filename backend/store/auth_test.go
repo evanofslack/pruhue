@@ -91,23 +91,67 @@ func TestSignUp(t *testing.T) {
 	s := newTest(t)
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 
-	mom, err := s.SignUp(ctx, NewHandle(), "Mom", []byte("cred-mom"), []byte(`{}`), now)
+	mom, err := s.SignUp(ctx, NewHandle(), "Mom", GroupFamily, []byte("cred-mom"), []byte(`{}`), now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mom.IsAdmin || mom.Name != "Mom" {
+	if mom.IsAdmin || mom.Name != "Mom" || mom.Group != "family" || mom.Open || mom.Private {
 		t.Errorf("signed up as %+v", mom)
 	}
 	if got, err := s.UserByName(ctx, "mom"); err != nil || got.ID != mom.ID {
 		t.Errorf("UserByName = %+v, %v", got, err)
 	}
 	// a taken name leaves nothing behind, not even the passkey
-	if _, err := s.SignUp(ctx, NewHandle(), "MOM", []byte("cred-2"), []byte(`{}`), now); !errors.Is(err, ErrNameTaken) {
+	if _, err := s.SignUp(ctx, NewHandle(), "MOM", GroupPublic, []byte("cred-2"), []byte(`{}`), now); !errors.Is(err, ErrNameTaken) {
 		t.Errorf("taken name: %v", err)
 	}
 	var creds int
 	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM credentials`).Scan(&creds)
 	if creds != 1 {
 		t.Errorf("%d credentials, want 1", creds)
+	}
+}
+
+func TestGroups(t *testing.T) {
+	ctx := context.Background()
+	s := newTest(t)
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+
+	kid, err := s.CreateUserIn(ctx, "Kid", GroupPublic, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kid.Group != "public" || !kid.Open || kid.OpenSet {
+		t.Errorf("public user = %+v", kid)
+	}
+	if _, err := s.CreateUserIn(ctx, "Nobody", 99, now); err == nil {
+		t.Error("made a user in a group that doesn't exist")
+	}
+	if err := s.SetUserGroup(ctx, kid.ID, GroupFamily); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.UserByID(ctx, kid.ID); got.Group != "family" || got.Open {
+		t.Errorf("moved to family = %+v", got)
+	}
+	if err := s.SetUserGroup(ctx, kid.ID, 99); !errors.Is(err, ErrNotFound) {
+		t.Errorf("moved to no group: %v", err)
+	}
+	if err := s.SetUserGroup(ctx, 1234, GroupFamily); !errors.Is(err, ErrNotFound) {
+		t.Errorf("moved nobody: %v", err)
+	}
+
+	// an invite's group is the new person's
+	pub := GroupPublic
+	tok, err := s.CreateInvite(ctx, Invite{GroupID: &pub, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.Redeem(ctx, tok, NewHandle(), "Stranger", []byte("c"), []byte(`{}`), now)
+	if err != nil || u.Group != "public" {
+		t.Errorf("redeemed = %+v, %v", u, err)
+	}
+	tok, _ = s.CreateInvite(ctx, Invite{CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+	if u, err := s.Redeem(ctx, tok, NewHandle(), "Cousin", []byte("d"), []byte(`{}`), now); err != nil || u.Group != "family" {
+		t.Errorf("redeemed = %+v, %v", u, err)
 	}
 }

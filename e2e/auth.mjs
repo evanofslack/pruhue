@@ -117,7 +117,10 @@ await shot(copycat, "auth-taken");
 // the family code: Bea signs herself up from the login page
 const bea = await person(browser);
 await bea.goto(`${URL}/login`);
-await bea.click("text=New here? Join with a code");
+await bea.click("text=New here? Sign up");
+check("signed up without a code, the code waits", (await bea.locator("input[data-signup-code]").count()) === 0);
+check("and never says family", (await bea.locator("text=/family/i").count()) === 0);
+await bea.click(btn("Have a code?"));
 await bea.waitForSelector("input[data-signup-code]");
 await bea.fill("input[data-signup-code]", "back bay");
 await bea.fill("input[autocomplete=given-name]", "Bea");

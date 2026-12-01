@@ -106,15 +106,19 @@ func (s *Store) PrudleGames(ctx context.Context, userID int64, from, to schedule
 	return s.prudleGames(ctx, `where g.user_id = ? and g.date between ? and ? order by g.date`, userID, from, to)
 }
 
-// PrudleNight lists everyone's finished games of a night, first done first.
-func (s *Store) PrudleNight(ctx context.Context, date schedule.Date) ([]PrudleGame, error) {
-	return s.prudleGames(ctx, `where g.date = ? and g.status != 'playing' order by g.finished_at, g.user_id`, date)
+// PrudleNight lists the finished games of everyone v sees of a night, first
+// done first.
+func (s *Store) PrudleNight(ctx context.Context, v Viewer, date schedule.Date) ([]PrudleGame, error) {
+	return s.prudleGames(ctx, `where g.date = ? and g.status != 'playing' and `+v.Sees("u")+`
+		order by g.finished_at, g.user_id`, date)
 }
 
 // PrudleSeason lists everyone's finished games between two nights, by night
 // then person: the leaderboard's.
-func (s *Store) PrudleSeason(ctx context.Context, from, to schedule.Date) ([]PrudleGame, error) {
-	return s.prudleGames(ctx, `where g.date between ? and ? and g.status != 'playing' order by g.date, g.user_id`, from, to)
+// Only the people v sees.
+func (s *Store) PrudleSeason(ctx context.Context, v Viewer, from, to schedule.Date) ([]PrudleGame, error) {
+	return s.prudleGames(ctx, `where g.date between ? and ? and g.status != 'playing' and `+v.Sees("u")+`
+		order by g.date, g.user_id`, from, to)
 }
 
 // PrudleOff is whether a user turned Prudle off.

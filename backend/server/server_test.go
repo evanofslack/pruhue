@@ -16,6 +16,12 @@ import (
 // newTestServer builds a server on an in-memory store with a tiny static dir.
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
+	return newTestServerWith(t, func(*config.Config) {})
+}
+
+// newTestServerWith is newTestServer with some config changed first.
+func newTestServerWith(t *testing.T, set func(*config.Config)) *Server {
+	t.Helper()
 	st, err := store.Open(context.Background(), ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -27,6 +33,7 @@ func newTestServer(t *testing.T) *Server {
 	cfg := config.Default()
 	cfg.StaticDir = dir
 	cfg.MetricsAddr = ""
+	set(&cfg)
 	return New(cfg, st)
 }
 

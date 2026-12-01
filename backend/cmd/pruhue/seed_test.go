@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -59,7 +60,7 @@ func TestSeed(t *testing.T) {
 
 	names := []string{"Logan", "Shiv", "Roman", "Greg"}
 	run := func(reset bool) []seedSummary {
-		out, err := seed(ctx, st, names, reset, rand.New(rand.NewPCG(1, 1)), now)
+		out, err := seed(ctx, st, family(names...), reset, rand.New(rand.NewPCG(1, 1)), now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +85,7 @@ func TestSeed(t *testing.T) {
 		t.Errorf("%s won %d of %d: want some of each", first[0].Name, first[0].Wins, first[0].Games)
 	}
 	// every game is finished, in a past December, and replays to its status
-	games, err := st.PrudleSeason(ctx, "2024-12-01", "2025-12-31")
+	games, err := st.PrudleSeason(ctx, store.Everyone, "2024-12-01", "2025-12-31")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestSeed(t *testing.T) {
 		t.Errorf("statuses = %v, want wins and losses", statuses)
 	}
 	t.Logf("Prudle: %v", statuses)
-	open, err := st.RecentSightings(ctx, me.ID, tonight.AddDays(-server.LogWindow), tonight, 1000)
+	open, err := st.RecentSightings(ctx, store.ViewerOf(me), tonight.AddDays(-server.LogWindow), tonight, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,5 +126,32 @@ func TestSeed(t *testing.T) {
 	}
 	if _, err := st.UserByName(ctx, "Evan"); err != nil {
 		t.Errorf("reset touched a real person: %v", err)
+	}
+}
+
+func TestParseSeedPeople(t *testing.T) {
+	people, err := parseSeedPeople("Logan,Greg", "Tom,Gerri", "greg", "Gerri")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range people {
+		got = append(got, p.Name+" "+p.label()+" "+strconv.Itoa(p.Rank))
+	}
+	want := []string{"Logan family 0", "Greg family, in public 1", "Tom public 0", "Gerri public, private 1"}
+	if !slices.Equal(got, want) {
+		t.Errorf("people = %q", got)
+	}
+	for _, args := range [][4]string{
+		{"Logan", "Logan", "", ""},    // in both
+		{"Logan", "Tom", "Tom", ""},   // public can't "join the public"
+		{"Logan", "Tom", "", "Logan"}, // family can't be private
+	} {
+		if _, err := parseSeedPeople(args[0], args[1], args[2], args[3]); err == nil {
+			t.Errorf("%q: no error", args)
+		}
+	}
+	if people, err := parseSeedPeople("Logan", "", "", ""); err != nil || len(people) != 1 {
+		t.Errorf("no public = %v, %v", people, err)
 	}
 }

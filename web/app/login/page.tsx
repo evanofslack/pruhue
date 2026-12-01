@@ -52,7 +52,7 @@ export default function LoginPage() {
                         )}
                         {signup?.open ? (
                             <Button component={Link} href={`/join${search}`} size="lg" variant="default">
-                                New here? Join with a code
+                                {signup.public ? "New here? Sign up" : "New here? Join with a code"}
                             </Button>
                         ) : (
                             <p className="text-muted">Invite only. New here? Ask for a link.</p>

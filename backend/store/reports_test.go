@@ -31,7 +31,7 @@ func TestReports(t *testing.T) {
 	s.SaveReport(ctx, evan.ID, "2026-12-12", redGreen, "", now.Add(time.Minute))
 	s.SaveReport(ctx, evan.ID, "2026-12-10", red, "", now)
 
-	night, err := s.NightReports(ctx, "2026-12-12")
+	night, err := s.NightReports(ctx, Everyone, "2026-12-12")
 	if err != nil || len(night) != 2 || night[0].Name != "Mom" || !slices.Equal(night[0].Colors, red) ||
 		night[0].Note != "it was all red" || night[0].Status != ReportOpen || !night[0].ResolvedAt.IsZero() {
 		t.Fatalf("night = %+v %v", night, err)
@@ -49,14 +49,14 @@ func TestReports(t *testing.T) {
 	if _, err := s.ResolveReports(ctx, "2026-12-10", "maybe", now); err == nil {
 		t.Error("unknown status")
 	}
-	night, _ = s.NightReports(ctx, "2026-12-12")
+	night, _ = s.NightReports(ctx, Everyone, "2026-12-12")
 	if night[0].Status != ReportAccepted || night[0].ResolvedAt.IsZero() {
 		t.Errorf("accepted = %+v", night[0])
 	}
 
 	// changing a resolved report opens it again, one row
 	s.SaveReport(ctx, mom.ID, "2026-12-12", redGreen, "", now.Add(2*time.Hour))
-	night, _ = s.NightReports(ctx, "2026-12-12")
+	night, _ = s.NightReports(ctx, Everyone, "2026-12-12")
 	if len(night) != 2 || night[0].Status != ReportOpen || !night[0].ResolvedAt.IsZero() || !slices.Equal(night[0].Colors, redGreen) {
 		t.Errorf("reopened = %+v", night[0])
 	}
