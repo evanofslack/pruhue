@@ -14,7 +14,7 @@ import { type Sort, played, replay, sortRounds, usePractice } from "@/lib/practi
 import { type Mark, type Tier } from "@/lib/prudle";
 import { ColorLamp, LampRow } from "@/components/Lamp";
 import { Pips } from "@/components/PrudleBits";
-import { PrudleResult, PrudleSignIn } from "@/components/PrudleGame";
+import { GuestResult, PrudleResult, SignUp } from "@/components/PrudleGame";
 import { Standings } from "@/components/Standings";
 import { Tile } from "@/components/NightsLog";
 import { Tower } from "@/components/Tower";
@@ -161,11 +161,26 @@ function HowToPlay() {
 }
 
 // December is tonight's game in season: a way to it, or how it went and the
-// top of the board. Signed out, a sign-in card.
+// top of the board. Signed out, tonight's game is played in the browser on /,
+// then the sign-up prompt; out of season, just the prompt.
 function December() {
-    const { summary, tonight } = usePrudle();
+    const { summary, tonight, guest } = usePrudle();
     const { me } = useAuth();
-    if (me === null) return <PrudleSignIn />;
+    if (me === null) {
+        if (!guest.playable) return <SignUp />;
+        return (
+            <section aria-label="December" className="flex flex-col gap-4">
+                <h2 className="text-2xl font-bold">This December</h2>
+                {guest.over ? (
+                    <GuestResult />
+                ) : (
+                    <Button component={Link} href="/" size="lg" className="w-full sm:w-auto sm:self-start">
+                        Play tonight&apos;s Prudle
+                    </Button>
+                )}
+            </section>
+        );
+    }
     if (!summary?.season || !tonight) return null;
     return (
         <section aria-label="December" className="flex flex-col gap-4">

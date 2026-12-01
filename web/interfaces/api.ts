@@ -590,6 +590,15 @@ export interface PrudleGuess {
   colors: schedule.ColorKey[];
 }
 /**
+ * PrudleGameBody is PUT /api/v1/me/prudle/{date}: tonight's game as played
+ * signed out in the browser, sent on sign-in. The server replays it on its own
+ * answer; a game already kept stands.
+ */
+export interface PrudleGameBody {
+  guesses: schedule.ColorKey[][];
+  shown: boolean; // "Just show me"
+}
+/**
  * PrudleSettings is PUT /api/v1/me/prudle/settings.
  */
 export interface PrudleSettings {

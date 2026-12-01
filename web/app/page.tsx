@@ -11,12 +11,13 @@ import { Month } from "@/components/Month";
 import { MyNights } from "@/components/MyNights";
 import { Lately } from "@/components/Lately";
 import { ErrorNote, Shell } from "@/components/Shell";
-import { PrudleBoard, PrudleCard, PrudleResult, PrudleSignIn } from "@/components/PrudleGame";
+import { GuestBoard, GuestResult, PrudleBoard, PrudleCard, PrudleResult } from "@/components/PrudleGame";
 import { inSeason, usePrudle } from "@/lib/blackout";
 
 // / is the whole site on one page: tonight, the week, signed in your nights,
-// and the month. Each section loads on its own. In December, signed in,
-// tonight is a Prudle until it's played: the game stands in for its colors.
+// and the month. Each section loads on its own. In December tonight is a
+// Prudle until it's played: the game stands in for its colors. Signed out it's
+// played in the browser and ends in the one sign-up prompt.
 // On a phone it's one column; on a computer the calendar sits beside the rest.
 export default function HomePage() {
     // re-check every 10 minutes, so a page left open rolls over to the next night
@@ -25,8 +26,13 @@ export default function HomePage() {
     const prudle = usePrudle();
     const season = !!data && inSeason(data.date);
     // in December, wait to know whether tonight is a game before showing it
-    const deciding = season && (me === undefined || (!!me && !prudle.summary));
+    const { guest } = prudle;
+    const deciding =
+        season &&
+        (me === undefined || (!!me && !prudle.summary) || (me === null && guest.loading && !guest.off));
     const playing = !!data && !!me && !!prudle.summary?.playable && prudle.hidden(data.date);
+    const guestPlaying = !!data && me === null && guest.playable && prudle.hidden(data.date);
+    const guestDone = season && me === null && guest.over && !guest.off;
     // the sections render after their data, too late for the browser to follow
     // a #calendar or #nights link on its own: scroll once they're there
     const ready = data !== undefined && me !== undefined && !deciding;
@@ -44,6 +50,8 @@ export default function HomePage() {
                         <NightSkeleton />
                     ) : playing ? (
                         <PrudleBoard date={data.date} />
+                    ) : guestPlaying ? (
+                        <GuestBoard />
                     ) : (
                         <Night
                             lighting={data.lighting}
@@ -51,10 +59,17 @@ export default function HomePage() {
                             publishedThrough={data.published_through}
                         >
                             {season && me && prudle.summary?.done && <PrudleResult date={data.date} />}
-                            {season && me === null && data.lighting.scheduled && data.lighting.cause && (
-                                <PrudleSignIn />
+                            {guestDone && <GuestResult />}
+                            <SawIt date={data.date} tonight={data.date} signIn={!guestDone} />
+                            {season && me === null && guest.off && guest.playable && (
+                                <button
+                                    type="button"
+                                    onClick={() => guest.setOff(false)}
+                                    className="min-h-11 self-start text-lg text-muted underline underline-offset-4 hover:text-fg"
+                                >
+                                    Hide colors to play Prudle
+                                </button>
                             )}
-                            <SawIt date={data.date} tonight={data.date} />
                         </Night>
                     )}
                     {/* on a computer: the week over the calendar on the left, your

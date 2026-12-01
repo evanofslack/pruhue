@@ -15,7 +15,7 @@ import { api, json, useApi } from "@/lib/api";
 import { usePrudle } from "@/lib/blackout";
 import { usePalette } from "@/lib/palette";
 import { nextRound, played, usePractice } from "@/lib/practice";
-import { type Mark, type Turn, guessError, shareText } from "@/lib/prudle";
+import { MAX_PICKS, type Mark, TRIES, type Turn, guessError, lost, shareText } from "@/lib/prudle";
 import { PersonLink } from "./PersonLink";
 import { LampRows } from "./Lamp";
 import { ResultHeading, STATUS_WORD, ScoreReceipt } from "./PrudleBits";
@@ -24,8 +24,9 @@ import { PrudleBoard as Board, crown } from "./Prudle";
 
 // Prudle on the home page. PrudleBoard is tonight's game, in
 // the place of tonight's colors until it's over; the server grades each guess
-// and never sends the answer before then. PrudleResult and PrudleSignIn come
-// after. PrudleCard is Prudle's card on the home page, all year.
+// and never sends the answer before then. PrudleResult comes after. Signed out,
+// GuestBoard and GuestResult are the same, played in the browser. PrudleCard is
+// Prudle's card on the home page, all year.
 
 // a guess, or {} to pass
 const post = <T,>(path: string, body: PrudleGuess | Record<string, never>) =>
@@ -181,7 +182,7 @@ export function PrudleResult({ date }: { date: string }) {
 // board, then Learn more (/prudle) and Play past nights, the next practice
 // round, wearing the Play now! sticker unless tonight's board is still to play.
 export function PrudleCard() {
-    const { summary } = usePrudle();
+    const { summary, guest } = usePrudle();
     const { me, saved, mine } = usePractice();
     const cards = useApi<PracticeRounds>(me === null || mine.data ? "/prudle/practice/rounds" : null);
     if (summary?.off || me === undefined) return null;
@@ -190,13 +191,15 @@ export function PrudleCard() {
     const next = me ? mine.data?.next : nextRound(list, n)?.round;
     const total = mine.data?.total ?? 0;
     const season = !!summary?.season;
-    const tonightFirst = season && !!summary?.playable && !summary?.done;
+    // signed out, tonight's game is played above, in the browser
+    const guestFirst = me === null && guest.playable && !guest.over && !guest.off;
+    const tonightFirst = guestFirst || (season && !!summary?.playable && !summary?.done);
     // the board changes once tonight's game ends: load it again then
     const done = summary?.done ? "done" : "playing";
     const status = season || total === 0 ? undefined : `${total} practice points`;
     return (
         <section
-            id={summary?.done || !summary?.playable ? "prudle" : "prudle-card"}
+            id={tonightFirst ? "prudle-card" : "prudle"}
             aria-label="Prudle"
             className="relative flex scroll-mt-4 flex-col gap-3 rounded-xl bg-panel p-4"
         >
@@ -284,17 +287,127 @@ function Everyone({ date }: { date: string }) {
     );
 }
 
-// PrudleSignIn invites someone signed out to play, under tonight's colors.
-export function PrudleSignIn() {
+// GuestBoard is tonight's game signed out, in the place of tonight's colors:
+// the browser grades it (usePrudle().guest) and keeps it till a sign-in sends
+// it over. "Just show me" offers tonight only or every night of December.
+export function GuestBoard() {
+    const { guest } = usePrudle();
+    const palette = usePalette();
+    const [picks, setPicks] = useState<ColorKey[]>([]);
+    const [peek, setPeek] = useState(false);
+    const { game, night } = guest;
+    if (!game || !night || !palette) return <Skeleton height={640} radius="lg" />;
+    const error = guessError(game, picks, MAX_PICKS);
+    const submit = () => {
+        if (error || guest.over) return;
+        guest.play(picks);
+        setPicks([]);
+    };
+    const toggle = (k: ColorKey) => {
+        if (guest.over || game.on.includes(k) || game.out.has(k)) return;
+        setPicks((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+    };
     return (
-        <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left">
-            <p className="text-xl font-bold">Play Prudle all December</p>
+        <section id="prudle" aria-label="Tonight's Prudle" className="scroll-mt-4">
+            <Board
+                scene
+                date={night.date}
+                label="Tonight's Prudle"
+                cause={night.lighting.cause}
+                bands={crown(game.on, game.turns, undefined, palette, MAX_PICKS)}
+                palette={palette}
+                turns={game.turns}
+                on={game.on}
+                out={game.out}
+                tries={TRIES}
+                maxPicks={MAX_PICKS}
+                over={guest.over}
+                picks={picks}
+                error={error}
+                onToggle={toggle}
+                onSubmit={submit}
+                aside={
+                    peek ? null : (
+                        <button
+                            type="button"
+                            onClick={() => setPeek(true)}
+                            className="px-2 py-3 text-muted hover:text-fg"
+                        >
+                            Just show me
+                        </button>
+                    )
+                }
+                result={null}
+            />
+            {peek && (
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-3 text-lg">
+                    Show the colors?
+                    <Button variant="default" onClick={guest.show}>
+                        Just tonight
+                    </Button>
+                    <Button variant="default" onClick={() => guest.setOff(true)}>
+                        Every night
+                    </Button>
+                    <button type="button" className="px-2 py-3 text-muted" onClick={() => setPeek(false)}>
+                        Keep playing
+                    </button>
+                </div>
+            )}
+        </section>
+    );
+}
+
+// GuestResult is how tonight's game went signed out, under tonight's colors,
+// with the one way in: signing up keeps the game (points come from the server)
+// and opens the board and logging nights. /join links to sign in.
+export function GuestResult() {
+    const { guest } = usePrudle();
+    const palette = usePalette();
+    const [shared, setShared] = useState(false);
+    const { game, night } = guest;
+    if (!game || !night || !guest.over) return null;
+    const turns = game.turns;
+    const status = game.won ? "won" : lost(game) ? "lost" : "passed";
+    const share = async () => {
+        const text = shareText(night.date, turns, status);
+        try {
+            if (navigator.share) await navigator.share({ text });
+            else await navigator.clipboard.writeText(text);
+            setShared(true);
+        } catch {}
+    };
+    return (
+        <div className="flex flex-col gap-4 rounded-xl bg-panel p-4 text-left" aria-label="Your Prudle">
+            <ResultHeading
+                label="Tonight's Prudle"
+                status={status}
+                calledIt={game.won && turns.length === 1}
+            />
+            {turns.length > 0 && palette && (
+                <LampRows turns={turns} palette={palette} won={game.won} tries={TRIES} captions />
+            )}
+            {turns.length > 0 && (
+                <Button variant="default" size="md" className="self-start" onClick={share}>
+                    {shared ? "Copied" : "Share"}
+                </Button>
+            )}
+            <SignUp />
+        </div>
+    );
+}
+
+// SignUp is the one way in for someone signed out in December: it keeps
+// tonight's game, opens the leaderboard and logging the nights you see.
+export function SignUp() {
+    return (
+        <div className="flex flex-col gap-3 border-t border-line pt-4">
+            <p className="text-xl font-bold">Keep your score</p>
             <p className="text-lg text-muted">
-                Guess each night&apos;s colors from its cause during the tower&apos;s 31 Nights of Light, and
-                climb the leaderboard.
+                Sign up to save tonight&apos;s game, see your points, play every night of December on the
+                leaderboard, and log the nights you see.
             </p>
-            <Button component={Link} href="/login?next=/" size="lg" className="self-start">
-                Sign in to play
+            <Button component={Link} href="/join?next=/" size="lg" className="w-full sm:w-auto sm:self-start">
+                Sign up
             </Button>
         </div>
     );
