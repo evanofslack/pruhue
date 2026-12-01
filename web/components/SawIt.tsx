@@ -28,10 +28,19 @@ import { Swatches } from "./Swatches";
 // it, leave a note, say the colors were wrong), then everyone else, one row a
 // person with their stars, note and any colors they say it really was.
 // Signed out, it shows the anonymous totals.
-export function SawIt({ date, tonight }: { date: string; tonight?: string }) {
+// signIn false leaves out "Sign in to log" where another prompt already asks.
+export function SawIt({
+    date,
+    tonight,
+    signIn = true,
+}: {
+    date: string;
+    tonight?: string;
+    signIn?: boolean;
+}) {
     const { me } = useAuth();
     if (me === undefined) return null;
-    if (me === null) return <PublicTotals date={date} tonight={tonight} />;
+    if (me === null) return <PublicTotals date={date} tonight={tonight} signIn={signIn} />;
     return <Members date={date} />;
 }
 
@@ -41,7 +50,7 @@ function Stars({ value, size = "sm" }: { value: number; size?: "xs" | "sm" | "md
     ) : null;
 }
 
-function PublicTotals({ date, tonight }: { date: string; tonight?: string }) {
+function PublicTotals({ date, tonight, signIn }: { date: string; tonight?: string; signIn: boolean }) {
     const { data } = useApi<NightStatsResponse>(`/lightings/${date}/stats`);
     const future = tonight !== undefined && date > tonight;
     return (
@@ -58,7 +67,7 @@ function PublicTotals({ date, tonight }: { date: string; tonight?: string }) {
                     )}
                 </span>
             )}
-            {!future && (
+            {!future && signIn && (
                 <Button component={Link} href="/login" variant="default" size="md">
                     Sign in to log
                 </Button>

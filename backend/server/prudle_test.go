@@ -278,3 +278,66 @@ func TestPrudleScore(t *testing.T) {
 		t.Errorf("after november = %+v", sc)
 	}
 }
+
+func putGame(t *testing.T, s *Server, token, date, body string) (PrudleState, int) {
+	t.Helper()
+	rec := call(t, s, "PUT", "/api/v1/me/prudle/"+date, body, token)
+	if rec.Code != http.StatusOK {
+		return PrudleState{}, rec.Code
+	}
+	return decodeAs[PrudleState](t, rec.Body.Bytes()), rec.Code
+}
+
+// A game played signed out comes over on sign-in: replayed, scored, kept once.
+func TestPrudleSendGame(t *testing.T) {
+	s := seeded(t)
+	_, mom := person(t, s, "Mom", false)
+	st, code := putGame(t, s, mom, "2026-12-12", `{"guesses":[["blue","red"],["pink","gold"]],"shown":false}`)
+	if code != 200 || st.Status != "won" || st.CanPlay || len(st.Turns) != 2 || st.Score == nil || st.Score.Points == 0 {
+		t.Fatalf("sent win = %d %+v", code, st)
+	}
+	// the first one kept stands
+	st, _ = putGame(t, s, mom, "2026-12-12", `{"guesses":[],"shown":true}`)
+	if st.Status != "won" || len(st.Turns) != 2 {
+		t.Errorf("sent again = %+v", st)
+	}
+
+	_, dad := person(t, s, "Dad", false)
+	if st, _ = putGame(t, s, dad, "2026-12-12", `{"guesses":[],"shown":true}`); st.Status != "passed" || len(st.Answer) != 3 {
+		t.Errorf("shown = %+v", st)
+	}
+
+	// unfinished carries on here
+	_, nana := person(t, s, "Nana", false)
+	if st, _ = putGame(t, s, nana, "2026-12-12", `{"guesses":[["green"]],"shown":false}`); st.Status != "playing" || st.Answer != nil {
+		t.Errorf("unfinished = %+v", st)
+	}
+	if st, _ = guessAs(t, s, nana, "2026-12-12", `["blue","pink","gold"]`); st.Status != "won" || len(st.Turns) != 2 {
+		t.Errorf("carried on = %+v", st)
+	}
+
+	// nothing played keeps nothing
+	_, kid := person(t, s, "Kid", false)
+	putGame(t, s, kid, "2026-12-12", `{"guesses":[],"shown":false}`)
+	if st, _ = guessAs(t, s, kid, "2026-12-12", `["blue"]`); len(st.Turns) != 1 {
+		t.Errorf("after an empty send = %+v", st)
+	}
+
+	_, aunt := person(t, s, "Aunt", false)
+	for _, c := range []struct {
+		date, body string
+		want       int
+	}{
+		{"2026-12-12", `{"guesses":[["mauve"]]}`, 400},
+		{"2026-12-12", `{"guesses":[["blue","pink","gold"],["red"]]}`, 400}, // past the win
+		{"2026-12-10", `{"guesses":[["red"]]}`, 422},
+		{"2026-12-13", `{"guesses":[["red"]]}`, 422},
+	} {
+		if _, code := putGame(t, s, aunt, c.date, c.body); code != c.want {
+			t.Errorf("send %s %s = %d, want %d", c.date, c.body, code, c.want)
+		}
+	}
+	if _, code := putGame(t, s, "", "2026-12-12", `{"guesses":[]}`); code != http.StatusUnauthorized && code != http.StatusForbidden {
+		t.Errorf("signed out = %d", code)
+	}
+}

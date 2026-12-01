@@ -251,8 +251,12 @@ ICS UIDs. Don't rename them without a migration.
   played), `/prudle/leaderboard?year=` (`server/prudleboard.go`: the month's points, a missed night 0, ties to
   fewer wrong colors then more Called its; a night counts once it's open to you as on `/prudle/{date}`, so tonight
   stays out of every total until you've finished it). The answer is kept from the first guess (`prudle_games`). The blackout is web only
-  (`lib/blackout.tsx`, `usePrudle().hidden(date)`): signed in, December nights from tonight on stay hidden until
-  tonight's game ends; signed out sees colors and a sign-in card. `/display`, frames, admin and the public api
+  (`lib/blackout.tsx`, `usePrudle().hidden(date)`): December nights from tonight on stay hidden until
+  tonight's game ends, signed in or out. Signed out, tonight is played in the browser (`GuestBoard`, graded by
+  `lib/prudle.ts` on `/tonight`'s colors, kept in `lib/guest.ts`'s `prulights.prudle.*` keys) and ends in one
+  "Sign up" prompt (`GuestResult`; SawIt's "Sign in to log" stays out); sign-in sends it with `PUT /me/prudle/{date}`
+  (tonight only, replayed on the server's answer, a kept game stands) before `/me/prudle` loads. "Just show me" offers
+  "Every night" (this browser shows December's colors, undone by "Hide colors to play Prudle", dropped on sign-in). `/display`, frames, admin and the public api
   always show colors. The board is `components/Prudle.tsx` (its small-chip `ColorGrid` is also the report picker), the game and the small Prudle card (wins, streak, tonight's family badges, the top
   of the board plus you from `components/Standings.tsx`) are `components/PrudleGame.tsx`; `/leaderboard` is a
   ranked list on a phone (tap for a person's nights), people × nights at `lg:`. e2e `prudle.mjs` runs on a second server on :8097 with `DEV_NOW` (only with

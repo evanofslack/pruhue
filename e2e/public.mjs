@@ -54,6 +54,10 @@ for (const [kind, view] of Object.entries(views)) {
     // a listed night, and its neighbors
     await p.goto(`${URL}/night?d=2026-12-10`);
     await p.waitForSelector("text=Dress for Success");
+    // December waits for its Prudle, unless you'd rather just see it
+    check(`${kind}: dec 10 is hidden for Prudle`, (await p.locator("h1").textContent()) === "Colors hidden");
+    await p.click(btn("Show December's colors"));
+    await p.waitForSelector("h1:text-is('Red')");
     check(`${kind}: dec 10 is red`, (await p.locator("h1").textContent()) === "Red");
     await p.click("a[href='/night?d=2026-12-11']");
     await p.waitForURL(/d=2026-12-11/);

@@ -7,6 +7,7 @@ import type { Lighting } from "@/interfaces/schedule";
 import { bandsOf, usePalette } from "@/lib/palette";
 import { colorNames, dayOfMonth, longDate, relativeName, shortDate, weekdayAbbr } from "@/lib/format";
 import { useSky } from "@/lib/sky";
+import { useAuth } from "@/lib/auth";
 import { HIDDEN, HIDDEN_NAME, usePrudle } from "@/lib/blackout";
 import { Crown, Tower } from "./Tower";
 import { CauseLink } from "./CauseLink";
@@ -27,7 +28,9 @@ interface NightProps {
 // Night is one night, large: the tower lit in its colors, then what and why.
 export function Night({ lighting: l, tonight, publishedThrough, children }: NightProps) {
     const palette = usePalette();
-    const hidden = usePrudle().hidden(l.date);
+    const { me } = useAuth();
+    const { guest, hidden: hiddenOn } = usePrudle();
+    const hidden = hiddenOn(l.date);
     const bands = hidden ? HIDDEN : bandsOf(l.colors, palette);
     const names = hidden ? HIDDEN_NAME : colorNames(l.colors, palette);
     const when = relativeName(l.date, tonight);
@@ -71,7 +74,21 @@ export function Night({ lighting: l, tonight, publishedThrough, children }: Nigh
                                 Play tonight&apos;s Prudle to see them
                             </Link>
                         ) : (
-                            "December's colors show on their night, after its Prudle."
+                            <>
+                                December&apos;s colors show on their night, after its Prudle.
+                                {me === null && (
+                                    <>
+                                        {" "}
+                                        <button
+                                            type="button"
+                                            onClick={() => guest.setOff(true)}
+                                            className="min-h-11 text-muted underline underline-offset-4 hover:text-fg"
+                                        >
+                                            Show December&apos;s colors
+                                        </button>
+                                    </>
+                                )}
+                            </>
                         )}
                     </p>
                 )}

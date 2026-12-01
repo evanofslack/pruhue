@@ -86,6 +86,14 @@ type PrudleGuess struct {
 	Colors []schedule.ColorKey `json:"colors"`
 }
 
+// PrudleGameBody is PUT /api/v1/me/prudle/{date}: tonight's game as played
+// signed out in the browser, sent on sign-in. The server replays it on its own
+// answer; a game already kept stands.
+type PrudleGameBody struct {
+	Guesses [][]schedule.ColorKey `json:"guesses"`
+	Shown   bool                  `json:"shown"` // "Just show me"
+}
+
 // PrudleSettings is PUT /api/v1/me/prudle/settings.
 type PrudleSettings struct {
 	Off bool `json:"off"`
