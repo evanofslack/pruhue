@@ -37,13 +37,28 @@ type Sighting struct {
 // /api/v1/sightings/{date}/{user_id}/comments adds one; PUT or DELETE
 // /api/v1/me/comments/{id} changes or takes back yours.
 type Comment struct {
-	ID     int64     `json:"id"`
-	UserID int64     `json:"user_id"`
-	Name   string    `json:"name"`
-	Body   string    `json:"body"`
-	At     time.Time `json:"at"`
-	Edited bool      `json:"edited"`
-	Mine   bool      `json:"mine"`
+	ID     int64  `json:"id"`
+	UserID int64  `json:"user_id"`
+	Name   string `json:"name"`
+	// Body tags people as <@id>; Mentions names the ones you see. A tag
+	// that isn't there is someone you don't see: show it as @someone.
+	Body     string       `json:"body"`
+	Mentions []PersonName `json:"mentions"`
+	At       time.Time    `json:"at"`
+	Edited   bool         `json:"edited"`
+	Mine     bool         `json:"mine"`
+}
+
+// PersonName is someone, by id and name.
+type PersonName struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// People is GET /api/v1/people: everyone you see but yourself, by name, for
+// mentioning in a reply. Empty when you're private (you can't reply).
+type People struct {
+	People []PersonName `json:"people"`
 }
 
 // CommentRequest is a reply's words, up to 280 characters.
@@ -161,16 +176,18 @@ type Person struct {
 }
 
 // ActivityItem is one thing someone did that concerns you: a reaction or
-// reply on your sighting (OwnerID is you), or a reply after yours under
-// someone else's.
+// reply on your sighting (OwnerID is you), a reply after yours under
+// someone else's, or a reply that mentions you (only that, when it's also
+// one of the others).
 type ActivityItem struct {
-	Kind      string        `json:"kind" tstype:"'reaction' | 'reply' | 'thread_reply'"`
+	Kind      string        `json:"kind" tstype:"'reaction' | 'reply' | 'thread_reply' | 'mention'"`
 	Date      schedule.Date `json:"date"`
 	OwnerID   int64         `json:"owner_id"`
 	OwnerName string        `json:"owner_name"`
 	ByID      int64         `json:"by_id"`
 	ByName    string        `json:"by_name"`
-	// Emoji is a reaction's key; Body is a reply's words.
+	// Emoji is a reaction's key; Body is a reply's words, its mentions
+	// written out as @Name (@someone for people you don't see).
 	Emoji  string    `json:"emoji,omitempty"`
 	Body   string    `json:"body,omitempty"`
 	At     time.Time `json:"at"`

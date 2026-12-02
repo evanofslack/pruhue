@@ -294,7 +294,7 @@ func seed(ctx context.Context, st *store.Store, people []seedPerson, reset bool,
 				}
 			}
 			if rng.Float64() < 0.25 {
-				if _, err := st.AddComment(ctx, k, by, seedReplies[rng.IntN(len(seedReplies))], at); err != nil {
+				if _, err := st.AddComment(ctx, k, by, seedReplies[rng.IntN(len(seedReplies))], nil, at); err != nil {
 					return nil, err
 				}
 			}
