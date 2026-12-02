@@ -77,6 +77,9 @@ func TestVisibilityRoutes(t *testing.T) {
 				out["person"] = append(out["person"], name)
 			}
 		}
+		for _, x := range decodeAs[People](t, call(t, s, "GET", "/api/v1/people", "", token).Body.Bytes()).People {
+			out["people"] = append(out["people"], x.Name)
+		}
 		if call(t, s, "GET", photo, "", token).Code == 200 {
 			out["photo"] = []string{"Ann"}
 		}
@@ -88,7 +91,7 @@ func TestVisibilityRoutes(t *testing.T) {
 	expect := func(when, who string, token string, want map[string][]string) {
 		t.Helper()
 		got := seen(token)
-		for _, route := range []string{"night", "recent", "reports", "prudle", "board", "person", "photo"} {
+		for _, route := range []string{"night", "recent", "reports", "prudle", "board", "person", "photo", "people"} {
 			if fmt.Sprint(got[route]) != fmt.Sprint(want[route]) {
 				t.Errorf("%s, %s on %s = %v, want %v", when, who, route, got[route], want[route])
 			}
@@ -111,12 +114,14 @@ func TestVisibilityRoutes(t *testing.T) {
 	}
 
 	// by default family and public keep apart; admins see everyone
-	expect("apart", "Mom", mom, alone(momOnly, plusBoss(momOnly)))
+	momSees := alone(momOnly, plusBoss(momOnly))
+	momSees["people"] = []string{"Boss"}
+	expect("apart", "Mom", mom, momSees)
 	annSees := alone(annOnly, annOnly)
 	annSees["photo"] = annOnly
 	expect("apart", "Ann", ann, annSees)
 	all := map[string][]string{"night": both, "recent": both, "reports": both, "prudle": plusBoss(both), "board": plusBoss(both),
-		"person": both, "photo": annOnly}
+		"person": both, "photo": annOnly, "people": both}
 	expect("apart", "Boss", boss, all)
 	if st := stats(); st.Seen != 1 || st.Rated != 0 {
 		t.Errorf("public stats count family: %+v", st)
@@ -126,10 +131,11 @@ func TestVisibilityRoutes(t *testing.T) {
 	if err := s.store.SetOpen(ctx, momU.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	momSees := map[string][]string{"night": both, "recent": annOnly, "reports": both, "prudle": plusBoss(both),
-		"board": plusBoss(both), "person": both, "photo": annOnly}
+	momSees = map[string][]string{"night": both, "recent": annOnly, "reports": both, "prudle": plusBoss(both),
+		"board": plusBoss(both), "person": both, "photo": annOnly, "people": []string{"Ann", "Boss"}}
 	expect("open", "Mom", mom, momSees)
-	annSees = map[string][]string{"night": both, "recent": momOnly, "reports": both, "prudle": both, "board": both, "person": both, "photo": annOnly}
+	annSees = map[string][]string{"night": both, "recent": momOnly, "reports": both, "prudle": both, "board": both, "person": both,
+		"photo": annOnly, "people": momOnly}
 	expect("open", "Ann", ann, annSees)
 	if st := stats(); st.Seen != 2 || st.Rated != 1 {
 		t.Errorf("public stats leave out family who joined: %+v", st)
@@ -155,8 +161,11 @@ func TestVisibilityRoutes(t *testing.T) {
 	if err := s.store.SetPrivate(ctx, annU.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	expect("private", "Mom", mom, alone(momOnly, plusBoss(momOnly)))
+	momSees = alone(momOnly, plusBoss(momOnly))
+	momSees["people"] = []string{"Boss"}
+	expect("private", "Mom", mom, momSees)
 	annSees["photo"] = annOnly
+	delete(annSees, "people") // private: nobody to mention, since she can't reply
 	expect("private", "Ann", ann, annSees)
 	expect("private", "Boss", boss, all)
 	if st := stats(); st.Seen != 1 || st.Rated != 1 {
