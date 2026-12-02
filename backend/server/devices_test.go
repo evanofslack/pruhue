@@ -3,10 +3,12 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -458,5 +460,89 @@ func TestHotspot(t *testing.T) {
 	after := bundleOf(t, s, reg.Token)
 	if before.Items[7].SHA256 == after.Items[7].SHA256 || before.Items[0].SHA256 != after.Items[0].SHA256 {
 		t.Error("only the Wi-Fi screen should change with the hotspot")
+	}
+}
+
+// A frame keeps December's colors from its owner until tonight's Prudle is
+// over, like the web.
+func TestFramePrudleBlackout(t *testing.T) {
+	s := seeded(t) // Dec 12, 7pm: Blue, Pink and Gold
+	reg := register(t, s)
+	req := httptest.NewRequest("GET", "/", nil)
+	frame := func() (render.Data, string, string) {
+		t.Helper()
+		d, err := s.store.DeviceByID(t.Context(), reg.DeviceID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := s.frameData(req, d, "2026-12-12")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pic := dev(t, s, "GET", "/api/device/compat/current.png", "", reg.Token)
+		st := dev(t, s, "GET", "/api/device/v1/state", "", reg.Token)
+		var state DeviceState
+		if err := json.Unmarshal(st.Body.Bytes(), &state); err != nil {
+			t.Fatal(err)
+		}
+		return data, pic.Header().Get("ETag"), state.BundleVersion
+	}
+	colorsOf := func(data render.Data, day schedule.Date) []schedule.ColorKey {
+		for _, l := range data.Nights {
+			if l.Date == day {
+				return l.Colors
+			}
+		}
+		return nil
+	}
+	white := []schedule.ColorKey{schedule.White}
+
+	if data, _, _ := frame(); len(data.Hidden) != 0 {
+		t.Errorf("unclaimed frame hides %v", data.Hidden)
+	}
+	owner, _ := person(t, s, "Frame owner", false)
+	if _, err := s.store.AssignDevice(t.Context(), reg.DeviceID, owner.ID, s.now()); err != nil {
+		t.Fatal(err)
+	}
+	data, etag, version := frame()
+	for _, day := range []schedule.Date{"2026-12-12", "2026-12-13", "2026-12-25"} {
+		if !data.Hidden[day] || !slices.Equal(colorsOf(data, day), white) {
+			t.Errorf("%s before playing: hidden %v, colors %v", day, data.Hidden[day], colorsOf(data, day))
+		}
+	}
+	if data.Hidden["2026-12-14"] {
+		t.Error("an unlisted night has nothing to hide")
+	}
+
+	game := store.PrudleGame{UserID: owner.ID, Date: "2026-12-12",
+		Answer:  []schedule.ColorKey{schedule.Blue, schedule.Pink, schedule.Gold},
+		Guesses: [][]schedule.ColorKey{{schedule.Red}}, Status: store.PrudlePlaying, CreatedAt: s.now()}
+	if err := s.store.SavePrudleGame(t.Context(), game); err != nil {
+		t.Fatal(err)
+	}
+	if data, e, v := frame(); !data.Hidden["2026-12-12"] || e != etag || v != version {
+		t.Error("a game still being played shows the colors")
+	}
+
+	game.Status, game.FinishedAt = store.PrudleLost, s.now()
+	if err := s.store.SavePrudleGame(t.Context(), game); err != nil {
+		t.Fatal(err)
+	}
+	data, e, v := frame()
+	if data.Hidden["2026-12-12"] || !slices.Equal(colorsOf(data, "2026-12-12"), game.Answer) {
+		t.Errorf("tonight after the game: %v", colorsOf(data, "2026-12-12"))
+	}
+	if !data.Hidden["2026-12-13"] {
+		t.Error("tomorrow shows once tonight is over")
+	}
+	if e == etag || v == version {
+		t.Error("the picture and the bundle didn't change when the game ended")
+	}
+
+	if err := s.store.SetPrudleOff(t.Context(), owner.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if data, _, _ := frame(); len(data.Hidden) != 0 || !slices.Equal(colorsOf(data, "2026-12-13"), []schedule.ColorKey{schedule.Blue, schedule.Orange, schedule.Green}) {
+		t.Errorf("Prudle off hides %v", data.Hidden)
 	}
 }

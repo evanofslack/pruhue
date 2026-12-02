@@ -13,8 +13,9 @@ import { type Game, guess, lost, newGame } from "./prudle";
 // later nights stay hidden until they're tonight. Earlier nights show, played
 // or not. Signed in, the server keeps the game and /settings turns Prudle off;
 // signed out, the browser plays tonight's game (lib/guest.ts) and "Every night"
-// turns it off here, and a sign-in sends the game over. It's only on the page:
-// the public api, /display and the frames still show every color.
+// turns it off here, and a sign-in sends the game over. The public api and
+// /display still show every color; a frame hides them from its owner the same
+// way, on the server (framePrudleHidden).
 
 // GuestPrudle is tonight's game signed out, graded here.
 export interface GuestPrudle {

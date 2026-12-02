@@ -462,7 +462,45 @@ func (s *Server) frameData(r *http.Request, d store.Device, tonight schedule.Dat
 	for _, n := range logged {
 		data.Sightings[n.Date] = render.Sighting{Seen: true, Rating: n.Rating}
 	}
+	if err := s.framePrudleHidden(r, d.UserID, tonight, &data); err != nil {
+		return render.Data{}, err
+	}
 	return data, nil
+}
+
+// framePrudleHidden keeps December's colors off the owner's frame the way the
+// web does: tonight's until their Prudle is over (won, lost or shown), later
+// nights' until they're tonight. A hidden night is drawn white, its real
+// colors never reach the renderer. Prudle off shows them all.
+func (s *Server) framePrudleHidden(r *http.Request, userID int64, tonight schedule.Date, data *render.Data) error {
+	if !slices.ContainsFunc(data.Nights, func(l schedule.Lighting) bool { return l.Date >= tonight && prudlePlayable(l) }) {
+		return nil
+	}
+	off, err := s.store.PrudleOff(r.Context(), userID)
+	if err != nil || off {
+		return err
+	}
+	over := false
+	g, err := s.store.PrudleGame(r.Context(), userID, tonight)
+	switch {
+	case err == nil:
+		over = g.Status != store.PrudlePlaying
+	case !errors.Is(err, store.ErrNotFound):
+		return err
+	}
+	nights := slices.Clone(data.Nights)
+	for i, l := range nights {
+		if !prudlePlayable(l) || l.Date < tonight || (l.Date == tonight && over) {
+			continue
+		}
+		if data.Hidden == nil {
+			data.Hidden = map[schedule.Date]bool{}
+		}
+		data.Hidden[l.Date] = true
+		nights[i].Colors = []schedule.ColorKey{schedule.White}
+	}
+	data.Nights = nights
+	return nil
 }
 
 // bundles caches built bundles by what went into them, so a frame checking
