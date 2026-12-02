@@ -16,7 +16,8 @@ import (
 // Prudle is December's game: each night, guess the crown's colors with the
 // cause as the clue, before the site shows them. Only tonight is playable; the
 // server keeps the answer, grades every guess (backend/prudle) and keeps the
-// results. The public api still shows every color: hiding them is the web's.
+// results. The public api still shows every color: the web hides them, and a
+// frame hides them from its owner (framePrudleHidden).
 
 func (s *Server) mountPrudle(r chi.Router) {
 	r.Get("/me/prudle", s.requireUser(s.getMyPrudle))
@@ -40,8 +41,13 @@ func (s *Server) prudleNight(r *http.Request, d schedule.Date) (schedule.Lightin
 	if err != nil || len(ls) == 0 {
 		return schedule.Lighting{}, false, err
 	}
-	l := ls[0]
-	return l, l.Scheduled && l.Cause != "" && len(l.Colors) > 0, nil
+	return ls[0], prudlePlayable(ls[0]), nil
+}
+
+// prudlePlayable is whether a night has a Prudle: in December, listed, with a
+// cause and colors.
+func prudlePlayable(l schedule.Lighting) bool {
+	return prudle.InSeason(l.Date) && l.Scheduled && l.Cause != "" && len(l.Colors) > 0
 }
 
 // prudleGame is a user's game of a night, a new one (not yet saved) before

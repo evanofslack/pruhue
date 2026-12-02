@@ -76,7 +76,14 @@ type Data struct {
 	LowBattery bool
 
 	Look Look // how the owner likes it drawn
+
+	// Hidden nights are December nights kept for the owner's Prudle: drawn
+	// white (their colors already are), with the cause and a prompt instead
+	// of color names.
+	Hidden map[schedule.Date]bool
 }
+
+func (d *Data) hidden(day schedule.Date) bool { return d.Hidden[day] }
 
 // night returns the lighting for d, white when it's not in Nights.
 func (d *Data) night(day schedule.Date) schedule.Lighting {

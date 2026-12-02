@@ -3,9 +3,17 @@
 The PhotoPainter uses upstream [ESP32 PhotoFrame](https://github.com/aitjcize/esp32-photoframe)
 in URL mode with `https://pruhue.com/api/device/compat/current.png` and the prepared frame's access token.
 Assign the frame to its owner and choose the display in PruHue Settings. Press KEY to fetch the picture
-or let the firmware's schedule fetch it. Schedule a daily fetch at 4:05 a.m. Boston time for Light or Night,
-or hourly checks for Dark at night so the look changes after sunrise and lights-on. Unchanged images
-return HTTP 304.
+or let the firmware's schedule fetch it. Unchanged images return HTTP 304. The picture is decided when it's
+fetched: "dark at night" (`auto`) is light from sunrise (about 7 a.m. in December) until lights-on (5 p.m. for 31
+Nights, else sunset), dark otherwise.
+
+In December the frame keeps its owner's Prudle: tonight and later December nights are a white tower with the
+cause and "Play Prudle to reveal" until tonight's game is over (Prudle off shows them). Two or three fetches a
+day cover it, in Boston time:
+
+- ~7:30 a.m.: the new night (it rolls at 4 a.m.), light for `auto`, colors hidden
+- 8–9 p.m.: dark for `auto`, with the colors if the owner has played
+- optional ~11 p.m.: for a late game; or press KEY after playing
 
 The device API below is implemented by the server and exercised by the emulator.
 

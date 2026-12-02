@@ -17,6 +17,22 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the golden PNGs in testdata/golden")
 
+// prudleHidden hides the nights from from on the way the server does for a
+// frame whose owner hasn't finished tonight's Prudle.
+func prudleHidden(d Data, from schedule.Date) Data {
+	d.Hidden = map[schedule.Date]bool{}
+	nights := make([]schedule.Lighting, len(d.Nights))
+	for i, l := range d.Nights {
+		if l.Date >= from && l.Scheduled {
+			d.Hidden[l.Date] = true
+			l.Colors = []schedule.ColorKey{schedule.White}
+		}
+		nights[i] = l
+	}
+	d.Nights = nights
+	return d
+}
+
 type goldenCase struct {
 	name string
 	view View
@@ -61,6 +77,13 @@ func goldenCases() []goldenCase {
 			return d
 		}},
 		{"week", ViewWeek, dec12},
+		// the owner's Prudle isn't over: tonight and on are white, with the cause
+		{"tonight-prudle", ViewTonight, func() Data {
+			d := prudleHidden(dec12(), "2026-12-12")
+			d.Look = Look{Light: true, Words: WordsCause}
+			return d
+		}},
+		{"week-prudle", ViewWeek, func() Data { return prudleHidden(dec12(), "2026-12-12") }},
 		{"week-light", ViewWeek, func() Data {
 			d := dec12()
 			d.Look = Look{Light: true}

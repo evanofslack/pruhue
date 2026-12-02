@@ -77,6 +77,9 @@ func tonightView(c *canvas, d *Data, th theme) {
 	h := 0
 	if words != WordsNone {
 		names = wrap(colorsSt, colorNames(l.Colors), w, 2)
+		if d.hidden(d.Tonight) {
+			names = wrap(colorsSt, revealText, w, 2)
+		}
 		h = 30 + 14 + len(names)*colorsSt.lineHeight()
 		if words == WordsCause {
 			cause = wrap(causeSt, causeText(l), w, 2)
@@ -111,6 +114,9 @@ func tonightView(c *canvas, d *Data, th theme) {
 		y += causeSt.lineHeight()
 	}
 }
+
+// revealText stands in for tonight's colors while the owner's Prudle is on.
+const revealText = "Play Prudle to reveal"
 
 // stars draws five stars centered on cy starting at x, filled up to the
 // rating (a half star for a half), and returns where they end.
@@ -156,7 +162,14 @@ func weekView(c *canvas, d *Data, th theme) {
 		if s := d.sighting(day); s.Seen {
 			c.check(image.Pt(x+10, y+12), 22, th.fg)
 		}
-		c.text(textX, y+59, body, ellipsize(body, colorNames(n.Colors), textW))
+		words := colorNames(n.Colors)
+		switch {
+		case d.hidden(day) && i == 0:
+			words = revealText
+		case d.hidden(day):
+			words = "Hidden for Prudle"
+		}
+		c.text(textX, y+59, body, ellipsize(body, words, textW))
 		if n.Scheduled && n.Cause != "" {
 			c.text(textX, y+84, small, ellipsize(small, n.Cause, textW))
 		}

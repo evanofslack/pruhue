@@ -288,8 +288,8 @@ function PrudleSetting() {
                                 </ActionIcon>
                             </Popover.Target>
                             <Popover.Dropdown>
-                                Hides December&apos;s colors each night until you&apos;ve played. Turn it off
-                                to see every color.
+                                Hides December&apos;s colors each night until you&apos;ve played, here and on your frame.
+                                Turn it off to see every color.
                             </Popover.Dropdown>
                         </Popover>
                     </p>
