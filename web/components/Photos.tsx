@@ -8,26 +8,34 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { photoURL, uploadPhoto } from "@/lib/photo";
 
-// Thumb is a sighting's photo, small; a tap opens it full screen. While
-// Prudle hides the night it's covered (a photo shows the colors).
+// CARD is the photo big in a sighting: the panel's width on a phone (4:3, at
+// most 320px tall), a column beside the words on a computer.
+const CARD = "aspect-[4/3] max-h-80 w-full lg:w-56";
+
+// Thumb is a sighting's photo; a tap opens it full screen. card shows it big
+// (CARD), sharp from the full picture on a phone; otherwise a small square of
+// size. While Prudle hides the night it's covered (a photo shows the colors).
 export function Thumb({
     sighting,
     covered,
     onRemoved,
     size = "h-20 w-20",
+    card = false,
 }: {
     sighting: Sighting;
     covered: boolean;
     onRemoved: () => void;
     size?: string;
+    card?: boolean;
 }) {
+    const box = card ? CARD : size;
     const [open, setOpen] = useState(false);
     const p = sighting.photo;
     if (!p) return null;
     if (covered) {
         return (
             <span
-                className={`${size} flex shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-raised p-1 text-center text-xs text-muted`}
+                className={`${box} flex shrink-0 flex-col items-center justify-center gap-1 ${card ? "rounded-xl" : "rounded-lg"} bg-raised p-1 text-center text-xs text-muted`}
                 title="Play tonight's Prudle to see it"
             >
                 <IconEyeOff size={18} aria-hidden /> Photo hidden
@@ -39,12 +47,18 @@ export function Thumb({
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className={`${size} shrink-0 overflow-hidden rounded-lg border border-line`}
+                className={`${box} block shrink-0 overflow-hidden ${card ? "rounded-xl" : "rounded-lg"} border border-line`}
                 aria-label={`${sighting.mine ? "Your" : `${sighting.name}'s`} photo, larger`}
             >
                 {/* eslint-disable-next-line @next/next/no-img-element -- a members-only api image, not a static asset */}
                 <img
                     src={photoURL(p, "thumb")}
+                    srcSet={
+                        card
+                            ? `${photoURL(p, "thumb")} ${thumbWidth(p.width, p.height)}w, ${photoURL(p, "full")} ${p.width}w`
+                            : undefined
+                    }
+                    sizes={card ? "(min-width: 64rem) 14rem, 100vw" : undefined}
                     alt=""
                     loading="lazy"
                     width={p.width}
@@ -56,6 +70,9 @@ export function Thumb({
         </>
     );
 }
+
+// thumbWidth is the thumbnail's width: the server scales the long side to 400.
+const thumbWidth = (w: number, h: number) => Math.round((400 * w) / Math.max(w, h, 1));
 
 function Viewer({
     sighting,
@@ -104,7 +121,15 @@ function Viewer({
 
 // MyPhoto is your photo of a night you saw: add one, or replace or remove it.
 // One per night.
-export function MyPhoto({ mine, canAdd, onChange }: { mine: Sighting; canAdd: boolean; onChange: () => void }) {
+export function MyPhoto({
+    mine,
+    canAdd,
+    onChange,
+}: {
+    mine: Sighting;
+    canAdd: boolean;
+    onChange: () => void;
+}) {
     const input = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
@@ -146,8 +171,8 @@ export function MyPhoto({ mine, canAdd, onChange }: { mine: Sighting; canAdd: bo
                 onChange={(e) => pick(e.currentTarget.files?.[0])}
             />
             {mine.photo ? (
-                <div className="flex items-center gap-3">
-                    <Thumb sighting={mine} covered={false} onRemoved={onChange} size="h-24 w-24" />
+                <div className="flex flex-col gap-1">
+                    <Thumb sighting={mine} covered={false} onRemoved={onChange} card />
                     <div className="flex flex-wrap gap-x-3">
                         {canAdd && (
                             <button

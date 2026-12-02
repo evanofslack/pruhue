@@ -110,22 +110,20 @@ export function Replies({ sighting, onChange }: { sighting: Sighting; onChange: 
                 </button>
             )}
             {shown.length > 0 && (
-                <ul className="flex flex-col gap-2 border-l-2 border-line pl-3" aria-label="Replies">
+                <ul className="flex flex-col gap-1.5 border-l-2 border-line pl-3" aria-label="Replies">
                     {shown.map((c) =>
                         editing === c.id ? (
                             <li key={c.id}>{box}</li>
                         ) : (
-                            <li key={c.id} className="flex flex-col">
-                                <span>
-                                    <PersonLink id={c.user_id} name={c.mine ? "You" : c.name} />{" "}
-                                    <span className="break-words">{c.body}</span>
-                                    {c.edited && <span className="text-sm text-muted"> (edited)</span>}
-                                </span>
+                            <li key={c.id} className="break-words">
+                                <PersonLink id={c.user_id} name={c.mine ? "You" : c.name} /> {c.body}
+                                {c.edited && <span className="text-sm text-muted"> (edited)</span>}
                                 {(c.mine || me?.is_admin) && (
-                                    <span className="-mx-2 flex flex-wrap">
+                                    <span className="ml-1 inline-flex align-middle whitespace-nowrap">
                                         {c.mine && (
                                             <Action
-                                                icon={<IconPencil size={18} />}
+                                                compact
+                                                icon={<IconPencil size={16} />}
                                                 word="Edit"
                                                 hint="Change your reply"
                                                 onClick={() => {
@@ -136,7 +134,8 @@ export function Replies({ sighting, onChange }: { sighting: Sighting; onChange: 
                                             />
                                         )}
                                         <Action
-                                            icon={<IconTrash size={18} />}
+                                            compact
+                                            icon={<IconTrash size={16} />}
                                             word="Delete"
                                             hint={c.mine ? "Delete your reply" : "Take this reply down"}
                                             onClick={() => remove(c)}
@@ -155,7 +154,7 @@ export function Replies({ sighting, onChange }: { sighting: Sighting; onChange: 
                       <button
                           type="button"
                           onClick={() => setWriting(true)}
-                          className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-1 text-muted transition-colors hover:text-fg"
+                          className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-md px-1 text-muted transition-colors hover:text-fg"
                       >
                           <IconMessageCircle size={18} aria-hidden /> Reply
                       </button>

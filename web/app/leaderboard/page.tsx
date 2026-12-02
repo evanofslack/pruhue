@@ -109,7 +109,7 @@ function Legend() {
                 <ul className="flex list-disc flex-col gap-1 pl-6 text-lg">
                     <li>Most points wins. A night you miss is 0.</li>
                     <li>A tie goes to fewer wrong colors.</li>
-                    <li>Still tied: more ★ Called its.</li>
+                    <li>Still tied: more ★ Called it nights.</li>
                 </ul>
             )}
         </div>

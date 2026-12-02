@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Rating, Textarea } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
     IconArrowBackUp,
     IconCheck,
@@ -98,6 +99,9 @@ function Members({ date }: { date: string }) {
     const [error, setError] = useState<string>();
     const [reporting, setReporting] = useState(false);
     const [confirmUndo, setConfirmUndo] = useState(false);
+    // once you've logged, a phone has no room beside your stars: the report
+    // actions go at the end of the Undo row there
+    const phone = useMediaQuery("(max-width: 40em)");
     // everyone else shows the first few; a link to one of them (#s-{id}) opens them all
     const [allOthers, setAllOthers] = useState(
         () => typeof location !== "undefined" && location.hash.startsWith("#s-"),
@@ -166,20 +170,54 @@ function Members({ date }: { date: string }) {
     const shownPeople = allOthers ? people : people.slice(0, OTHERS);
     const myReport = reports?.mine;
     const canReport = reports?.canReport ?? false;
+    // "Colors wrong?" (or Change and Take back once said) sits on your line:
+    // beside "I saw it", on "You saw it" once logged, or alone when you can't log
+    const reportActions = canReport && (
+        <span className="-mx-2 inline-flex flex-wrap items-center">
+            {myReport ? (
+                <>
+                    <Action
+                        icon={<IconPencil size={20} />}
+                        word="Change"
+                        hint="Change the colors you said"
+                        onClick={() => setReporting(true)}
+                    />
+                    <Action
+                        icon={<IconX size={20} />}
+                        word="Take back"
+                        hint="Take back the colors you said"
+                        onClick={() => reports && run(reports.withdraw)}
+                    />
+                </>
+            ) : (
+                <Action
+                    labeled
+                    icon={<IconFlag size={20} />}
+                    word="Colors wrong?"
+                    hint="Say what colors you saw"
+                    onClick={() => setReporting(true)}
+                />
+            )}
+        </span>
+    );
 
     return (
         <section aria-label="Sightings" className="flex flex-col gap-3 rounded-xl bg-panel p-4 text-left">
             {data.can_log && !mine && (
-                <Button
-                    size="lg"
-                    leftSection={<IconEye size={22} />}
-                    loading={busy}
-                    onClick={() => save({})}
-                    className="w-full sm:w-auto sm:self-start"
-                >
-                    I saw it
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+                    <Button
+                        size="lg"
+                        leftSection={<IconEye size={22} />}
+                        loading={busy}
+                        onClick={() => save({})}
+                        className="w-full sm:w-auto"
+                    >
+                        I saw it
+                    </Button>
+                    {reportActions && <span className="self-end sm:self-auto">{reportActions}</span>}
+                </div>
             )}
+            {!data.can_log && !mine && reportActions}
             {mine && (
                 <div id={`s-${mine.user_id}`} className="flex scroll-mt-4 flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -197,6 +235,9 @@ function Members({ date }: { date: string }) {
                             />
                         ) : (
                             <Stars value={mine.rating} size="md" />
+                        )}
+                        {reportActions && !(phone && data.can_log) && (
+                            <span className="ml-auto">{reportActions}</span>
                         )}
                     </div>
                     {/* the note is there as soon as you've seen it, rated or not */}
@@ -268,17 +309,15 @@ function Members({ date }: { date: string }) {
                 </div>
             )}
             {/* the take-backs, apart from the stars so a thumb can't hit them by mistake */}
-            {((data.can_log && mine) || canReport) && (
+            {data.can_log && mine && (
                 <div className="-mx-2 flex flex-wrap items-center gap-x-2">
-                    {data.can_log && mine && (
-                        <Action
-                            icon={<IconArrowBackUp size={20} />}
-                            word="Undo"
-                            hint="I didn't see it"
-                            onClick={() => (attachedTo(mine) ? setConfirmUndo(true) : remove())}
-                        />
-                    )}
-                    {data.can_log && mine && mine.rating > 0 && (
+                    <Action
+                        icon={<IconArrowBackUp size={20} />}
+                        word="Undo"
+                        hint="I didn't see it"
+                        onClick={() => (attachedTo(mine) ? setConfirmUndo(true) : remove())}
+                    />
+                    {mine.rating > 0 && (
                         <Action
                             icon={<IconStarOff size={20} />}
                             word="Clear stars"
@@ -286,30 +325,7 @@ function Members({ date }: { date: string }) {
                             onClick={() => save({ rating: 0 })}
                         />
                     )}
-                    {canReport && !myReport && (
-                        <Action
-                            icon={<IconFlag size={20} />}
-                            word="Colors wrong?"
-                            hint="Say what colors you saw"
-                            onClick={() => setReporting(true)}
-                        />
-                    )}
-                    {canReport && myReport && (
-                        <>
-                            <Action
-                                icon={<IconPencil size={20} />}
-                                word="Change"
-                                hint="Change the colors you said"
-                                onClick={() => setReporting(true)}
-                            />
-                            <Action
-                                icon={<IconX size={20} />}
-                                word="Take back"
-                                hint="Take back the colors you said"
-                                onClick={() => reports && run(reports.withdraw)}
-                            />
-                        </>
-                    )}
+                    {reportActions && phone && <span className="ml-auto px-2">{reportActions}</span>}
                 </div>
             )}
             {!data.can_log && !mine && !myReport && rows.size === 0 && (
@@ -317,18 +333,22 @@ function Members({ date }: { date: string }) {
             )}
             {error && <p className="text-danger">{error}</p>}
             {rows.size > 0 && (
-                <ul className="flex flex-col gap-3 border-t border-line pt-3" aria-label="Everyone else">
-                    {shownPeople.map((x) => (
-                        <li
-                            key={x.userId}
-                            id={`s-${x.userId}`}
-                            className="flex scroll-mt-4 items-start gap-3"
-                        >
-                            {x.sighting && (
-                                <Thumb sighting={x.sighting} covered={hidden} onRemoved={reload} />
-                            )}
-                            <span className="flex min-w-0 flex-col gap-0.5">
-                                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <ul className="flex flex-col gap-5 border-t border-line pt-3" aria-label="Everyone else">
+                    {shownPeople.map((x) => {
+                        const photo = !!x.sighting?.photo;
+                        return (
+                            <li
+                                key={x.userId}
+                                id={`s-${x.userId}`}
+                                className={`scroll-mt-4 ${
+                                    photo
+                                        ? "grid gap-x-4 gap-y-2 lg:grid-cols-[14rem_minmax(0,1fr)]"
+                                        : "flex flex-col"
+                                }`}
+                            >
+                                {/* a photo: the name, then the photo big, then the rest; on a
+                                    computer the photo on the left and the words beside it */}
+                                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:col-start-2">
                                     <PersonLink id={x.userId} name={x.name} />
                                     {x.sighting && (
                                         <>
@@ -337,24 +357,40 @@ function Members({ date }: { date: string }) {
                                     )}
                                     {x.report && <Thinks report={x.report} />}
                                 </span>
-                                {x.sighting?.note && (
-                                    <span className="text-muted">&ldquo;{x.sighting.note}&rdquo;</span>
-                                )}
-                                {x.report?.note && (
-                                    <span className="inline-flex items-start gap-1.5 text-muted">
-                                        <IconFlag size={16} className="mt-1 shrink-0" aria-hidden />
-                                        &ldquo;{x.report.note}&rdquo;
+                                {photo && x.sighting && (
+                                    <span className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                                        <Thumb
+                                            sighting={x.sighting}
+                                            covered={hidden}
+                                            card={!hidden}
+                                            onRemoved={reload}
+                                        />
                                     </span>
                                 )}
-                                {x.sighting && (
-                                    <>
-                                        <Reactions sighting={x.sighting} hidden={hidden} onChange={reload} />
-                                        <Replies sighting={x.sighting} onChange={reload} />
-                                    </>
-                                )}
-                            </span>
-                        </li>
-                    ))}
+                                <span className="flex min-w-0 flex-col gap-1 lg:col-start-2">
+                                    {x.sighting?.note && (
+                                        <span className="text-muted">&ldquo;{x.sighting.note}&rdquo;</span>
+                                    )}
+                                    {x.report?.note && (
+                                        <span className="inline-flex items-start gap-1.5 text-muted">
+                                            <IconFlag size={16} className="mt-1 shrink-0" aria-hidden />
+                                            &ldquo;{x.report.note}&rdquo;
+                                        </span>
+                                    )}
+                                    {x.sighting && (
+                                        <>
+                                            <Reactions
+                                                sighting={x.sighting}
+                                                hidden={hidden}
+                                                onChange={reload}
+                                            />
+                                            <Replies sighting={x.sighting} onChange={reload} />
+                                        </>
+                                    )}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
             {people.length > shownPeople.length && (
