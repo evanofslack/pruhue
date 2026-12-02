@@ -32,8 +32,9 @@ export function Score({ p, compact }: { p: PrudleStanding; compact?: boolean }) 
 
 const TOP = 3;
 
-// raised is for a Standings inside a panel, one level up from it.
-export function Standings({ raised = false }: { raised?: boolean }) {
+// raised is for a Standings inside a panel, one level up from it; heading
+// goes over it, and away with it when nobody's on the board.
+export function Standings({ raised = false, heading }: { raised?: boolean; heading?: string }) {
     const { data } = useLeaderboard();
     if (!data || data.people.length === 0) return null;
     const top = data.people.slice(0, TOP);
@@ -41,6 +42,7 @@ export function Standings({ raised = false }: { raised?: boolean }) {
     const rows = me && !top.includes(me) ? [...top, me] : top;
     return (
         <div className="flex flex-col gap-2">
+            {heading && <h3 className="text-lg font-bold">{heading}</h3>}
             <ol
                 className={`flex flex-col divide-y divide-line rounded-xl ${raised ? "bg-raised" : "bg-panel"}`}
                 aria-label="December leaderboard"

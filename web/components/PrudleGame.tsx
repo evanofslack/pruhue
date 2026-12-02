@@ -228,8 +228,8 @@ export function PrudleCard() {
                     nights now.
                 </p>
             )}
+            {season && me && <Standings key={done} raised heading="December leaderboard" />}
             {season && summary?.done && <Everyone date={summary.tonight} />}
-            {season && me && <Standings key={done} raised />}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 {next ? (
                     <Button
@@ -253,24 +253,36 @@ export function PrudleCard() {
     );
 }
 
+// EVERYONE is how many of tonight's players show before "N more".
+const EVERYONE = 6;
+
 // Everyone is how everyone you can see did tonight: a card each with their
 // guesses as lamps (the night is open to you, so the colors give nothing away)
 // and their points.
 function Everyone({ date }: { date: string }) {
     const { data } = useApi<PrudleNight>(`/prudle/${date}`, 5 * 60_000);
     const palette = usePalette();
+    const [all, setAll] = useState(false);
     if (!data || data.locked || data.players.length === 0 || !palette) return null;
+    const shown = all ? data.players : data.players.slice(0, EVERYONE);
+    const more = data.players.length - shown.length;
     return (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Tonight, everyone">
-            {data.players.map((p) => (
-                <li key={p.user_id} className="flex flex-col gap-2 rounded-xl bg-raised px-4 py-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-lg">
-                        {p.mine ? (
-                            <span className="font-bold">You</span>
-                        ) : (
-                            <PersonLink id={p.user_id} name={p.name} />
-                        )}
-                        <span className="text-muted">
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <h3 className="text-lg font-bold">Tonight</h3>
+            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3" aria-label="Tonight, everyone">
+                {shown.map((p) => (
+                    <li
+                        key={p.user_id}
+                        className="flex min-w-0 flex-col gap-1 rounded-xl bg-raised px-3 py-2"
+                    >
+                        <span className="min-w-0 truncate">
+                            {p.mine ? (
+                                <span className="font-bold">You</span>
+                            ) : (
+                                <PersonLink id={p.user_id} name={p.name} />
+                            )}
+                        </span>
+                        <span className="text-sm text-muted">
                             {p.called_it ? (
                                 <span className="font-bold text-close">★ Called it</span>
                             ) : (
@@ -279,11 +291,25 @@ function Everyone({ date }: { date: string }) {
                             {" · "}
                             <span className="font-bold text-fg">{p.points}</span> pts
                         </span>
-                    </div>
-                    <LampRows turns={p.rows as Turn[]} palette={palette} won={p.status === "won"} size={16} />
-                </li>
-            ))}
-        </ul>
+                        <LampRows
+                            turns={p.rows as Turn[]}
+                            palette={palette}
+                            won={p.status === "won"}
+                            size={14}
+                        />
+                    </li>
+                ))}
+            </ul>
+            {more > 0 && (
+                <button
+                    type="button"
+                    onClick={() => setAll(true)}
+                    className="min-h-11 self-start text-muted underline-offset-4 hover:text-fg hover:underline"
+                >
+                    {more === 1 ? "1 more" : `${more} more`}
+                </button>
+            )}
+        </div>
     );
 }
 

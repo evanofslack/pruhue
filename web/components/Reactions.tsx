@@ -44,7 +44,7 @@ export function Glyph({ kind, hidden, big }: { kind: ReactionKind; hidden?: bool
     const palette = usePalette();
     if (kind.emoji) {
         return (
-            <span className={`leading-none ${big ? "text-[28px]" : "text-xl"}`} aria-hidden>
+            <span className={`leading-none ${big ? "text-[28px]" : "text-base"}`} aria-hidden>
                 {kind.emoji}
             </span>
         );
@@ -52,7 +52,7 @@ export function Glyph({ kind, hidden, big }: { kind: ReactionKind; hidden?: bool
     const c = kind.color ? palette?.get(kind.color) : undefined;
     return (
         <span
-            className={`shrink-0 ring-1 ring-line ${big ? "h-8 w-8 rounded-md" : "h-5 w-5 rounded-sm"}`}
+            className={`shrink-0 ring-1 ring-line ${big ? "h-8 w-8 rounded-md" : "h-4 w-4 rounded-sm"}`}
             style={{ background: hidden ? UNLIT : c && palette ? swatch(c, palette) : "var(--color-raised)" }}
             aria-hidden
         />
@@ -109,7 +109,7 @@ export function Reactions({
                 disabled={busy}
                 onClick={() => toggle(k.key, !mine)}
                 className={`flex h-11 w-11 items-center justify-center rounded-lg transition-transform hover:scale-110 active:scale-95 ${
-                    mine ? "ring-2 ring-accent" : ""
+                    mine ? "bg-accent/10 ring-1 ring-accent/60" : ""
                 }`}
             >
                 <Glyph kind={k} big />
@@ -133,14 +133,14 @@ export function Reactions({
             type="button"
             aria-label="Add a reaction"
             onClick={() => setOpen((o) => !o)}
-            className="inline-flex h-11 min-w-11 items-center justify-center rounded-full px-3 text-muted ring-1 ring-line transition-colors hover:text-fg"
+            className="inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-muted ring-1 ring-line transition-colors hover:text-fg"
         >
-            <IconMoodPlus size={20} aria-hidden />
+            <IconMoodPlus size={18} aria-hidden />
         </button>
     );
 
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
             {reactions.map((r) => {
                 const k = byKey.get(r.emoji);
                 if (!k) return null;
@@ -159,12 +159,14 @@ export function Reactions({
                             aria-pressed={r.mine}
                             disabled={busy || ((veiled || locked) && !r.mine)}
                             onClick={() => toggle(r.emoji, !r.mine)}
-                            className={`inline-flex h-11 items-center gap-1.5 rounded-full px-3 transition-colors ${
-                                r.mine ? "ring-2 ring-accent" : "ring-1 ring-line hover:ring-muted"
+                            className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 transition-colors ${
+                                r.mine
+                                    ? "bg-accent/10 ring-1 ring-accent/60"
+                                    : "ring-1 ring-line hover:ring-muted"
                             }`}
                         >
                             <Glyph kind={k} hidden={veiled} />
-                            <span className="font-bold">{r.count}</span>
+                            <span className="text-sm font-bold">{r.count}</span>
                         </button>
                     </Tooltip>
                 );

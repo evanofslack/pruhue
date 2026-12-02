@@ -40,17 +40,19 @@ const gray: MantineColorsTuple = [
     "#24231f",
 ];
 
+// gold is starlight, warm and clean: amber-leaning, never olive. The night sky
+// uses 4 (a bright star), paper 8 (cognac, white text on it reads).
 const gold: MantineColorsTuple = [
-    "#fbf6e9",
-    "#f3e6c4",
-    "#ead49b",
-    "#e3c784",
-    "#dcb96c",
-    "#d2ab55",
-    "#b8923f",
-    "#9a7830",
-    "#7c6024",
-    "#5f4818",
+    "#fff8e8",
+    "#fdeec9",
+    "#fbe0a0",
+    "#f7d07a",
+    "#f2c25e",
+    "#e8ab42",
+    "#d2932f",
+    "#b27824",
+    "#8e5b19",
+    "#6a4212",
 ];
 
 export const theme = createTheme({
@@ -63,6 +65,19 @@ export const theme = createTheme({
     headings: { fontFamily: "var(--font-body), system-ui, sans-serif", fontWeight: "700" },
     defaultRadius: "md",
     autoContrast: true,
+    components: {
+        // the main action glows like a star (.starlit in styles/index.css): filled
+        // gold buttons only, never a red one. A plain object, not Button.extend:
+        // layout.tsx (a server component) imports this file for BAR.
+        Button: {
+            classNames: (_: unknown, props: { variant?: string; color?: string }) => ({
+                root:
+                    (props.variant ?? "filled") === "filled" && (!props.color || props.color === "gold")
+                        ? "starlit"
+                        : "",
+            }),
+        },
+    },
 });
 
 // resolver puts Mantine's page and default controls (modals, menus, popovers,

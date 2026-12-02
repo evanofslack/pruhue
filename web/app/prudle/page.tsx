@@ -192,7 +192,9 @@ function December() {
                 </Button>
             )}
             {summary.done && <PrudleResult date={tonight} />}
-            <Standings />
+            <div className="mt-2">
+                <Standings heading="December leaderboard" />
+            </div>
         </section>
     );
 }
