@@ -110,8 +110,8 @@ export function shareText(date: string, turns: Turn[], how: "won" | "lost" | "pa
     const head = { won: `Won in ${turns.length}`, lost: "Out of guesses", passed: "Peeked" }[how];
     const wrong = new Set(turns.flatMap((t) => t.picks.filter((p) => p.mark !== "hit").map((p) => p.key)))
         .size;
-    const line = wrong ? `${head} · ${wrong} wrong ${wrong === 1 ? "color" : "colors"}` : head;
-    return `Prudle · ${shortDate(date)}\n${line}`;
+    const line = wrong ? `${head} (${wrong} wrong ${wrong === 1 ? "color" : "colors"})` : head;
+    return `Prudle · ${shortDate(date)}  ·  ${line}`;
 }
 
 // families with a close mark: their open colors are the ones to try
