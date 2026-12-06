@@ -1,6 +1,7 @@
 // People and what they say to each other: Iris logs a night with a note, Otto
-// finds her row under it, reacts and replies (Iris's bell shows it, she answers, and is warned before undoing it), opens her page from her name and sees her
-// night there; Iris finds her own page from the menu.
+// finds her row under it, reacts and replies (Iris's bell shows it, she answers, and is warned before undoing it),
+// tags her with @ (the reply links to her page; her bell says he mentioned her), opens her page from her name and
+// sees her night there; Iris finds her own page from the menu.
 import { execFileSync } from "node:child_process";
 import { URL, btn, check, finish, launch, open, shot } from "./lib.mjs";
 
@@ -114,7 +115,40 @@ check(
 await iris.click(btn("Keep it"));
 await iris.locator("text=It also removes").waitFor({ state: "detached" });
 
-await row.locator('a:text-is("Iris")').click();
+// Otto tags Iris: @Ir offers her above the box, picking her writes her name
+await row.locator(btn("Reply")).click();
+const box = otto.locator('[aria-label="Reply to Iris"]');
+await box.pressSequentially("So bright @Ir");
+const pickIris = otto.locator('[aria-label="People to tag"] [aria-label="Tag Iris"]');
+await pickIris.waitFor();
+const [boxAt, listAt] = [await box.boundingBox(), await pickIris.boundingBox()];
+check("the @ list opens above the box", listAt.y + listAt.height <= boxAt.y + 1);
+check("with a big row to tap", listAt.height >= 44);
+await shot(otto, "people-mention-picker");
+await pickIris.click();
+check("picking her writes her name", (await box.inputValue()) === "So bright @Iris ");
+await box.pressSequentially("look");
+await otto.click(btn("Send"));
+const tagLink = replies.locator('a:text-is("@Iris")');
+await tagLink.waitFor();
+check("the reply links to Iris's page", /\/person\?id=\d+$/.test(await tagLink.getAttribute("href")));
+await shot(otto, "people-mention");
+
+// (no "1 new" here: times are kept to the second, and she opened the bell moments ago)
+await iris.goto(URL);
+await bell.click();
+const mention = feed.locator("li", { hasText: "mentioned you" });
+await mention.waitFor();
+check("Iris's bell says Otto mentioned her", (await mention.textContent()).includes("Otto"));
+check("and shows it once, not as a reply too", (await feed.locator("li", { hasText: "So bright" }).count()) === 1);
+check("with her name written out", (await mention.textContent()).includes("So bright @Iris look"));
+await shot(iris, "people-mention-activity");
+await mention.click();
+await iris.waitForURL(/\/night\?d=.*#s-\d+/);
+await iris.locator('[aria-label="Replies"] a:text-is("@Iris")').waitFor();
+check("it opens the night at the reply", true);
+
+await row.locator('a:text-is("Iris")').first().click(); // her name; her reply under it links too
 await otto.waitForURL(/\/person\?id=\d+/);
 await otto.waitForSelector('h1:text-is("Iris")');
 check("Otto opens Iris's page from her name", true);

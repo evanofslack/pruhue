@@ -89,7 +89,7 @@ function List({ items, onPick }: { items: ActivityItem[]; onPick: () => void }) 
     if (items.length === 0) {
         return (
             <p className="py-2 text-lg text-muted">
-                Nothing yet. Reactions and replies to your nights show here.
+                Nothing yet. Reactions and replies to your nights, and replies that tag you, show here.
             </p>
         );
     }
@@ -116,7 +116,14 @@ function Line({ item: x }: { item: ActivityItem }) {
     const kinds = useKinds();
     const { hidden } = usePrudle();
     const night = shortDate(x.date);
-    const whose = x.kind === "thread_reply" ? `${x.owner_name}'s ${night}` : `your ${night}`;
+    const { me } = useAuth();
+    // a mention can be on anyone's night: yours, the writer's, or a third person's
+    const whose =
+        x.owner_id === me?.id
+            ? `your ${night}`
+            : x.owner_id === x.by_id
+              ? `their ${night}`
+              : `${x.owner_name}'s ${night}`;
     const kind = kinds.find((k) => k.key === x.emoji);
     return (
         <>
@@ -128,6 +135,8 @@ function Line({ item: x }: { item: ActivityItem }) {
                         <span className="sr-only">reacted</span>
                         {kind && <Glyph kind={kind} hidden={hidden(x.date) && !kind.emoji} />} on {whose}
                     </>
+                ) : x.kind === "mention" ? (
+                    <>mentioned you on {whose}</>
                 ) : (
                     <>replied on {whose}</>
                 )}

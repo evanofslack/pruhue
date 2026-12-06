@@ -894,10 +894,29 @@ export interface Comment {
   id: number /* int64 */;
   user_id: number /* int64 */;
   name: string;
+  /**
+   * Body tags people as <@id>; Mentions names the ones you see. A tag
+   * that isn't there is someone you don't see: show it as @someone.
+   */
   body: string;
+  mentions: PersonName[];
   at: string;
   edited: boolean;
   mine: boolean;
+}
+/**
+ * PersonName is someone, by id and name.
+ */
+export interface PersonName {
+  id: number /* int64 */;
+  name: string;
+}
+/**
+ * People is GET /api/v1/people: everyone you see but yourself, by name, for
+ * mentioning in a reply. Empty when you're private (you can't reply).
+ */
+export interface People {
+  people: PersonName[];
 }
 /**
  * CommentRequest is a reply's words, up to 280 characters.
@@ -1041,18 +1060,20 @@ export interface Person {
 }
 /**
  * ActivityItem is one thing someone did that concerns you: a reaction or
- * reply on your sighting (OwnerID is you), or a reply after yours under
- * someone else's.
+ * reply on your sighting (OwnerID is you), a reply after yours under
+ * someone else's, or a reply that mentions you (only that, when it's also
+ * one of the others).
  */
 export interface ActivityItem {
-  kind: 'reaction' | 'reply' | 'thread_reply';
+  kind: 'reaction' | 'reply' | 'thread_reply' | 'mention';
   date: schedule.Date;
   owner_id: number /* int64 */;
   owner_name: string;
   by_id: number /* int64 */;
   by_name: string;
   /**
-   * Emoji is a reaction's key; Body is a reply's words.
+   * Emoji is a reaction's key; Body is a reply's words, its mentions
+   * written out as @Name (@someone for people you don't see).
    */
   emoji?: string;
   body?: string;
