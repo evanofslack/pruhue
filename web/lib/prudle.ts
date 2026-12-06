@@ -103,12 +103,14 @@ export function countText(turns: Turn[], maxPicks: number): string {
 }
 
 // shareText is a finished game for friends who may not have played: how it
-// ended and how many colors were tried, never which colors, the count, any
-// guess's marks or the points (they give the tier away).
+// ended and how many wrong colors (close too, as the score counts them). Never
+// which colors, any guess's marks or the points (they give the tier away), nor
+// colors guessed, which bounds the count.
 export function shareText(date: string, turns: Turn[], how: "won" | "lost" | "passed"): string {
     const head = { won: `Won in ${turns.length}`, lost: "Out of guesses", passed: "Peeked" }[how];
-    const tried = new Set(turns.flatMap((t) => t.picks.map((p) => p.key))).size;
-    const line = tried ? `${head} · ${tried} ${tried === 1 ? "color" : "colors"} guessed` : head;
+    const wrong = new Set(turns.flatMap((t) => t.picks.filter((p) => p.mark !== "hit").map((p) => p.key)))
+        .size;
+    const line = wrong ? `${head} · ${wrong} wrong ${wrong === 1 ? "color" : "colors"}` : head;
     return `Prudle · ${shortDate(date)}\n${line}`;
 }
 
