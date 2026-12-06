@@ -237,7 +237,7 @@ ICS UIDs. Don't rename them without a migration.
   close (same family) or off; colors found on ride along in the next guess; the count is never shown, only "more
   than"/"fewer than" each guess (`countText`), and a number once a guess was that size; 6 guesses. Every mark is a
   lamp in the color guessed (`components/Lamp.tsx`: lit, half lit, a ring), a guess a row of them best first; others'
-  rows come with their colors only once the night is open to you, and the share text is colorless ●◐○. Rules in
+  rows come with their colors only once the night is open to you, and the share text is only how it ended and the wrong colors (no marks, colors guessed or points). Rules in
   `backend/prudle` (pure; `testdata/games.json` pins them; the server grades every guess, `web/lib/prudle.ts` only
   draws the board and checks a guess before sending). Scoring (`backend/prudle/score.go`, mirrored by `score()` in
   `lib/prudle.ts`): a night is Easy/Medium/Hard (10/20/30) by its par (wrong colors guessing in a fixed order until

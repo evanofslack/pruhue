@@ -1,5 +1,6 @@
 import type { ColorKey } from "@/interfaces/schedule";
 import type { PrudleScore } from "@/interfaces/api";
+import { shortDate } from "@/lib/format";
 
 // Prudle: guess the night's exact set of colors. A guess is a whole set; it
 // wins only when it is the answer, no more and no fewer. Every color comes
@@ -43,10 +44,6 @@ export const CLOSE: ColorKey[][] = [
 
 // GRID is the swatch layout: the families in rows, the loners last.
 export const GRID: ColorKey[][] = [...CLOSE, ["black", "rainbow"]];
-
-// GLYPH is each mark as the lamps draw it: lit, half lit, a ring. Safe to
-// share: it says nothing about which colors.
-export const GLYPH: Record<Mark, string> = { hit: "●", close: "◐", miss: "○" };
 
 const MARK_ORDER: Mark[] = ["hit", "close", "miss"];
 
@@ -105,26 +102,16 @@ export function countText(turns: Turn[], maxPicks: number): string {
     return `Colors: ${lo} ${hi === lo + 1 ? "or" : "to"} ${hi}`;
 }
 
-// countMark is a turn's count in a few characters: "< 3", "> 1", "= 2".
-export function countMark(t: Turn): string {
-    return { fewer: "<", more: ">", exact: "=" }[t.count] + " " + t.size;
-}
-
-// glyphs is a turn as marks, good news first; it names no colors.
-export function glyphs(t: Turn): string {
-    return byMark(t)
-        .map((p) => GLYPH[p.mark])
-        .join("");
-}
-
-// shareText is a finished game without its colors.
+// shareText is a finished game for friends who may not have played: how it
+// ended and how many wrong colors (close too, as the score counts them). Never
+// which colors, any guess's marks or the points (they give the tier away), nor
+// colors guessed, which bounds the count.
 export function shareText(date: string, turns: Turn[], how: "won" | "lost" | "passed"): string {
-    const n = turns.length;
-    const head =
-        how === "won"
-            ? `Prudle ${date} · ${n} ${n === 1 ? "guess" : "guesses"}`
-            : `Prudle ${date} · ${how === "lost" ? "out of guesses" : "peeked"}`;
-    return [head, ...turns.map((t) => `${glyphs(t)}  ${countMark(t)}`)].join("\n");
+    const head = { won: `Won in ${turns.length}`, lost: "Out of guesses", passed: "Peeked" }[how];
+    const wrong = new Set(turns.flatMap((t) => t.picks.filter((p) => p.mark !== "hit").map((p) => p.key)))
+        .size;
+    const line = wrong ? `${head} · ${wrong} wrong ${wrong === 1 ? "color" : "colors"}` : head;
+    return `Prudle · ${shortDate(date)}\n${line}`;
 }
 
 // families with a close mark: their open colors are the ones to try
