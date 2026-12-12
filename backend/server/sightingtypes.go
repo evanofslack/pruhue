@@ -131,12 +131,6 @@ type MySightings struct {
 	Nights []LoggedNight `json:"nights"`
 }
 
-// ColorCount is how many of your nights had a color.
-type ColorCount struct {
-	Color schedule.ColorKey `json:"color"`
-	Count int               `json:"count"`
-}
-
 // MyStats is GET /api/v1/me/stats.
 type MyStats struct {
 	Seen    int     `json:"seen"`
@@ -145,8 +139,6 @@ type MyStats struct {
 	// Streak is how many nights in a row you've seen, up to tonight (or last
 	// night, if tonight isn't logged yet).
 	Streak int `json:"streak"`
-	// Favorites are the colors on the most of your nights, most first.
-	Favorites []ColorCount `json:"favorites"`
 	// LogFrom is the earliest night you can still log.
 	LogFrom schedule.Date `json:"log_from"`
 	Tonight schedule.Date `json:"tonight"`

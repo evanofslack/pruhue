@@ -114,10 +114,6 @@ func TestMyStats(t *testing.T) {
 	if st.Seen != 4 || st.Rated != 2 || st.Average != 4.25 || st.Streak != 3 || st.LogFrom != "2026-12-06" {
 		t.Errorf("stats = %+v", st)
 	}
-	// white on the unlisted night doesn't count; red, blue, gold, pink once each, alphabetical
-	if len(st.Favorites) != 3 || st.Favorites[0].Color != schedule.Blue || st.Favorites[0].Count != 1 {
-		t.Errorf("favorites = %+v", st.Favorites)
-	}
 
 	mine := decodeAs[MySightings](t, call(t, s, "GET", "/api/v1/me/sightings", "", mom).Body.Bytes())
 	if len(mine.Nights) != 4 || mine.Nights[0].Date != "2026-12-12" || mine.Nights[0].Lighting.Cause == "" ||
@@ -127,7 +123,7 @@ func TestMyStats(t *testing.T) {
 
 	_, evan := person(t, s, "Evan", false)
 	empty := decodeAs[MyStats](t, call(t, s, "GET", "/api/v1/me/stats", "", evan).Body.Bytes())
-	if empty.Seen != 0 || empty.Streak != 0 || empty.Favorites == nil {
+	if empty.Seen != 0 || empty.Streak != 0 {
 		t.Errorf("empty stats = %+v", empty)
 	}
 }

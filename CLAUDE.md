@@ -131,7 +131,8 @@ ICS UIDs. Don't rename them without a migration.
   menu), `/prudle/play?r=` (a practice round, below), `/leaderboard?year=` (December's Prudle board, members: a person's nights as small cells, `PrudleMonth.tsx`, a
   cell opens that game), `/person?id=` (someone's page: `GET /users/{id}`, a header that sums them up (initial ringed in their
   top color, nights · average · streak, top colors), then Sightings (`NightsLog.tsx` without its tiles: notes first,
-  a "With notes" switch) and in December Prudle (place and month from the leaderboard; no practice); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
+  a "With notes" switch, then every color they've seen with its count, `Colors.tsx`: counted in the browser from
+  their nights, leaving out white and Prudle-hidden nights) and in December Prudle (place and month from the leaderboard; no practice); names link there through `PersonLink`, yours is "Your page" in the menu). `/login?next=` returns to a path after signing in; `/join` signs up (the family code, or none for the public). Data via `useApi` in `web/lib/api.ts`; dates are Boston calendar strings, formatted in
   `web/lib/format.ts` at noon UTC so no time zone shifts them.
 - `just e2e` loads the scraper fixtures into a fresh db and runs `e2e/*.mjs` against :8099
   (`SHOTS=dir` for screenshots). Fixture dates: Dec 2026 is known (Dec 10 = Red, Dress for Success).

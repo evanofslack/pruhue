@@ -1000,13 +1000,6 @@ export interface MySightings {
   nights: LoggedNight[];
 }
 /**
- * ColorCount is how many of your nights had a color.
- */
-export interface ColorCount {
-  color: schedule.ColorKey;
-  count: number /* int */;
-}
-/**
  * MyStats is GET /api/v1/me/stats.
  */
 export interface MyStats {
@@ -1018,10 +1011,6 @@ export interface MyStats {
    * night, if tonight isn't logged yet).
    */
   streak: number /* int */;
-  /**
-   * Favorites are the colors on the most of your nights, most first.
-   */
-  favorites: ColorCount[];
   /**
    * LogFrom is the earliest night you can still log.
    */
