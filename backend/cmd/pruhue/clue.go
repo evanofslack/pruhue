@@ -23,9 +23,11 @@ func clueLoop(cfg config.Config, st *store.Store) *clue.Loop {
 		Now: time.Now, Pause: time.Second}
 }
 
-// clueCmd ranks every night the clue ranker hasn't, then prints how clue par
-// spreads over the Decembers kept (counts only: no night's colors), and the
-// cutoffs that split them nearest thirds. That's how prudle.ClueCutoffs is set.
+// clueCmd ranks every night the clue ranker hasn't (clue.Prompt), then prints
+// how clue par spreads over the Decembers kept (counts only: no night's
+// colors), and the clue cutoffs whose tiers, combined with lights par's
+// (prudle.Combine), split them nearest thirds. That's how
+// prudle.ClueCutoffsV2 is set.
 func clueCmd(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("clue", flag.ExitOnError)
 	only := fs.Bool("cutoffs", false, "only print the spread, rank nothing")
@@ -65,7 +67,7 @@ func printSpread(ctx context.Context, st *store.Store) error {
 	if err != nil {
 		return err
 	}
-	var clues, lights []int
+	var clues, lights, paired []int // paired: lights par of the ranked nights, by clues' index
 	models := map[string]int{}
 	unranked := 0
 	for _, year := range []string{"2024", "2025", "2026"} {
@@ -82,22 +84,62 @@ func printSpread(ctx context.Context, st *store.Store) error {
 				continue
 			}
 			lights = append(lights, prudle.Par(order, n.Colors))
-			r, ok, _ := clue.Pick(rankings[n.Date], time.Time{})
+			r, ok, _ := clue.Pick(clue.Of(rankings[n.Date], clue.Prompt), time.Time{})
 			if !ok {
 				unranked++
 				continue
 			}
 			models[r.Model]++
 			clues = append(clues, prudle.Par(r.Ranking, n.Colors))
+			paired = append(paired, lights[len(lights)-1])
 		}
 	}
 	fmt.Printf("December nights 2024–26: %d, clue ranked %d, not %d; models %v\n", len(lights), len(clues), unranked, models)
 	fmt.Println("lights par:", histogram(lights), split(lights, prudle.LightsCutoffs))
 	fmt.Println("clue par:  ", histogram(clues), "mean", mean(clues))
-	best := thirds(clues)
-	fmt.Printf("clue cutoffs now %+v: %s\n", prudle.ClueCutoffs, split(clues, prudle.ClueCutoffs))
-	fmt.Printf("nearest thirds %+v: %s\n", best, split(clues, best))
+	fmt.Printf("clue cutoffs %+v alone: %s; nearest thirds %+v\n", prudle.ClueCutoffsV2,
+		split(clues, prudle.ClueCutoffsV2), thirds(clues))
+	fmt.Printf("combined now, clue %+v: %s\n", prudle.ClueCutoffsV2, combined(clues, paired, prudle.ClueCutoffsV2))
+	best := combinedThirds(clues, paired)
+	fmt.Printf("combined nearest thirds, clue %+v: %s\n", best, combined(clues, paired, best))
 	return nil
+}
+
+// combinedTiers counts the tiers of Combine(clue tier, lights tier).
+func combinedTiers(clues, lights []int, c prudle.Cutoffs) (e, m, h int) {
+	for i, cp := range clues {
+		switch prudle.Combine(c.Tier(cp), prudle.LightsCutoffs.Tier(lights[i])) {
+		case prudle.Easy:
+			e++
+		case prudle.Medium:
+			m++
+		default:
+			h++
+		}
+	}
+	return
+}
+
+func combined(clues, lights []int, c prudle.Cutoffs) string {
+	e, m, h := combinedTiers(clues, lights, c)
+	return fmt.Sprintf("easy %d / medium %d / hard %d", e, m, h)
+}
+
+// combinedThirds are the clue cutoffs whose combined tiers are nearest a third each.
+func combinedThirds(clues, lights []int) prudle.Cutoffs {
+	best, bestDev := prudle.Cutoffs{}, math.Inf(1)
+	third := float64(len(clues)) / 3
+	for a := 0; a <= 13; a++ {
+		for b := a + 1; b <= 13; b++ {
+			c := prudle.Cutoffs{Easy: a, Medium: b}
+			e, m, h := combinedTiers(clues, lights, c)
+			dev := math.Pow(float64(e)-third, 2) + math.Pow(float64(m)-third, 2) + math.Pow(float64(h)-third, 2)
+			if dev < bestDev {
+				best, bestDev = c, dev
+			}
+		}
+	}
+	return best
 }
 
 func histogram(pars []int) string {

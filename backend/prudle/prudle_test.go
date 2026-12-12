@@ -178,3 +178,15 @@ func TestInSeason(t *testing.T) {
 		}
 	}
 }
+
+func TestCombine(t *testing.T) {
+	for _, c := range []struct{ a, b, want Tier }{
+		{Easy, Easy, Easy}, {Easy, Medium, Medium}, {Easy, Hard, Medium},
+		{Medium, Easy, Medium}, {Medium, Medium, Medium}, {Medium, Hard, Hard},
+		{Hard, Easy, Medium}, {Hard, Medium, Hard}, {Hard, Hard, Hard},
+	} {
+		if got := Combine(c.a, c.b); got != c.want {
+			t.Errorf("Combine(%s, %s) = %s, want %s", c.a, c.b, got, c.want)
+		}
+	}
+}

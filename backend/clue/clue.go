@@ -4,6 +4,11 @@
 // makes, so it prices what the cause gives away. Each night is ranked once and
 // kept in clue_rankings; a ranking counts only if it was made before anyone
 // finished the night's game, so a tier never moves after it's been seen.
+//
+// The examples never include the night's own cause (Exclude): a cause back
+// from last year would otherwise be ranked from last year's answer, which
+// players don't remember. Rankings are kept by Prompt, so nights ranked by an
+// older prompt keep their tiers.
 package clue
 
 import (
@@ -14,9 +19,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/evanofslack/pruhue/prudle"
 	"github.com/evanofslack/pruhue/schedule"
 	"github.com/evanofslack/pruhue/store"
 )
+
+// Prompt is the version of the ranker's prompt. 1 showed the night's own cause
+// among the examples, with its colors from a year before; 2 leaves it out.
+const Prompt = 2
+
+// Of are the rankings made with one prompt, in the order given.
+func Of(rs []store.ClueRanking, prompt int) []store.ClueRanking {
+	var out []store.ClueRanking
+	for _, r := range rs {
+		if r.Prompt == prompt {
+			out = append(out, r)
+		}
+	}
+	return out
+}
 
 // Night is what the ranker is told about a night: never its colors.
 type Night struct {
@@ -85,6 +106,18 @@ func Pick(rs []store.ClueRanking, firstFinish time.Time) (r store.ClueRanking, o
 		return rs[0], false, true
 	}
 	return store.ClueRanking{}, false, false
+}
+
+// Exclude are the examples less any of cause (prudle.SameCause: loose, so a
+// typo or a renamed host still matches).
+func Exclude(examples []Example, cause string) []Example {
+	var out []Example
+	for _, e := range examples {
+		if !prudle.SameCause(e.Cause, cause) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Examples are the lit nights with a cause in the 12 months before the first of

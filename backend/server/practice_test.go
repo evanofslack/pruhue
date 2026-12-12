@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/evanofslack/pruhue/clue"
 	"net/http"
 	"slices"
 	"testing"
@@ -109,11 +110,23 @@ func TestPracticeBuildWaitsForClues(t *testing.T) {
 	if cs := cards(t, s, ""); len(cs) != 0 {
 		t.Fatalf("built before any ranking: %+v", cs)
 	}
-	for _, d := range []schedule.Date{"2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-08"} {
-		if err := s.store.SaveClueRanking(t.Context(), store.ClueRanking{Date: d, Cause: "x", Model: "m", CreatedAt: time.Now()}); err != nil {
-			t.Fatal(err)
+	rank := func(prompt int) {
+		for _, d := range []schedule.Date{"2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-08"} {
+			if err := s.store.SaveClueRanking(t.Context(), store.ClueRanking{Date: d, Cause: "x", Prompt: prompt,
+				Model: "m", CreatedAt: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	// an old prompt's rankings don't count: the round waits for the current one's
+	rank(1)
+	if err := s.BuildPractice(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if cs := cards(t, s, ""); len(cs) != 0 {
+		t.Fatalf("built on prompt 1 rankings: %+v", cs)
+	}
+	rank(clue.Prompt)
 	if err := s.BuildPractice(t.Context()); err != nil {
 		t.Fatal(err)
 	}

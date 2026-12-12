@@ -64,7 +64,7 @@ func ToRank(nights []schedule.Lighting, rankings map[schedule.Date][]store.ClueR
 		if !Playable(l) {
 			continue
 		}
-		rs := rankings[l.Date]
+		rs := Of(rankings[l.Date], Prompt)
 		switch {
 		case len(rs) == 0:
 		case l.Date >= tonight && !slices.ContainsFunc(rs, func(r store.ClueRanking) bool { return r.Cause == l.Cause }):
@@ -102,7 +102,7 @@ func (l *Loop) Pass(ctx context.Context) (Result, error) {
 			case <-time.After(l.Pause):
 			}
 		}
-		ranked, err := l.rank(ctx, n, Examples(nights, n.Date))
+		ranked, err := l.rank(ctx, n, Exclude(Examples(nights, n.Date), n.Cause))
 		if err != nil {
 			return res, err
 		}
@@ -140,7 +140,7 @@ func (l *Loop) rank(ctx context.Context, n schedule.Lighting, examples []Example
 		metrics.ClueRankings.WithLabelValues("ranked").Inc()
 	}
 	return ranking != nil, l.Store.SaveClueRanking(ctx, store.ClueRanking{
-		Date: n.Date, Cause: n.Cause, Ranking: ranking, Model: model, CreatedAt: l.Now()})
+		Date: n.Date, Cause: n.Cause, Prompt: Prompt, Ranking: ranking, Model: model, CreatedAt: l.Now()})
 }
 
 // Run makes a pass now and another each time kick fires, until ctx ends.

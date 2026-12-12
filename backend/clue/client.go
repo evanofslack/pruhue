@@ -39,11 +39,11 @@ calendar. Players see only a night's date and cause, and guess its colors.
 
 Rank all of the palette's colors from most to least likely to be among the night's colors. Judge from the cause:
 the organization's own colors, an awareness ribbon, a flag, a team, a holiday or the season, and from how the tower
-has lit causes before (below). A cause the tower has lit before usually gets the same colors again. Put every
-palette key in the ranking exactly once.`
+has lit other causes before (below; the night's own cause is never among them). Put every palette key in the
+ranking exactly once.`
 
 // system is the prompt's fixed part: the instructions, the palette and the
-// examples, the same for every night of a month so a provider can cache it.
+// examples: a month's, less the night's own cause (Exclude).
 func system(examples []Example) string {
 	var b strings.Builder
 	b.WriteString(instructions)
