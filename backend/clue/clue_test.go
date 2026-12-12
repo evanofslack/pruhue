@@ -80,6 +80,32 @@ func TestExamples(t *testing.T) {
 	}
 }
 
+func TestExclude(t *testing.T) {
+	examples := []Example{
+		{Cause: "Gillian Reny Stepping Strong Center for Trauma Innovation"},
+		{Cause: "Read to a Child Inc"},
+		{Cause: "Boston Children's Hospital"},
+	}
+	var got []string
+	for _, e := range Exclude(examples, "Gillian Remy Stepping Strong Center for Trauma Innovation") {
+		got = append(got, e.Cause)
+	}
+	if !slices.Equal(got, []string{"Read to a Child Inc", "Boston Children's Hospital"}) {
+		t.Errorf("excluded = %v", got)
+	}
+}
+
+func TestOf(t *testing.T) {
+	rs := []store.ClueRanking{{Cause: "a", Prompt: 2}, {Cause: "b", Prompt: 1}, {Cause: "c", Prompt: 2}}
+	var got []string
+	for _, r := range Of(rs, 2) {
+		got = append(got, r.Cause)
+	}
+	if !slices.Equal(got, []string{"a", "c"}) {
+		t.Errorf("Of = %v", got)
+	}
+}
+
 func TestToRank(t *testing.T) {
 	nights := []schedule.Lighting{
 		lit("2026-01-05", "old"),
@@ -95,10 +121,11 @@ func TestToRank(t *testing.T) {
 	nights[5].Date = "2026-02-01"
 	slices.SortFunc(nights, func(a, b schedule.Lighting) int { return strings.Compare(string(a.Date), string(b.Date)) })
 	rankings := map[schedule.Date][]store.ClueRanking{
-		"2026-04-01": {{Cause: "past, ranked"}},
-		"2026-05-01": {{Cause: "old cause"}},
-		"2026-12-01": {{Cause: "old cause"}},
-		"2026-12-02": {{Cause: "ahead, ranked"}},
+		"2026-03-01": {{Cause: "past", Prompt: 1}}, // an old prompt's ranking: ranked again
+		"2026-04-01": {{Cause: "past, ranked", Prompt: Prompt}},
+		"2026-05-01": {{Cause: "old cause", Prompt: Prompt}},
+		"2026-12-01": {{Cause: "old cause", Prompt: Prompt}},
+		"2026-12-02": {{Cause: "ahead, ranked", Prompt: Prompt}, {Cause: "ahead, ranked", Prompt: 1}},
 	}
 	var got []string
 	for _, l := range ToRank(nights, rankings, "2026-12-01") {

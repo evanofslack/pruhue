@@ -32,6 +32,7 @@ import { Crown } from "@/components/Tower";
 import { CauseLink } from "@/components/CauseLink";
 import { Shell } from "@/components/Shell";
 import { Swatches } from "@/components/Swatches";
+import { type Tier, TIER_WORD } from "@/lib/prudle";
 
 // /admin: the people, their ideas, corrections to the schedule, Prudle's
 // difficulty, the scraper, and frames.
@@ -492,6 +493,7 @@ const TIERS = [
 // closed until opened: the admin plays too, and a tier hints at the colors.
 function PrudleDifficulty() {
     const [open, setOpen] = useState(false);
+    const palette = usePalette();
     const { data, reload } = useApi<AdminPrudle>(open ? "/admin/prudle" : null);
     const [error, setError] = useState<string>();
     const set = async (date: string, tier: string) => {
@@ -517,10 +519,12 @@ function PrudleDifficulty() {
             {open && (
                 <>
                     <p className="text-muted">
-                        A night plays at its clue par&apos;s tier (0 Easy, 1–4 Medium, 5+ Hard), from a
-                        ranking of the colors by the cause made before anyone finished it; without one, at
-                        lights par&apos;s (0–2 Easy, 3–5 Medium, 6+ Hard). Set one for a giveaway or a
-                        mispriced night.
+                        Par is the wrong colors guessing down a list. Lights par&apos;s list is the colors by
+                        how often they&apos;ve lit (0–2 Easy, 3–5 Medium, 6+ Hard); clue par&apos;s is a
+                        ranking of the colors by the cause, never shown the night&apos;s own cause from past
+                        years, made before anyone finished it. A night plays between the two tiers, the harder
+                        when they&apos;re one apart; without a ranking, at lights par. Nights before Dec 13,
+                        2026 played at clue par alone. Set one for a giveaway or a mispriced night.
                     </p>
                     {error && <span className="text-danger">{error}</span>}
                     {!data ? (
@@ -528,12 +532,13 @@ function PrudleDifficulty() {
                     ) : data.nights.length === 0 ? (
                         <p className="text-muted">No Prudle nights listed for December {data.year} yet.</p>
                     ) : (
-                        <Table.ScrollContainer minWidth={720}>
+                        <Table.ScrollContainer minWidth={900}>
                             <Table striped className="rounded-xl bg-panel">
                                 <Table.Thead>
                                     <Table.Tr>
                                         <Table.Th>Night</Table.Th>
                                         <Table.Th>For</Table.Th>
+                                        <Table.Th>Colors</Table.Th>
                                         <Table.Th>Lights par</Table.Th>
                                         <Table.Th>Clue par</Table.Th>
                                         <Table.Th>Ranking</Table.Th>
@@ -546,10 +551,32 @@ function PrudleDifficulty() {
                                             <Table.Td className="whitespace-nowrap">
                                                 {shortDate(n.date)}
                                             </Table.Td>
-                                            <Table.Td>{n.cause}</Table.Td>
-                                            <Table.Td>{n.lights_par}</Table.Td>
                                             <Table.Td>
-                                                {n.clue_par ?? (
+                                                <CauseLink cause={n.cause} url={n.cause_url} size={14} />
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <span className="flex flex-col gap-1">
+                                                    <Swatches colors={n.colors} />
+                                                    <span className="text-sm">
+                                                        {colorNames(n.colors, palette)}
+                                                    </span>
+                                                </span>
+                                            </Table.Td>
+                                            <Table.Td className="whitespace-nowrap">
+                                                {n.lights_par}{" "}
+                                                <span className="text-muted">
+                                                    {TIER_WORD[n.lights_tier as Tier]}
+                                                </span>
+                                            </Table.Td>
+                                            <Table.Td className="whitespace-nowrap">
+                                                {n.clue_par != null ? (
+                                                    <>
+                                                        {n.clue_par}{" "}
+                                                        <span className="text-muted">
+                                                            {n.clue_tier && TIER_WORD[n.clue_tier as Tier]}
+                                                        </span>
+                                                    </>
+                                                ) : (
                                                     <span className="text-muted">
                                                         {n.failed ? "failed" : n.late ? "too late" : "—"}
                                                     </span>

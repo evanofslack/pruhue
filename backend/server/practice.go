@@ -40,8 +40,8 @@ func (s *Server) mountPractice(r chi.Router) {
 
 // BuildPractice adds the rounds the past nights make now: the pool's nights
 // no round has, five at a time in date order. With a clue ranker it waits for
-// a night's ranking (the backfill goes newest first), so a tier is set from
-// clue par and never from lights par a few minutes before. serve runs it at
+// a night's prompt 2 ranking (the backfill goes newest first), so a tier is set
+// by the combined rule and never from lights par a few minutes before. serve runs it at
 // startup and after each scrape and clue pass.
 func (s *Server) BuildPractice(ctx context.Context) error {
 	s.practiceMu.Lock()
@@ -69,7 +69,7 @@ func (s *Server) BuildPractice(ctx context.Context) error {
 			return err
 		}
 		for i, l := range pool {
-			if !used[l.Date] && clue.Playable(l) && len(ranked[l.Date]) == 0 {
+			if !used[l.Date] && clue.Playable(l) && len(clue.Of(ranked[l.Date], clue.Prompt)) == 0 {
 				pool = pool[:i]
 				break
 			}
@@ -80,7 +80,7 @@ func (s *Server) BuildPractice(ctx context.Context) error {
 		var ns []store.PracticeNight
 		for _, l := range ls {
 			answer := slices.Compact(slices.Clone(l.Colors))
-			d, err := s.prudleDifficulty(ctx, l.Date, answer)
+			d, err := s.practiceDifficulty(ctx, l.Date, answer)
 			if err != nil {
 				return err
 			}

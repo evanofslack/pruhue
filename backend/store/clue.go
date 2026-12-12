@@ -11,15 +11,17 @@ import (
 
 // ClueRanking is the clue ranker's order of the palette for a night, most
 // likely first (backend/clue). A nil Ranking is a night the model failed.
+// Prompt is the version of the prompt it was ranked with (clue.Prompt).
 type ClueRanking struct {
 	Date      schedule.Date
 	Cause     string
+	Prompt    int
 	Ranking   []schedule.ColorKey
 	Model     string
 	CreatedAt time.Time
 }
 
-// SaveClueRanking keeps a night's ranking for its cause.
+// SaveClueRanking keeps a night's ranking for its cause and prompt.
 func (s *Store) SaveClueRanking(ctx context.Context, r ClueRanking) error {
 	var ranking sql.NullString
 	if r.Ranking != nil {
@@ -29,18 +31,18 @@ func (s *Store) SaveClueRanking(ctx context.Context, r ClueRanking) error {
 		}
 		ranking = sql.NullString{String: string(b), Valid: true}
 	}
-	_, err := s.DB.ExecContext(ctx, `insert into clue_rankings (date, cause, ranking, model, created_at)
-		values (?, ?, ?, ?, ?)
-		on conflict (date, cause) do update set ranking = excluded.ranking, model = excluded.model,
+	_, err := s.DB.ExecContext(ctx, `insert into clue_rankings (date, cause, prompt, ranking, model, created_at)
+		values (?, ?, ?, ?, ?, ?)
+		on conflict (date, cause, prompt) do update set ranking = excluded.ranking, model = excluded.model,
 			created_at = excluded.created_at`,
-		r.Date, r.Cause, ranking, r.Model, fmtTime(r.CreatedAt))
+		r.Date, r.Cause, r.Prompt, ranking, r.Model, fmtTime(r.CreatedAt))
 	return err
 }
 
-// ClueRankings are the rankings of nights between from and to, by date, newest
-// first.
+// ClueRankings are the rankings of nights between from and to, every prompt,
+// by date, newest first.
 func (s *Store) ClueRankings(ctx context.Context, from, to schedule.Date) (map[schedule.Date][]ClueRanking, error) {
-	rows, err := s.DB.QueryContext(ctx, `select date, cause, ranking, model, created_at from clue_rankings
+	rows, err := s.DB.QueryContext(ctx, `select date, cause, prompt, ranking, model, created_at from clue_rankings
 		where date between ? and ? order by date, created_at desc`, from, to)
 	if err != nil {
 		return nil, err
@@ -51,7 +53,7 @@ func (s *Store) ClueRankings(ctx context.Context, from, to schedule.Date) (map[s
 		var r ClueRanking
 		var ranking sql.NullString
 		var created string
-		if err := rows.Scan(&r.Date, &r.Cause, &ranking, &r.Model, &created); err != nil {
+		if err := rows.Scan(&r.Date, &r.Cause, &r.Prompt, &ranking, &r.Model, &created); err != nil {
 			return nil, err
 		}
 		if ranking.Valid {

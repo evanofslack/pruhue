@@ -88,6 +88,26 @@ var LightsCutoffs = Cutoffs{Easy: 2, Medium: 5}
 // just clue-cutoffs). Another model would need them set again.
 var ClueCutoffs = Cutoffs{Easy: 0, Medium: 4}
 
+// ClueCutoffsV2 are clue par's for prompt 2 (clue.Prompt: the night's own
+// cause left out of the examples): 0–3, 4, 5+. They make Combine's tiers
+// nearest thirds over 2024–26's 93 December nights (25, 35 and 33; clue alone
+// 54, 7 and 32), ranked by google/gemini-3.5-flash-lite with just clue-cutoffs.
+// Another model would need them set again.
+var ClueCutoffsV2 = Cutoffs{Easy: 3, Medium: 4}
+
+// TierRuleFrom is the first night of the combined rule: from it a night's tier
+// is Combine of its clue (prompt 2) and lights tiers; before it, its clue tier
+// (prompt 1) alone. It was the first December night nobody had finished when
+// the rule shipped, so no tier anyone saw moved.
+const TierRuleFrom schedule.Date = "2026-12-13"
+
+// Combine is the tier between two, rounding to the harder: one apart is the
+// harder, Easy and Hard are Medium.
+func Combine(a, b Tier) Tier {
+	i, j := slices.Index(Tiers, a), slices.Index(Tiers, b)
+	return Tiers[(max(i, 0)+max(j, 0)+1)/2]
+}
+
 // Tier is a par's tier.
 func (c Cutoffs) Tier(par int) Tier {
 	switch {

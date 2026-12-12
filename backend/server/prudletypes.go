@@ -134,18 +134,24 @@ type PrudleNight struct {
 // AdminPrudleNight is a December night's difficulty: its lights par, the tier
 // it plays at, and where that comes from: "override" or "lights".
 type AdminPrudleNight struct {
-	Date      schedule.Date `json:"date"`
-	Cause     string        `json:"cause"`
-	LightsPar int           `json:"lights_par"`
+	Date     schedule.Date       `json:"date"`
+	Cause    string              `json:"cause"`
+	CauseURL string              `json:"cause_url,omitempty"`
+	Colors   []schedule.ColorKey `json:"colors"` // the answer
+	// LightsTier and ClueTier are each par's own tier; Tier is what the night
+	// plays at (prudle.TierRuleFrom says how they make it).
+	LightsPar  int    `json:"lights_par"`
+	LightsTier string `json:"lights_tier"`
 	// CluePar is from a clue ranking made before anyone finished the night;
 	// Ranking and Model are the ranking shown (backend/clue).
 	CluePar  *int                `json:"clue_par,omitempty"`
+	ClueTier string              `json:"clue_tier,omitempty"`
 	Ranking  []schedule.ColorKey `json:"ranking,omitempty"`
 	Model    string              `json:"model,omitempty"`
 	Late     bool                `json:"late,omitempty"`   // ranked only after the night's first game ended
 	Failed   bool                `json:"failed,omitempty"` // the ranker gave up on it
 	Tier     string              `json:"tier"`
-	Source   string              `json:"source"`             // "override", "clue" or "lights"
+	Source   string              `json:"source"`             // "override", "combined", "clue" or "lights"
 	Override string              `json:"override,omitempty"` // the admin's tier, if set
 	Auto     string              `json:"auto"`               // the tier without it
 }

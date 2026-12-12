@@ -16,7 +16,9 @@ import (
 )
 
 // Prudle's difficulty and scores. Each night plays at a tier: the admin's
-// call, else its clue par's (backend/clue), else its lights par's (backend/prudle). Par is worked out when scoring, from
+// call, else from its clue par (backend/clue) and lights par (backend/prudle).
+// From prudle.TierRuleFrom the two tiers combine (prompt 2's clue par); before
+// it the clue tier (prompt 1) beats lights. Par is worked out when scoring, from
 // the answer the game kept at its first guess, so a later correction of the
 // night's colors moves nobody's points. Tiers and points show only once your
 // game is over; the admin sees them all.
@@ -49,16 +51,18 @@ func (s *Server) lightsOrder(ctx context.Context, d schedule.Date) ([]schedule.C
 
 // difficulty is a night's tier and where it comes from.
 type difficulty struct {
-	Tier      prudle.Tier
-	Source    string // "override", "clue" or "lights"
-	LightsPar int
-	CluePar   *int // with a ranking made before the night's first game ended
-	Ranking   []schedule.ColorKey
-	Model     string
-	Late      bool // ranked only after someone had seen the night's tier
-	Failed    bool // the ranker gave up on the night
-	Override  prudle.Tier
-	Auto      prudle.Tier // the tier without the override
+	Tier       prudle.Tier
+	Source     string // "override", "combined", "clue" or "lights"
+	LightsPar  int
+	LightsTier prudle.Tier
+	CluePar    *int // with a ranking made before the night's first game ended
+	ClueTier   prudle.Tier
+	Ranking    []schedule.ColorKey
+	Model      string
+	Late       bool // ranked only after someone had seen the night's tier
+	Failed     bool // the ranker gave up on the night
+	Override   prudle.Tier
+	Auto       prudle.Tier // the tier without the override
 }
 
 // pars is what a span of nights' tiers are worked out from: the season's
@@ -86,17 +90,35 @@ func (s *Server) parsFor(ctx context.Context, from, to schedule.Date) (p pars, e
 	return p, err
 }
 
-// of is a night's difficulty on an answer: the admin's tier, else clue par's
-// when the night was ranked before anyone finished it, else lights par's.
+// of is a night's difficulty on an answer: the admin's tier, else its rule's
+// (prudle.TierRuleFrom) from a clue ranking made before anyone finished it,
+// else lights par's.
 func (p pars) of(d schedule.Date, answer []schedule.ColorKey) difficulty {
+	return p.tier(d, answer, d >= prudle.TierRuleFrom, p.finished[d])
+}
+
+// tier is a night's difficulty by the combined rule or the old one, from a
+// ranking made before finished (zero: any).
+func (p pars) tier(d schedule.Date, answer []schedule.ColorKey, combined bool, finished time.Time) difficulty {
 	par := prudle.Par(p.order, answer)
-	out := difficulty{Tier: prudle.LightsCutoffs.Tier(par), Source: "lights", LightsPar: par}
-	r, ok, late := clue.Pick(p.rankings[d], p.finished[d])
+	lights := prudle.LightsCutoffs.Tier(par)
+	out := difficulty{Tier: lights, Source: "lights", LightsPar: par, LightsTier: lights}
+	prompt, cutoffs := 1, prudle.ClueCutoffs
+	if combined {
+		prompt, cutoffs = clue.Prompt, prudle.ClueCutoffsV2
+	}
+	rs := clue.Of(p.rankings[d], prompt)
+	r, ok, late := clue.Pick(rs, finished)
 	out.Ranking, out.Model, out.Late = r.Ranking, r.Model, late
-	out.Failed = len(p.rankings[d]) > 0 && !ok && !late
+	out.Failed = len(rs) > 0 && !ok && !late
 	if ok {
 		cp := prudle.Par(r.Ranking, answer)
-		out.CluePar, out.Tier, out.Source = &cp, prudle.ClueCutoffs.Tier(cp), "clue"
+		out.CluePar, out.ClueTier = &cp, cutoffs.Tier(cp)
+		if combined {
+			out.Tier, out.Source = prudle.Combine(out.ClueTier, lights), "combined"
+		} else {
+			out.Tier, out.Source = out.ClueTier, "clue"
+		}
 	}
 	out.Auto = out.Tier
 	if t := prudle.Tier(p.overrides[d]); t.Valid() {
@@ -112,6 +134,17 @@ func (s *Server) prudleDifficulty(ctx context.Context, d schedule.Date, answer [
 		return difficulty{}, err
 	}
 	return p.of(d, answer), nil
+}
+
+// practiceDifficulty is a past night's tier for a practice round: always the
+// combined rule, from any prompt 2 ranking. The round keeps the tier it's
+// dealt, so neither the night's old December game nor a later rule moves it.
+func (s *Server) practiceDifficulty(ctx context.Context, d schedule.Date, answer []schedule.ColorKey) (difficulty, error) {
+	p, err := s.parsFor(ctx, d, d)
+	if err != nil {
+		return difficulty{}, err
+	}
+	return p.tier(d, answer, true, time.Time{}), nil
 }
 
 func scoreOf(p prudle.Points) *PrudleScore {
@@ -146,8 +179,9 @@ func (s *Server) getAdminPrudle(w http.ResponseWriter, r *http.Request) {
 			continue // no Prudle that night
 		}
 		d := p.of(l.Date, l.Colors)
-		out.Nights = append(out.Nights, AdminPrudleNight{Date: l.Date, Cause: l.Cause, LightsPar: d.LightsPar,
-			CluePar: d.CluePar, Ranking: d.Ranking, Model: d.Model, Late: d.Late, Failed: d.Failed,
+		out.Nights = append(out.Nights, AdminPrudleNight{Date: l.Date, Cause: l.Cause, CauseURL: l.CauseURL,
+			Colors: l.Colors, LightsPar: d.LightsPar, LightsTier: string(d.LightsTier), CluePar: d.CluePar,
+			ClueTier: string(d.ClueTier), Ranking: d.Ranking, Model: d.Model, Late: d.Late, Failed: d.Failed,
 			Tier: string(d.Tier), Source: d.Source, Override: string(d.Override), Auto: string(d.Auto)})
 	}
 	w.Header().Set("Cache-Control", "no-store")
