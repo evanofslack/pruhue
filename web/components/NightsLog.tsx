@@ -3,27 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button, Rating, SegmentedControl } from "@mantine/core";
-import type { ColorCount, LoggedNight, MyStats } from "@/interfaces/api";
+import type { LoggedNight, MyStats } from "@/interfaces/api";
 import { colorNames, longDate, shortDate, weekdayAbbr } from "@/lib/format";
 import { bandsOf, usePalette } from "@/lib/palette";
 import { HIDDEN, HIDDEN_NAME, usePrudle } from "@/lib/blackout";
 import { Crown } from "./Tower";
 import { CauseLink } from "./CauseLink";
 import { Reactions } from "./Reactions";
+import { Colors, colorsOf, useColorCounts } from "./Colors";
 
 const RECENT = 5;
 const MORE = 10;
 
-// useFavorites is someone's top colors, or none while a night they logged is
-// Prudle-hidden (it would show in their colors).
-export function useFavorites(stats: MyStats, nights: LoggedNight[]): ColorCount[] {
-    const { hidden } = usePrudle();
-    return nights.some((n) => hidden(n.date)) ? [] : stats.favorites;
-}
-
 // NightsLog is someone's logged nights: the stat tiles (unless the page says
 // them another way), then the newest few nights, each opening its night, with
-// its note first, and "Show 10 more" a page at a time. When some nights have notes and some don't,
+// its note first, and "Show 10 more" a page at a time, then every color they've seen. When some nights have notes and some don't,
 // a switch shows only the noted ones (the first view on someone else's page).
 // Yours on the home page, anyone's on /person.
 export function NightsLog({
@@ -46,7 +40,7 @@ export function NightsLog({
     const list = filter && notes ? nights.filter((n) => n.note) : nights;
     const shown = list.slice(0, count);
     const left = list.length - shown.length;
-    const favorites = useFavorites(st, nights);
+    const colors = useColorCounts(nights);
     // nothing logged yet: just the invitation, not a row of zeros
     if (nights.length === 0) {
         return (
@@ -69,21 +63,10 @@ export function NightsLog({
                     <Tile label="Nights seen" value={String(st.seen)} />
                     <Tile label="Streak" value={String(st.streak)} />
                     <Tile label="Average" value={st.rated ? `★ ${st.average.toFixed(1)}` : "–"} />
-                    <div className="flex flex-col gap-1 rounded-xl bg-panel p-4">
-                        <dt className="text-sm text-muted">{own ? "Your colors" : "Top colors"}</dt>
-                        <dd className="flex gap-1.5 pt-1">
-                            {favorites.length
-                                ? favorites.map((f) => (
-                                      <span
-                                          key={f.color}
-                                          title={`${colorNames([f.color], palette)}: ${f.count}`}
-                                      >
-                                          <Crown bands={bandsOf([f.color], palette)} className="h-7 w-7" />
-                                      </span>
-                                  ))
-                                : "–"}
-                        </dd>
-                    </div>
+                    <Tile
+                        label="Colors"
+                        value={colors.counts.length ? colorsOf(colors.counts.length, colors.total) : "–"}
+                    />
                 </dl>
             )}
             {filter && (
@@ -167,6 +150,7 @@ export function NightsLog({
                     )}
                 </div>
             )}
+            <Colors nights={nights} own={own} />
         </>
     );
 }

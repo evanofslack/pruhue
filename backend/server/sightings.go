@@ -1,7 +1,6 @@
 package server
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -286,20 +285,14 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 
 // statsOf sums up logged nights (newest first).
 func statsOf(nights []LoggedNight, tonight schedule.Date) MyStats {
-	st := MyStats{Seen: len(nights), Favorites: []ColorCount{}, LogFrom: tonight.AddDays(-LogWindow), Tonight: tonight}
+	st := MyStats{Seen: len(nights), LogFrom: tonight.AddDays(-LogWindow), Tonight: tonight}
 	sum := 0.0
-	counts := map[schedule.ColorKey]int{}
 	seen := map[schedule.Date]bool{}
 	for _, n := range nights {
 		seen[n.Date] = true
 		if n.Rating > 0 {
 			st.Rated++
 			sum += n.Rating
-		}
-		if n.Lighting.Scheduled {
-			for _, c := range n.Lighting.Colors {
-				counts[c]++
-			}
 		}
 	}
 	if st.Rated > 0 {
@@ -311,15 +304,6 @@ func statsOf(nights []LoggedNight, tonight schedule.Date) MyStats {
 	}
 	for ; seen[d]; d = d.AddDays(-1) {
 		st.Streak++
-	}
-	for c, n := range counts {
-		st.Favorites = append(st.Favorites, ColorCount{Color: c, Count: n})
-	}
-	slices.SortFunc(st.Favorites, func(a, b ColorCount) int {
-		return cmp.Or(b.Count-a.Count, strings.Compare(string(a.Color), string(b.Color)))
-	})
-	if len(st.Favorites) > 3 {
-		st.Favorites = st.Favorites[:3]
 	}
 	return st
 }

@@ -11,7 +11,8 @@ import { colorNames, monthTitle } from "@/lib/format";
 import { bandsOf, soft, usePalette } from "@/lib/palette";
 import { inSeason } from "@/lib/blackout";
 import { ordinal } from "@/lib/prudle";
-import { NightsLog, Tile, useFavorites } from "@/components/NightsLog";
+import { NightsLog, Tile } from "@/components/NightsLog";
+import { useColorCounts } from "@/components/Colors";
 import { Crown } from "@/components/Tower";
 import { ErrorNote, Shell } from "@/components/Shell";
 import { PrudleMonth, useNightSheet } from "@/components/PrudleMonth";
@@ -19,7 +20,8 @@ import { useLeaderboard } from "@/components/Standings";
 
 // /person?id= is someone's page, members only: a header that sums them up
 // (initial, nights, average, streak, top colors), their sightings (notes
-// first), and in December their Prudle (place and month).
+// first) and every color they've seen, and in December their Prudle (place and
+// month).
 function PersonPage() {
     const { me } = useAuth();
     const id = useSearchParams().get("id") ?? "";
@@ -62,7 +64,7 @@ function PersonPage() {
 function Header({ person }: { person: Person }) {
     const palette = usePalette();
     const st = person.stats;
-    const favorites = useFavorites(st, person.nights);
+    const favorites = useColorCounts(person.nights).counts.slice(0, 3);
     const ring = favorites.length ? bandsOf([favorites[0].color], palette)[0] : undefined;
     const name = person.mine ? "You" : person.name;
     const summary = [
@@ -87,7 +89,7 @@ function Header({ person }: { person: Person }) {
                     <p className="flex items-center gap-1.5 pt-1">
                         <span className="sr-only">Top colors:</span>
                         {favorites.map((f) => (
-                            <span key={f.color} title={`${colorNames([f.color], palette)}: ${f.count}`}>
+                            <span key={f.color}>
                                 <Crown bands={bandsOf([f.color], palette)} className="h-8 w-8" />
                                 <span className="sr-only">{colorNames([f.color], palette)}</span>
                             </span>
