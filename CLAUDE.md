@@ -112,7 +112,7 @@ ICS UIDs. Don't rename them without a migration.
   halftone only in the sky and the crown's glow, and paper grain (`feTurbulence`) over it all.
   Lit windows are solid inks. Its windows follow the night (`lib/windows.ts`, fixed per date: tenants of a few
   floors empty out in patches, lights left on till 11, a crew sweeping a floor, rooms in homes, the
-  observatory; weekends and holidays nearly dark; three dim levels, it's smoked glass); `live` follows the clock, other nights show 9pm. The frame draws its own date-seeded 9 p.m. window snapshot. The red beacons blink
+  observatory; weekends and holidays nearly dark; three dim levels, it's smoked glass); `live` follows the clock, other nights show 9pm. `Tower`'s `sign` spells a number or short word in the shaft instead (`signWindows`, a 3×5 font 10 floors tall, floor by floor from the top, in its own svg layer; web only, for Wrapped). The frame draws its own date-seeded 9 p.m. window snapshot. The red beacons blink
   in their own svg layer (`.beacon`), so blinking never repaints the scene.
 - Web pages: `/` is the whole site on one page, in sections: tonight, `#week`, `#nights` (signed in only,
   `MyNights.tsx`) and `#calendar` (`Month.tsx`, month in `?m=`, changed with `router.replace`, no scroll; your
