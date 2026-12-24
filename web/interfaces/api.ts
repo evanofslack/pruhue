@@ -258,11 +258,11 @@ export interface DeviceSettings {
    */
   default_view: string;
   /**
-   * Theme is light (paper), auto (paper from sunrise to lights-on), or dark.
+   * Theme is light (paper), auto (paper from sunrise to lights-on, the default), or dark.
    */
   theme: string;
   /**
-   * Words under the building: none, color (date and colors), or cause.
+   * Words under the building: none (the default), color (date and colors), or cause.
    */
   words: string;
 }
@@ -416,6 +416,11 @@ export interface AdminDevice extends DeviceInfo {
   owner_id: number /* int64 */;
   claim_code?: string;
   created_at: string;
+  /**
+   * Hidden keeps it out of its owner's settings until an admin lets them
+   * see it; it still shows their nights.
+   */
+  hidden: boolean;
 }
 /**
  * ClaimStatus is GET /api/v1/devices/claim/{code}: whether a frame is waiting
@@ -438,6 +443,12 @@ export interface PrepareFrame {
  */
 export interface AssignFrame {
   user_id: number /* int64 */;
+}
+/**
+ * FrameHidden is PUT /api/v1/admin/devices/{id}/hidden.
+ */
+export interface FrameHidden {
+  hidden: boolean;
 }
 /**
  * FrameAP is a frame's own setup hotspot.

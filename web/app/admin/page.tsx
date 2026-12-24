@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Badge, Button, MultiSelect, Select, Skeleton, Table, TextInput } from "@mantine/core";
+import { Badge, Button, MultiSelect, Select, Skeleton, Switch, Table, TextInput } from "@mantine/core";
 import { IconCheck, IconRefresh, IconTrash } from "@tabler/icons-react";
 import type {
     AdminDevice,
@@ -14,6 +14,7 @@ import type {
     FeedbackDone,
     FeedbackInfo,
     FrameConfig,
+    FrameHidden,
     GroupInfo,
     GroupRequest,
     OverrideBody,
@@ -711,6 +712,17 @@ function Frames() {
         }
         reload();
     };
+    // hide keeps a frame out of its owner's settings until you let them see
+    // it; it still shows their nights.
+    const hide = async (id: number, hidden: boolean) => {
+        setError(undefined);
+        try {
+            await api(`/admin/devices/${id}/hidden`, { method: "PUT", body: json<FrameHidden>({ hidden }) });
+        } catch (e) {
+            setError((e as Error).message);
+        }
+        reload();
+    };
     // prepare makes a frame's identity and hands it over as a file: the
     // token is only ever shown this once.
     const prepare = async () => {
@@ -739,8 +751,9 @@ function Frames() {
             <h2 className="text-xl font-bold">Frames</h2>
             <p className="text-muted">
                 Every frame that has registered, including emulators. Give a frame to someone and it shows
-                their nights at its next check-in; a frame with no one waits for whoever scans its code.
-                Removing one makes it register again.
+                their nights at its next check-in; a frame with no one waits for whoever scans its code. Hide
+                a frame from its owner to keep it out of their settings until you&apos;re ready. Removing one
+                makes it register again.
             </p>
             <div className="flex flex-col gap-3 rounded-xl bg-panel p-4">
                 <div className="flex flex-wrap items-center gap-4">
@@ -814,6 +827,15 @@ function Frames() {
                                             size="sm"
                                             className="w-52"
                                         />
+                                        {d.owner_id > 0 && (
+                                            <Switch
+                                                label="Hide from owner"
+                                                checked={d.hidden}
+                                                onChange={(e) => hide(d.id, e.currentTarget.checked)}
+                                                size="sm"
+                                                className="mt-2"
+                                            />
+                                        )}
                                     </Table.Td>
                                     <Table.Td>
                                         {d.last_checkin_at ? fmtTime(d.last_checkin_at) : "never"}

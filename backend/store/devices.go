@@ -29,6 +29,8 @@ type Device struct {
 	// APSSID and APPassword are the frame's own setup hotspot.
 	APSSID     string
 	APPassword string
+	// Hidden keeps the frame out of its owner's settings, an admin's choice.
+	Hidden bool
 }
 
 // Claimed is whether someone has claimed the frame.
@@ -109,14 +111,14 @@ func (s *Store) CreateDevice(ctx context.Context, firmware, apSSID, apPassword s
 
 const deviceCols = `d.id, coalesce(d.user_id, 0), coalesce(u.name, ''), d.name, coalesce(d.claim_code, ''), d.settings,
 	d.created_at, coalesce(d.claimed_at, ''), coalesce(d.last_checkin_at, ''), d.battery_mv, d.power, d.fw_version,
-	d.ap_ssid, d.ap_password
+	d.ap_ssid, d.ap_password, d.hidden
 	from devices d left join users u on u.id = d.user_id`
 
 func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 	var d Device
 	var settings, created, claimed, checkin string
 	err := row.Scan(&d.ID, &d.UserID, &d.Owner, &d.Name, &d.ClaimCode, &settings, &created, &claimed, &checkin,
-		&d.BatteryMV, &d.Power, &d.Firmware, &d.APSSID, &d.APPassword)
+		&d.BatteryMV, &d.Power, &d.Firmware, &d.APSSID, &d.APPassword, &d.Hidden)
 	if errors.Is(err, sql.ErrNoRows) {
 		return d, ErrNotFound
 	}
@@ -204,6 +206,19 @@ func (s *Store) AssignDevice(ctx context.Context, id, userID int64, now time.Tim
 	return s.DeviceByID(ctx, id)
 }
 
+// SetDeviceHidden keeps a frame out of its owner's settings, or lets them
+// see it.
+func (s *Store) SetDeviceHidden(ctx context.Context, id int64, hidden bool) error {
+	res, err := s.DB.ExecContext(ctx, `update devices set hidden = ? where id = ?`, hidden, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // SetHotspot records a frame's setup hotspot, when it says.
 func (s *Store) SetHotspot(ctx context.Context, id int64, ssid, password string) error {
 	_, err := s.DB.ExecContext(ctx, `update devices set ap_ssid = ?, ap_password = ? where id = ?`, ssid, password, id)
@@ -223,7 +238,7 @@ func (s *Store) UpdateDevice(ctx context.Context, id, userID int64, name string,
 	return nil
 }
 
-// Unclaim lets go of a frame: it forgets its owner and settings and gets a
+// Unclaim lets go of a frame: it forgets its owner, settings and hiding and gets a
 // new claim code, so it goes back to its setup screen on its next sync.
 func (s *Store) Unclaim(ctx context.Context, id, userID int64) error {
 	return s.unclaim(ctx, `id = ? and user_id = ?`, id, userID)
@@ -237,7 +252,7 @@ func (s *Store) ReleaseDevice(ctx context.Context, id int64) error {
 func (s *Store) unclaim(ctx context.Context, where string, args ...any) error {
 	for range 5 {
 		res, err := s.DB.ExecContext(ctx, `update devices set user_id = null, claimed_at = null, name = '', settings = '{}',
-			claim_code = ? where `+where, append([]any{newClaimCode()}, args...)...)
+			hidden = 0, claim_code = ? where `+where, append([]any{newClaimCode()}, args...)...)
 		if err != nil {
 			if strings.Contains(err.Error(), "UNIQUE") {
 				continue

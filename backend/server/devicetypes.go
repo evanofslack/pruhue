@@ -13,9 +13,9 @@ import (
 type DeviceSettings struct {
 	// DefaultView is the selected display: tonight or week.
 	DefaultView string `json:"default_view"`
-	// Theme is light (paper), auto (paper from sunrise to lights-on), or dark.
+	// Theme is light (paper), auto (paper from sunrise to lights-on, the default), or dark.
 	Theme string `json:"theme"`
-	// Words under the building: none, color (date and colors), or cause.
+	// Words under the building: none (the default), color (date and colors), or cause.
 	Words string `json:"words"`
 }
 
@@ -138,6 +138,9 @@ type AdminDevice struct {
 	OwnerID   int64     `json:"owner_id"`
 	ClaimCode string    `json:"claim_code,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// Hidden keeps it out of its owner's settings until an admin lets them
+	// see it; it still shows their nights.
+	Hidden bool `json:"hidden"`
 }
 
 // ClaimStatus is GET /api/v1/devices/claim/{code}: whether a frame is waiting
@@ -157,6 +160,11 @@ type PrepareFrame struct {
 // someone. DELETE sends it back to its setup screen.
 type AssignFrame struct {
 	UserID int64 `json:"user_id"`
+}
+
+// FrameHidden is PUT /api/v1/admin/devices/{id}/hidden.
+type FrameHidden struct {
+	Hidden bool `json:"hidden"`
 }
 
 // FrameAP is a frame's own setup hotspot.
