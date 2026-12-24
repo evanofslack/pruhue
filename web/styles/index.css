@@ -32,6 +32,8 @@
     --color-danger: var(--mantine-color-red-6);
     --color-pop: var(--mantine-color-pink-6); /* the one loud thing: the Prudle card's sticker */
     --color-on-pop: #ffffff;
+    --color-wrapped: var(--mantine-color-violet-6); /* Pruhue Wrapped's own sticker */
+    --color-on-wrapped: #ffffff;
     --color-correct: #8fbf98; /* Prudle's marks, muted: the shape says it, the tint helps */
     --color-close: #d2b46e;
     --color-easy: #4fb4e0; /* Prudle's tiers: the pips say it, three distinct hues help */
@@ -254,8 +256,19 @@
     transform: rotate(-8deg);
     animation: sticker 4s ease-in-out infinite;
 }
+/* Pruhue Wrapped's sticker: the same tilt, a slow pulse instead of the wiggle */
+@keyframes sticker-pulse {
+    50% {
+        transform: rotate(-8deg) scale(1.06);
+    }
+}
+.sticker-pulse {
+    transform: rotate(-8deg);
+    animation: sticker-pulse 3.5s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-    .sticker {
+    .sticker,
+    .sticker-pulse {
         animation: none;
     }
 }

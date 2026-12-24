@@ -10,6 +10,7 @@ import { SawIt } from "@/components/SawIt";
 import { Month } from "@/components/Month";
 import { MyNights } from "@/components/MyNights";
 import { Lately } from "@/components/Lately";
+import { WrappedCard } from "@/components/WrappedCard";
 import { ErrorNote, Shell } from "@/components/Shell";
 import { GuestBoard, GuestResult, PrudleBoard, PrudleCard, PrudleResult } from "@/components/PrudleGame";
 import { inSeason, usePrudle } from "@/lib/blackout";
@@ -72,6 +73,7 @@ export default function HomePage() {
                             )}
                         </Night>
                     )}
+                    <WrappedCard tonight={data.date} />
                     <Lately tonight={data.date} />
                     {/* on a computer: the week over the calendar on the left, your
                         side (Prudle, your nights) on the right. Signed out

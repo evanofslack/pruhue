@@ -22,6 +22,7 @@ for (const [kind, view] of Object.entries(views)) {
         rows.length >= 1 && rows.length <= 7 && /^Tomorrow/.test(rows[0]),
         rows.join(" | "),
     );
+    check(`${kind}: no Wrapped card in November`, (await p.locator("section[aria-label='Pruhue Wrapped']").count()) === 0);
     check(`${kind}: signed out, no nights section`, (await p.locator("#nights").count()) === 0);
     check(`${kind}: footer is one line`, (await p.locator("footer > div").boundingBox()).height < 70);
     // the credit is behind the info icon: a tap (or hover) shows it, esc hides it

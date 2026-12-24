@@ -292,6 +292,10 @@ ICS UIDs. Don't rename them without a migration.
   now!" sticker per screen (`.sticker`, the `pop` token, the one loud color) sits on the way into the next round:
   Play past nights, the hub's top round, Next round; it's hidden in December while tonight's game is unplayed (the
   board comes first). Tonight's December board is the same big scene. e2e `practice.mjs`.
+- Pruhue Wrapped: only the teaser so far, `WrappedCard.tsx`, on `/` right under tonight in
+  December and January. Its purple "coming soon" sticker (`.sticker-pulse`, the `wrapped` token) is the one exception
+  to one sticker per screen: it may share `/` with Play now!, never the same card. It links nowhere until the slides
+  ship, and never flips by date alone.
 - Frame setup: an unclaimed frame's bundle is the welcome screen (`setup`, tonight + 6) plus `wifi`; a
   claimed one adds `wifi` (empty date) to its views. A frame gets an owner by its code on `/claim`
   (signed in; signed out it offers sign in or `/join`), or from an admin: `PUT /admin/devices/{id}/owner`
