@@ -48,6 +48,7 @@ func (s *Server) mountSightings(r chi.Router) {
 func (s *Server) mountAdmin(r chi.Router) {
 	r.Get("/users", s.getUsers)
 	r.Put("/users/{id}/group", s.putUserGroup)
+	r.Put("/users/{id}/visibility", s.putUserVisibility)
 	r.Get("/groups", s.getGroups)
 	r.Delete("/users/{id}", s.deleteUser)
 	r.Get("/overrides", s.getOverrides)

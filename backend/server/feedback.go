@@ -62,32 +62,68 @@ func (s *Server) putVisibility(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	me := userFrom(r.Context())
-	if (req.Open != nil && me.GroupOpen) || (req.Private != nil && !me.GroupOpen) {
-		writeError(w, http.StatusBadRequest, "that isn't a choice in your group")
+	u, ok := s.setVisibility(w, r, *userFrom(r.Context()), req)
+	if !ok {
 		return
+	}
+	writeJSON(w, http.StatusOK, meOf(u))
+}
+
+// putUserVisibility is an admin changing someone else's choices, the same
+// switches they'd find in /settings.
+func (s *Server) putUserVisibility(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "id must be a number")
+		return
+	}
+	var req VisibilityRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	u, err := s.store.UserByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no such person")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	if _, ok := s.setVisibility(w, r, u, req); !ok {
+		return
+	}
+	slog.Info("visibility set by an admin", "admin", userFrom(r.Context()).ID, "user", id)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// setVisibility applies req to u, refusing a choice u's group doesn't offer
+// (Open is a closed group's, Private an open group's), and returns u as they
+// now are. On false it has written the error.
+func (s *Server) setVisibility(w http.ResponseWriter, r *http.Request, u store.User, req VisibilityRequest) (store.User, bool) {
+	if (req.Open != nil && u.GroupOpen) || (req.Private != nil && !u.GroupOpen) {
+		writeError(w, http.StatusBadRequest, "that isn't a choice in their group")
+		return u, false
 	}
 	var err error
 	if req.Open != nil {
-		err = s.store.SetOpen(r.Context(), me.ID, *req.Open)
+		err = s.store.SetOpen(r.Context(), u.ID, *req.Open)
 	}
 	if req.Private != nil && err == nil {
-		err = s.store.SetPrivate(r.Context(), me.ID, *req.Private)
+		err = s.store.SetPrivate(r.Context(), u.ID, *req.Private)
 	}
 	if req.Photos != nil && err == nil {
-		err = s.store.SetPhotos(r.Context(), me.ID, *req.Photos)
+		err = s.store.SetPhotos(r.Context(), u.ID, *req.Photos)
+	}
+	if err == nil {
+		u, err = s.store.UserByID(r.Context(), u.ID)
 	}
 	if err != nil {
 		s.internalError(w, err)
-		return
-	}
-	u, err := s.store.UserByID(r.Context(), me.ID)
-	if err != nil {
-		s.internalError(w, err)
-		return
+		return u, false
 	}
 	slog.Info("visibility", "user", u.ID, "group", u.Group, "open", u.Open, "private", u.Private, "photos", u.Photos)
-	writeJSON(w, http.StatusOK, meOf(u))
+	return u, true
 }
 
 func (s *Server) postFeedback(w http.ResponseWriter, r *http.Request) {

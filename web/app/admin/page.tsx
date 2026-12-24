@@ -23,6 +23,7 @@ import type {
     PrepareFrame,
     ScrapeStatus,
     UserInfo,
+    VisibilityRequest,
 } from "@/interfaces/api";
 import { api, json, useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -100,6 +101,22 @@ function People() {
             setMoveError(`${u.name}: ${(e as Error).message}`);
         }
     };
+    // their "Who sees you" switches from /settings: Open in a closed group,
+    // not Private in an open one, and photos while that's on
+    const groupOpen = (u: UserInfo) => !!groups?.find((g) => g.slug === u.group)?.open;
+    const everyone = (u: UserInfo) => (groupOpen(u) ? !u.private : u.open);
+    const setVisibility = async (u: UserInfo, v: VisibilityRequest) => {
+        setMoveError(undefined);
+        try {
+            await api<void>(`/admin/users/${u.id}/visibility`, {
+                method: "PUT",
+                body: json<VisibilityRequest>(v),
+            });
+            reload();
+        } catch (e) {
+            setMoveError(`${u.name}: ${(e as Error).message}`);
+        }
+    };
     const [inviting, setInviting] = useState<{ id: number; name: string } | null>(null);
     const [newPerson, setNewPerson] = useState(false);
     return (
@@ -113,12 +130,13 @@ function People() {
             {!data ? (
                 <Skeleton height={120} />
             ) : (
-                <Table.ScrollContainer minWidth={520}>
+                <Table.ScrollContainer minWidth={680}>
                     <Table verticalSpacing="sm">
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Name</Table.Th>
                                 <Table.Th>Group</Table.Th>
+                                <Table.Th>Seen by</Table.Th>
                                 <Table.Th>Joined</Table.Th>
                                 <Table.Th>Nights logged</Table.Th>
                                 <Table.Th />
@@ -136,35 +154,46 @@ function People() {
                                         )}
                                     </Table.Td>
                                     <Table.Td>
-                                        <div className="flex items-center gap-2">
-                                            <Select
-                                                size="xs"
-                                                w={110}
-                                                aria-label={`${u.name}'s group`}
-                                                data={(groups ?? []).map((g) => ({
-                                                    value: g.slug,
-                                                    label: g.name,
-                                                }))}
-                                                value={u.group}
-                                                allowDeselect={false}
-                                                onChange={(g) => g && g !== u.group && move(u, g)}
+                                        <Select
+                                            size="xs"
+                                            w={110}
+                                            aria-label={`${u.name}'s group`}
+                                            data={(groups ?? []).map((g) => ({
+                                                value: g.slug,
+                                                label: g.name,
+                                            }))}
+                                            value={u.group}
+                                            allowDeselect={false}
+                                            onChange={(g) => g && g !== u.group && move(u, g)}
+                                        />
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <div className="flex flex-col gap-2">
+                                            <Switch
+                                                size="sm"
+                                                checked={everyone(u)}
+                                                disabled={!groups}
+                                                onChange={(e) =>
+                                                    setVisibility(
+                                                        u,
+                                                        groupOpen(u)
+                                                            ? { private: !e.currentTarget.checked }
+                                                            : { open: e.currentTarget.checked },
+                                                    )
+                                                }
+                                                label="Everyone"
+                                                aria-label={`Show ${u.name} to everyone`}
                                             />
-                                            {u.private ? (
-                                                <Badge size="sm" variant="light" color="gray">
-                                                    private
-                                                </Badge>
-                                            ) : (
-                                                u.open &&
-                                                !groups?.find((g) => g.slug === u.group)?.open && (
-                                                    <Badge size="sm" variant="light" color="gray">
-                                                        in public
-                                                    </Badge>
-                                                )
-                                            )}
-                                            {!u.private && u.open && !u.photos && (
-                                                <Badge size="sm" variant="light" color="gray">
-                                                    photos kept
-                                                </Badge>
+                                            {everyone(u) && (
+                                                <Switch
+                                                    size="sm"
+                                                    checked={u.photos}
+                                                    onChange={(e) =>
+                                                        setVisibility(u, { photos: e.currentTarget.checked })
+                                                    }
+                                                    label="Photos too"
+                                                    aria-label={`Include ${u.name}'s photos`}
+                                                />
                                             )}
                                         </div>
                                     </Table.Td>
