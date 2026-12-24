@@ -121,7 +121,7 @@ ICS UIDs. Don't rename them without a migration.
   week over the Prudle card on the left, the calendar on the right). The Prudle card (`PrudleCard`) is there all
   year, right after This week on a phone. The tower scene is never cropped (the `.scene` class in `index.css` keeps 480×760), except Prudle's: on a
   phone a game (`PrudleBoard scene`, tonight's December board and practice) shows only the top (`.scene-crop`,
-  spire to setback) and opens to the whole scene when the game ends. On a computer it's
+  spire to setback) and opens to the whole scene when the game ends; and Wrapped's (`.story-tower`, the crown and its sign). On a computer it's
   about the window's height and sticky, so it stays in view beside long notes. In
   "This week", a run of white nights or of Prudle-hidden nights is one row. Then `/night?d=`, `/display` (always-on, no chrome, tonight only; Esc leaves),
   `/docs` (stock Swagger UI from `swagger-ui-dist`, copied to `public/swagger` by `npm run swagger` before
@@ -300,10 +300,16 @@ ICS UIDs. Don't rename them without a migration.
   Jan 8 is built once for everyone and kept (`wrapped` table; `POST /admin/wrapped/{year}/rebuild` to fix a bug). Your
   Prudle place is the leaderboard as you see it. The best night's note and photo are read live, not kept. Earned badges
   are on `GET /users/{id}` for whoever sees the page.
-  On the web only the teaser so far, `WrappedCard.tsx`, on `/` right under tonight in
-  December and January. Its purple "coming soon" sticker (`.sticker-pulse`, the `wrapped` token) is the one exception
-  to one sticker per screen: it may share `/` with Play now!, never the same card. It links nowhere until the slides
-  ship, and never flips by date alone.
+  On the web it's `/wrapped?year=` (the latest open year; `&preview=1` for admins), no chrome: `components/Wrapped.tsx`, up
+  to eight slides (month, Prudle, nemesis, color, best night, hour, badges, summary; a missing part is no slide), the number of
+  each in the tower's windows (`sign`). Tap, swipe, arrow keys or Back/Next; Esc leaves. The words are all in
+  `web/lib/wrapped.ts` (badge and color names, comparisons). **Every slide fits a phone without scrolling**, 390×660 and a small
+  375×550, with the longest names, notes and 23 badges: `.story` in `index.css` crops the tower lower when it's `tight` or the
+  window is short (`short:`, `sideways:` variants). Check both sizes after any change. A computer gets the same slide in a
+  phone-shaped card. Linked from the account menu and your own page, which also shows everyone's earned badges.
+  `WrappedCard.tsx`, on `/` right under tonight, says "coming soon" in December and in January "it's here!" to those with one,
+  until this browser opens it (`prulights.wrapped.seen.<year>`). Its purple sticker (`.sticker-pulse`, the `wrapped` token) is
+  the one exception to one sticker per screen: it may share `/` with Play now!, never the same card.
 - Frame setup: an unclaimed frame's bundle is the welcome screen (`setup`, tonight + 6) plus `wifi`; a
   claimed one adds `wifi` (empty date) to its views. A frame gets an owner by its code on `/claim`
   (signed in; signed out it offers sign in or `/join`), or from an admin: `PUT /admin/devices/{id}/owner`

@@ -7,6 +7,10 @@
 /* the dark color scheme, which Mantine marks on <html> */
 @custom-variant dark (&:where([data-mantine-color-scheme=dark], [data-mantine-color-scheme=dark] *));
 
+/* a short window: a small phone, or one on its side (Wrapped's slides) */
+@custom-variant short (@media (height < 620px));
+@custom-variant sideways (@media (width >= 35rem) and (height < 500px));
+
 /*
   Design tokens, named by role so components don't pick shades ad hoc. Colors
   come from the Mantine theme (lib/theme.ts). Dark is the night sky; light is
@@ -132,6 +136,149 @@
         }
     }
 
+    /* Pruhue Wrapped (components/Wrapped.tsx): the whole screen on a phone, a
+       phone-shaped card on a computer. The tower shows its spire to just under
+       the sign (0-302 of 760); tight, or on a short screen, the crown down
+       (100-302), so the words always fit without scrolling. */
+    .story {
+        --tower: 100cqw;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: manipulation;
+        user-select: none;
+        cursor: pointer;
+        container-type: size;
+        background: var(--color-surface);
+    }
+    .story-tower {
+        --cut: 0;
+        position: relative;
+        flex: none;
+        overflow: hidden;
+        width: var(--tower);
+        height: calc(var(--tower) * (302 - var(--cut)) / 480);
+        transition: height 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .story-tower > .story-art {
+        width: 100%;
+        height: calc(var(--tower) * 302 / 480);
+        margin-top: calc(var(--tower) * var(--cut) / -480);
+        transition: margin-top 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .story[data-tight] .story-tower {
+        --cut: 100;
+    }
+    .story-words {
+        display: flex;
+        min-height: 0;
+        min-width: 0;
+        flex: 1;
+        flex-direction: column;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .story-body {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.625rem;
+        padding: 0.75rem 1.25rem 0;
+        text-align: center;
+        animation: story-in 350ms ease-out;
+    }
+    /* a note can be 280 characters: as much as fits */
+    .story-note {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 4;
+    }
+    .story-row {
+        padding-block: 0.3rem;
+    }
+    .badge-lit,
+    .badge-dark {
+        display: flex;
+        width: 100%;
+        height: 2.375rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.25rem;
+        font-size: 0.875rem;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+    }
+    /* a lit window, in either look */
+    .badge-lit {
+        background: #f3dfb4;
+        color: #1b1d22;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 0 0 1px #d9bd80;
+    }
+    .badge-dark {
+        background: var(--color-raised);
+        color: var(--color-subtle);
+    }
+    @media (height < 620px) {
+        .story .story-tower {
+            --cut: 100;
+        }
+        .story-body {
+            gap: 0.5rem;
+            padding-top: 0.5rem;
+        }
+        .story[data-tight] .story-tower {
+            --cut: 112;
+        }
+        .story-note {
+            -webkit-line-clamp: 3;
+        }
+        .story-row {
+            padding-block: 0.1rem;
+        }
+        .badge-lit,
+        .badge-dark {
+            height: 2rem;
+        }
+    }
+    @media (width >= 40rem) and (height >= 500px) {
+        .story {
+            width: 26rem;
+            height: min(100dvh - 3rem, 50rem);
+            border-radius: 1.25rem;
+            background: var(--color-panel);
+            box-shadow: 0 0 0 1px var(--color-line);
+        }
+    }
+    /* a phone on its side: the tower beside the words */
+    @media (width >= 35rem) and (height < 500px) {
+        .story {
+            --tower: 45cqw;
+            flex-direction: row;
+        }
+        .story .story-tower,
+        .story[data-tight] .story-tower {
+            --cut: 0;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .story-tower,
+        .story-tower > .story-art {
+            transition: none;
+        }
+        .story-body {
+            animation: none;
+        }
+    }
+
     /* the main action (filled gold Button, lib/theme.ts): starlight. On the
        night sky a bright warm gradient with a soft glow and a lit top edge; on
        paper a deeper amber, a little shadow instead of the glow. */
@@ -235,6 +382,12 @@
 @media (prefers-reduced-motion: reduce) {
     .beacon {
         animation: none;
+    }
+}
+
+@keyframes story-in {
+    from {
+        opacity: 0;
     }
 }
 

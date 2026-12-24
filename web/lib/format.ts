@@ -18,6 +18,7 @@ const monthDayYear = fmt({ month: "long", day: "numeric", year: "numeric" });
 export const longDate = (d: string) => `${weekdayLong.format(at(d))}, ${monthDay.format(at(d))}`;
 export const fullDate = (d: string) => monthDayYear.format(at(d)); // "March 14, 2026"
 export const shortDate = (d: string) => monthDayShort.format(at(d));
+export const monthDayOf = (d: string) => monthDay.format(at(d)); // "March 14"
 export const weekday = (d: string) => weekdayLong.format(at(d));
 export const weekdayAbbr = (d: string) => weekdayShort.format(at(d));
 export const dayOfMonth = (d: string) => Number(d.slice(8, 10));

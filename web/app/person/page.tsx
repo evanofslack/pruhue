@@ -11,6 +11,7 @@ import { colorNames, monthTitle } from "@/lib/format";
 import { bandsOf, soft, usePalette } from "@/lib/palette";
 import { inSeason } from "@/lib/blackout";
 import { ordinal } from "@/lib/prudle";
+import { badgeName } from "@/lib/wrapped";
 import { NightsLog, Tile } from "@/components/NightsLog";
 import { useColorCounts } from "@/components/Colors";
 import { Crown } from "@/components/Tower";
@@ -53,6 +54,7 @@ function PersonPage() {
                 <h2 className="text-2xl font-bold">Sightings</h2>
                 <NightsLog stats={data.stats} nights={data.nights} own={data.mine} tiles={false} />
             </section>
+            <BadgesPart person={data} />
             <PrudlePart person={data} />
         </section>
     );
@@ -98,6 +100,37 @@ function Header({ person }: { person: Person }) {
                 )}
             </div>
         </header>
+    );
+}
+
+// BadgesPart is the badges of their Decembers (Pruhue Wrapped), newest first.
+// On your own page each year opens its story.
+function BadgesPart({ person }: { person: Person }) {
+    if (person.wrapped.length === 0) return null;
+    return (
+        <section aria-label="Badges" className="flex flex-col gap-4">
+            <h2 className="text-2xl font-bold">Badges</h2>
+            {person.wrapped.map((w) => (
+                <div key={w.year} className="flex flex-col gap-2">
+                    <h3 className="text-lg text-muted">December {w.year}</h3>
+                    <ul className="flex flex-wrap gap-2">
+                        {w.badges.map((k) => (
+                            <li key={k} className="rounded-md bg-raised px-3 py-1.5 text-base font-bold">
+                                {badgeName(k)}
+                            </li>
+                        ))}
+                    </ul>
+                    {person.mine && (
+                        <Link
+                            href={`/wrapped?year=${w.year}`}
+                            className="inline-flex min-h-11 items-center self-start text-lg text-muted underline underline-offset-4 hover:text-fg"
+                        >
+                            Watch your {w.year} Wrapped
+                        </Link>
+                    )}
+                </div>
+            ))}
+        </section>
     );
 }
 
