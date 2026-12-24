@@ -158,7 +158,8 @@ ICS UIDs. Don't rename them without a migration.
   to everyone" is `open` for a closed group (family, off by default) and not `private` for an open one (public, on);
   while it's on, "Include my photos" (`photos`) sits under it. Private people see no add buttons on others' nights
   (`Reactions`, `Replies`). `/admin` moves people (a group picker per person,
-  `GET /admin/groups`) and invites to a group.
+  `GET /admin/groups`), sets their two switches for them (`PUT /admin/users/{id}/visibility`, the same body and
+  group rule as `/me/visibility`) and invites to a group.
 - Sign-in (`server/auth.go`): passkeys only (go-webauthn, discoverable). Invite links, or `/join`: with
   `SIGNUP_CODE` set anyone who has it joins family (`?code=` prefills and shows it; with public signup the field
   waits behind a quiet "Have a code?" and never says family; case and spaces ignored; never an admin),

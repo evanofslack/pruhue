@@ -250,6 +250,49 @@ func TestVisibilitySettings(t *testing.T) {
 	}
 }
 
+// TestAdminVisibility: an admin sets someone else's switches, under the same
+// rule as their own: Open in a closed group, Private in an open one.
+func TestAdminVisibility(t *testing.T) {
+	s := newTestServer(t)
+	_, admin := person(t, s, "Evan", true)
+	momU, mom := person(t, s, "Mom", false)
+	annU, ann := personIn(t, s, "Ann", false, store.GroupPublic)
+	path := func(id int64) string { return "/api/v1/admin/users/" + itoa(id) + "/visibility" }
+	me := func(token string) MeResponse {
+		return decodeAs[MeResponse](t, call(t, s, "GET", "/api/v1/me", "", token).Body.Bytes())
+	}
+	if rec := call(t, s, "PUT", path(annU.ID), `{"private":true}`, mom); rec.Code != http.StatusForbidden {
+		t.Errorf("not an admin = %d", rec.Code)
+	}
+	for _, c := range []struct {
+		id   int64
+		body string
+		want int
+	}{
+		{momU.ID, `{"open":true,"photos":true}`, http.StatusNoContent},
+		{momU.ID, `{"private":true}`, http.StatusBadRequest},
+		{annU.ID, `{"private":true}`, http.StatusNoContent},
+		{annU.ID, `{"open":false}`, http.StatusBadRequest},
+		{999, `{"photos":true}`, http.StatusNotFound},
+	} {
+		if rec := call(t, s, "PUT", path(c.id), c.body, admin); rec.Code != c.want {
+			t.Errorf("%d %s = %d, want %d", c.id, c.body, rec.Code, c.want)
+		}
+	}
+	if m := me(mom); !m.Open || !m.Photos || m.Private {
+		t.Errorf("mom = %+v", m)
+	}
+	if m := me(ann); !m.Private {
+		t.Errorf("ann = %+v", m)
+	}
+	users := decodeAs[[]UserInfo](t, call(t, s, "GET", "/api/v1/admin/users", "", admin).Body.Bytes())
+	for _, u := range users {
+		if u.ID == momU.ID && (!u.Open || !u.Photos) || u.ID == annU.ID && !u.Private {
+			t.Errorf("admin list: %+v", u)
+		}
+	}
+}
+
 // TestPhotoSharing: "Include my photos" decides who outside a closed group
 // gets a photo, on a night's list, a person's page and the picture itself.
 // The sighting shows either way.

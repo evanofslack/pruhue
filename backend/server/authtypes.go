@@ -28,7 +28,8 @@ type MeResponse struct {
 // VisibilityRequest is PUT /api/v1/me/visibility: who sees you. Open is
 // for people in a closed group (family's "Join the public"), Private for an
 // open group's (public's "Private"), Photos for anyone. The answer is the
-// MeResponse.
+// MeResponse. PUT /api/v1/admin/users/{id}/visibility takes the same body to
+// set someone else's (204).
 type VisibilityRequest struct {
 	Open    *bool `json:"open,omitempty"`
 	Private *bool `json:"private,omitempty"`
