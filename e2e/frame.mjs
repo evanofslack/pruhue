@@ -82,7 +82,10 @@ check("claiming says it's connected", true);
 await fran.goto(device);
 await fran.waitForSelector("[data-claimed]:text('Kitchen')");
 await showingStarts("tonight ");
-check("the claimed frame shows tonight", (await fran.getAttribute("[data-items]", "data-items")) === "9");
+check(
+    "the claimed frame shows tonight, by night and by day",
+    (await fran.getAttribute("[data-items]", "data-items")) === "16",
+);
 await shot(fran, "frame-emulator");
 
 // Save a different display while the frame is running in its own tab.

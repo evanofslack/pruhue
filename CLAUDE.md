@@ -229,7 +229,7 @@ ICS UIDs. Don't rename them without a migration.
   sha256. A `seen` event is `MarkSeen` for the owner inside `canLog` (keeps stars and notes). Claim codes
   are `XXX-XXX` (`NormalizeClaimCode`); `DELETE /me/devices/{id}` unclaims (back to setup), the admin
   delete forgets the token. Settings choose Tonight or Week ahead, the words under the skyline, and the theme
-  (`light` default, `auto`, `dark`). An `auto` frame's bundle has each
+  (`auto` default, `light`, `dark`; words default `none`, the building alone). An `auto` frame's bundle has each
   night twice, `dark` and `light` with `from`/`until` (sunrise to lights-on, `daylight`).
   `/settings` draws its choices from `GET /me/devices/{id}/preview.png?view=&light=1&words=`.
   `/api/device/compat/current.png?token=` is for upstream PhotoFrame in URL mode. KEY refreshes the selected image.
@@ -291,7 +291,7 @@ ICS UIDs. Don't rename them without a migration.
 - Frame setup: an unclaimed frame's bundle is the welcome screen (`setup`, tonight + 6) plus `wifi`; a
   claimed one adds `wifi` (empty date) to its views. A frame gets an owner by its code on `/claim`
   (signed in; signed out it offers sign in or `/join`), or from an admin: `PUT /admin/devices/{id}/owner`
-  (`AssignDevice`; moving it resets name and settings), `DELETE` sends it back to setup (`ReleaseDevice`).
+  (`AssignDevice`; moving it resets name and settings), `DELETE` sends it back to setup (`ReleaseDevice`). `PUT /admin/devices/{id}/hidden` ("Hide from owner") keeps a frame out of its owner's `/me/devices` (so `/settings` has no frame section and patch, preview and unclaim are 404) while it still shows their nights; admins see their own always, letting it go clears it.
   The family's way: they sign up with the family code, you give them the frame later. Admins prepare
   frames (`POST /admin/devices` with optional `for_user_id`, or `pruhue frame new [-for-user NAME]`)
   as a config v1 json; `pruhue frame config` / `just frame-config` adds Wi-Fi locally (never sent to the server)

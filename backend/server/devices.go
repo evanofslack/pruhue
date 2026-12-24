@@ -52,7 +52,7 @@ const (
 )
 
 func defaultSettings() DeviceSettings {
-	return DeviceSettings{DefaultView: string(render.ViewTonight), Theme: themeLight, Words: string(render.WordsCause)}
+	return DeviceSettings{DefaultView: string(render.ViewTonight), Theme: themeAuto, Words: string(render.WordsNone)}
 }
 
 func (set DeviceSettings) withDefaults() DeviceSettings {
@@ -176,6 +176,7 @@ func (s *Server) mountAdminDevices(r chi.Router) {
 	r.Delete("/devices/{id}", s.deleteDevice)
 	r.Put("/devices/{id}/owner", s.assignFrame)
 	r.Delete("/devices/{id}/owner", s.releaseFrame)
+	r.Put("/devices/{id}/hidden", s.hideFrame)
 }
 
 // --- which frame is asking
@@ -408,10 +409,12 @@ func (s *Server) getCompatPNG(w http.ResponseWriter, r *http.Request) {
 	}
 	set := settingsOf(d.Settings)
 	view := render.View(set.DefaultView)
+	light := set.lightAt(now, data.Nights, tonight)
 	if !d.Claimed() {
-		view = render.ViewSetup
+		// the welcome screen as the bundle has it: one picture, not by daylight
+		view, light = render.ViewSetup, set.Theme == themeLight
 	}
-	data.Look = set.look(set.lightAt(now, data.Nights, tonight))
+	data.Look = set.look(light)
 	f, err := render.Render(view, data)
 	if err != nil {
 		s.internalError(w, err)
@@ -684,15 +687,22 @@ func (s *Server) claimDevice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, deviceInfoOf(d))
 }
 
+// hiddenFrom is whether a frame an admin hid is out of this person's
+// settings. Admins see their own frames always.
+func hiddenFrom(d store.Device, u *store.User) bool { return d.Hidden && !u.IsAdmin }
+
 func (s *Server) getMyDevices(w http.ResponseWriter, r *http.Request) {
-	list, err := s.store.UserDevices(r.Context(), userFrom(r.Context()).ID)
+	me := userFrom(r.Context())
+	list, err := s.store.UserDevices(r.Context(), me.ID)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	out := make([]DeviceInfo, len(list))
-	for i, d := range list {
-		out[i] = deviceInfoOf(d)
+	out := []DeviceInfo{}
+	for _, d := range list {
+		if !hiddenFrom(d, me) {
+			out = append(out, deviceInfoOf(d))
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -707,14 +717,15 @@ func idParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// myDevice is a frame the signed-in user owns.
+// myDevice is a frame the signed-in user owns and can see.
 func (s *Server) myDevice(w http.ResponseWriter, r *http.Request) (store.Device, bool) {
 	id, ok := idParam(w, r)
 	if !ok {
 		return store.Device{}, false
 	}
 	d, err := s.store.DeviceByID(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && d.UserID != userFrom(r.Context()).ID) {
+	me := userFrom(r.Context())
+	if errors.Is(err, store.ErrNotFound) || (err == nil && (d.UserID != me.ID || hiddenFrom(d, me))) {
 		writeError(w, http.StatusNotFound, "no such frame")
 		return store.Device{}, false
 	}
@@ -829,7 +840,7 @@ func (s *Server) getAllDevices(w http.ResponseWriter, r *http.Request) {
 	out := make([]AdminDevice, len(list))
 	for i, d := range list {
 		out[i] = AdminDevice{DeviceInfo: deviceInfoOf(d), Owner: d.Owner, OwnerID: d.UserID, ClaimCode: d.ClaimCode,
-			CreatedAt: d.CreatedAt}
+			CreatedAt: d.CreatedAt, Hidden: d.Hidden}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -943,6 +954,31 @@ func (s *Server) assignFrame(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("frame given", "device", id, "user", req.UserID, "by", userFrom(ctx).ID)
 	writeJSON(w, http.StatusOK, deviceInfoOf(d))
+}
+
+// hideFrame keeps a frame out of its owner's settings (they can't see,
+// change or let go of it) or gives it back to them. The frame itself is
+// unchanged. Letting it go clears this.
+func (s *Server) hideFrame(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(w, r)
+	if !ok {
+		return
+	}
+	var req FrameHidden
+	if !decode(w, r, &req) {
+		return
+	}
+	err := s.store.SetDeviceHidden(r.Context(), id, req.Hidden)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no such frame")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	slog.Info("frame hidden", "device", id, "hidden", req.Hidden, "by", userFrom(r.Context()).ID)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // releaseFrame sends someone's frame back to its setup screen.

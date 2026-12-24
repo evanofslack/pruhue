@@ -127,27 +127,28 @@ func TestDeviceLifecycle(t *testing.T) {
 		t.Fatalf("claim = %d %s", rec.Code, rec.Body.String())
 	}
 	info := decodeAs[DeviceInfo](t, rec.Body.Bytes())
-	if info.Name != "Kitchen" || info.Settings.DefaultView != "tonight" || info.Settings.Theme != "light" || info.Settings.Words != "cause" {
+	if info.Name != "Kitchen" || info.Settings.DefaultView != "tonight" || info.Settings.Theme != "auto" || info.Settings.Words != "none" {
 		t.Errorf("claimed = %+v", info)
 	}
 	if rec := call(t, s, "POST", "/api/v1/devices/claim", `{"code":"`+reg.ClaimCode+`"}`, session); rec.Code != http.StatusNotFound {
 		t.Errorf("claim twice = %d", rec.Code)
 	}
 
-	// claimed: a week of the selected display, plus the picture for when it runs out
+	// claimed: a week of the selected display, by night and by day (the
+	// default theme is auto), plus the picture for when it runs out
 	st = stateOf(t, s, reg.Token)
 	if !st.Claimed || st.Name != "Kitchen" || st.ClaimCode != "" || st.BundleVersion == b.Version {
 		t.Errorf("claimed state = %+v", st)
 	}
 	b = bundleOf(t, s, reg.Token)
-	if len(b.Items) != 7+2 {
+	if len(b.Items) != 7*2+1+1 {
 		t.Fatalf("claimed bundle has %d items", len(b.Items))
 	}
 	if wifi := b.Items[len(b.Items)-1]; wifi.View != "wifi" {
 		t.Errorf("last item = %+v, want the Wi-Fi screen", wifi)
 	}
 	last := b.Items[len(b.Items)-2]
-	if b.Items[0].Date != "2026-12-12" || b.Items[0].View != "tonight" || !last.Stale || last.Date != "2026-12-19" {
+	if b.Items[0].Date != "2026-12-12" || b.Items[0].View != "tonight" || b.Items[0].Theme != "dark" || !last.Stale || last.Date != "2026-12-19" {
 		t.Errorf("bundle items: first %+v, last %+v", b.Items[0], last)
 	}
 	if again := bundleOf(t, s, reg.Token); again.Version != b.Version {
@@ -262,8 +263,8 @@ func TestCompatPNG(t *testing.T) {
 		t.Errorf("portrait = %+v %v", cfg, err)
 	}
 	// ideal colors by default, so the stock firmware's dithering leaves them be
-	if img, err := png.Decode(bytes.NewReader(rec.Body.Bytes())); err != nil || img.At(4, 796) != render.Ideal.Colors[render.White] {
-		t.Errorf("default Light background: %v", err)
+	if img, err := png.Decode(bytes.NewReader(rec.Body.Bytes())); err != nil || img.At(4, 796) != render.Ideal.Colors[render.Black] {
+		t.Errorf("default welcome screen's night background: %v", err)
 	}
 	etag := rec.Header().Get("ETag")
 	if rec := dev(t, s, "GET", "/api/device/compat/current.png", "", reg.Token, "If-None-Match", etag); rec.Code != http.StatusNotModified {
@@ -327,7 +328,7 @@ func TestAdminDevices(t *testing.T) {
 
 func TestLegacyFrameSettings(t *testing.T) {
 	for raw, want := range map[string]DeviceSettings{
-		`{}`: {DefaultView: "tonight", Theme: "light", Words: "cause"},
+		`{}`: {DefaultView: "tonight", Theme: "auto", Words: "none"},
 		`{"default_view":"log","scene":"river","paused":true,"quiet_start":"22:00","theme":"dark"}`: {DefaultView: "tonight", Theme: "dark", Words: "none"},
 		`{"default_view":"week","views":["month","week"],"theme":"auto","words":"color"}`:           {DefaultView: "week", Theme: "auto", Words: "color"},
 	} {
@@ -421,7 +422,46 @@ func TestPrepareAndAssign(t *testing.T) {
 		t.Errorf("admin list = %+v", list)
 	}
 
-	// back to setup, with a new code
+	// the admin hides it from mom until she's ready: it's gone from her
+	// settings, but the frame still shows her nights
+	hidden := "/api/v1/admin/devices/" + itoa(cfg.DeviceID) + "/hidden"
+	if rec := call(t, s, "PUT", hidden, `{"hidden":true}`, momSession); rec.Code != http.StatusForbidden {
+		t.Errorf("hide as a member = %d", rec.Code)
+	}
+	if rec := call(t, s, "PUT", "/api/v1/admin/devices/999/hidden", `{"hidden":true}`, admin); rec.Code != http.StatusNotFound {
+		t.Errorf("hide no frame = %d", rec.Code)
+	}
+	if rec := call(t, s, "PUT", hidden, `{"hidden":true}`, admin); rec.Code != http.StatusNoContent {
+		t.Fatalf("hide = %d %s", rec.Code, rec.Body.String())
+	}
+	if mine := call(t, s, "GET", "/api/v1/me/devices", "", momSession).Body.String(); strings.TrimSpace(mine) != "[]" {
+		t.Errorf("mom's frames while hidden = %s", mine)
+	}
+	frame := "/api/v1/me/devices/" + itoa(cfg.DeviceID)
+	if rec := call(t, s, "PATCH", frame, `{"name":"Mine"}`, momSession); rec.Code != http.StatusNotFound {
+		t.Errorf("rename while hidden = %d", rec.Code)
+	}
+	if rec := call(t, s, "GET", frame+"/preview.png", "", momSession); rec.Code != http.StatusNotFound {
+		t.Errorf("preview while hidden = %d", rec.Code)
+	}
+	if rec := call(t, s, "DELETE", frame, "", momSession); rec.Code != http.StatusNotFound {
+		t.Errorf("unclaim while hidden = %d", rec.Code)
+	}
+	if v := views(cfg.Token); !v["tonight"] {
+		t.Errorf("hidden frame's bundle views = %v", v)
+	}
+	if list := decodeAs[[]AdminDevice](t, call(t, s, "GET", "/api/v1/admin/devices", "", admin).Body.Bytes()); !list[0].Hidden {
+		t.Errorf("admin list while hidden = %+v", list)
+	}
+	if rec := call(t, s, "PUT", hidden, `{"hidden":false}`, admin); rec.Code != http.StatusNoContent {
+		t.Fatalf("show = %d", rec.Code)
+	}
+	if mine := decodeAs[[]DeviceInfo](t, call(t, s, "GET", "/api/v1/me/devices", "", momSession).Body.Bytes()); len(mine) != 1 {
+		t.Errorf("mom's frames once shown = %+v", mine)
+	}
+	call(t, s, "PUT", hidden, `{"hidden":true}`, admin)
+
+	// back to setup, with a new code (and no longer hidden)
 	if rec := call(t, s, "DELETE", owner, "", admin); rec.Code != http.StatusNoContent {
 		t.Fatalf("release = %d", rec.Code)
 	}
@@ -430,6 +470,9 @@ func TestPrepareAndAssign(t *testing.T) {
 	}
 	if st := stateOf(t, s, cfg.Token); st.Claimed || st.ClaimCode == "" || st.ClaimCode == cfg.ClaimCode {
 		t.Errorf("released frame state = %+v", st)
+	}
+	if list := decodeAs[[]AdminDevice](t, call(t, s, "GET", "/api/v1/admin/devices", "", admin).Body.Bytes()); list[0].Hidden {
+		t.Errorf("released frame still hidden: %+v", list)
 	}
 
 	// a frame prepared for someone is theirs from the start
