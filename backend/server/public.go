@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -114,7 +115,11 @@ func writeCachedBytes(w http.ResponseWriter, r *http.Request, contentType string
 // lightings returns one merged lighting per night from from to to, white
 // for the nights nothing lists.
 func (s *Server) lightings(r *http.Request, from, to schedule.Date) ([]schedule.Lighting, error) {
-	listed, err := s.store.Lightings(r.Context(), from, to)
+	return s.lightingsBetween(r.Context(), from, to)
+}
+
+func (s *Server) lightingsBetween(ctx context.Context, from, to schedule.Date) ([]schedule.Lighting, error) {
+	listed, err := s.store.Lightings(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}

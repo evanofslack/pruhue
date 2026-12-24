@@ -267,6 +267,10 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	if out.Wrapped, err = s.personWrapped(r.Context(), u.ID); err != nil {
+		s.internalError(w, err)
+		return
+	}
 	if prudle.InSeason(tonight) {
 		b, err := s.prudleBoard(r, tonight.Time().Year(), me)
 		if err != nil {

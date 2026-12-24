@@ -165,6 +165,8 @@ type Person struct {
 	// their best round's points.
 	PracticeRounds int `json:"practice_rounds"`
 	PracticeBest   int `json:"practice_best"`
+	// Wrapped is the badges they earned each December, newest first.
+	Wrapped []PersonWrapped `json:"wrapped"`
 }
 
 // ActivityItem is one thing someone did that concerns you: a reaction or

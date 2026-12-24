@@ -105,6 +105,7 @@ func (s *Server) mountAccount(r chi.Router) {
 		s.mountPrudle(r)
 		s.mountDevices(r)
 		s.mountProfile(r)
+		s.mountWrapped(r)
 
 		r.Route("/admin", func(r chi.Router) {
 			r.Use(s.adminOnly)
@@ -116,6 +117,7 @@ func (s *Server) mountAccount(r chi.Router) {
 			s.mountAdminDevices(r)
 			s.mountAdminFeedback(r)
 			s.mountAdminPrudle(r)
+			s.mountAdminWrapped(r)
 		})
 	})
 }

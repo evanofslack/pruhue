@@ -292,7 +292,15 @@ ICS UIDs. Don't rename them without a migration.
   now!" sticker per screen (`.sticker`, the `pop` token, the one loud color) sits on the way into the next round:
   Play past nights, the hub's top round, Next round; it's hidden in December while tonight's game is unplayed (the
   board comes first). Tonight's December board is the same big scene. e2e `practice.mjs`.
-- Pruhue Wrapped: only the teaser so far, `WrappedCard.tsx`, on `/` right under tonight in
+- Pruhue Wrapped: each person's December as a story. The rules are `backend/wrapped` (pure: `Build(Season)` is everyone's at
+  once; badge keys in `badges.go`; a comparison is true and kind or it isn't made: percentile only with 10+ people, top three
+  but never last, above average; the counts are everyone's, nobody named), the api `server/wrapped.go`: `GET /me/wrapped`
+  (your years, the next to open), `GET /me/wrapped/{year}` (only ever your own; `?preview=1` for admins before it opens,
+  through tonight once your Prudle is over). It opens Jan 1, is worked out live while Dec 31 can still be logged, and from
+  Jan 8 is built once for everyone and kept (`wrapped` table; `POST /admin/wrapped/{year}/rebuild` to fix a bug). Your
+  Prudle place is the leaderboard as you see it. The best night's note and photo are read live, not kept. Earned badges
+  are on `GET /users/{id}` for whoever sees the page.
+  On the web only the teaser so far, `WrappedCard.tsx`, on `/` right under tonight in
   December and January. Its purple "coming soon" sticker (`.sticker-pulse`, the `wrapped` token) is the one exception
   to one sticker per screen: it may share `/` with Play now!, never the same card. It links nowhere until the slides
   ship, and never flips by date alone.
