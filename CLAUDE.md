@@ -302,13 +302,17 @@ ICS UIDs. Don't rename them without a migration.
   Prudle place is the leaderboard as you see it. The best night's note and photo are read live, not kept. Earned badges
   are on `GET /users/{id}` for whoever sees the page.
   On the web it's `/wrapped?year=` (the latest open year; `&preview=1` for admins), no chrome: `components/Wrapped.tsx`, up
-  to ten slides (cover, month, top color, every color, top rated night, hour, Prudle, nemesis, badges, summary; a missing part
+  to ten slides (cover, month, top color, every color, top rated night, hour, Prudle, nemesis, badges, poster; a missing part
   is no slide), the number of each in the tower's windows (`sign`), the crown in your top color from its slide on. Tap, swipe,
   arrow keys or Back/Next; Esc leaves. The words are all in `web/lib/wrapped.ts` (badge and color names, comparisons). The words
   are a sheet at the bottom, as tall as they need, and the scene (1.3× the width, 1× on a short screen) has the rest, slid up
   just enough to keep the sign above the sheet (`.story` in `index.css`). **Every slide fits a phone without scrolling**,
   390×660 and a small 375×550, with the longest names, notes, 14 colors and 24 badges (`short:`, `sideways:` variants): check
-  both after any change. A computer gets the same slide in a phone-shaped card. Linked from the account menu and your own page,
+  both after any change. A computer gets the same slide in a phone-shaped card.
+  Nights, colors, badges and lamps light one by one (`.lights`), and the nemesis keeps its color back until they have (`Slide.tells`,
+  `.told`); all at once with reduced motion. The last slide is a poster of up to four facts (`factsOf`), and `lib/poster.ts` draws
+  the same as a 1080×1920 png as it opens (before the tap: a phone's share sheet needs one), from the tower's svg layers without
+  their filters (Safari); it's shared with its text, or saved where a browser can't share files. Linked from the account menu and your own page,
   which also shows everyone's earned badges.
   `WrappedCard.tsx`, on `/` right under tonight, says "coming soon" in December and all January "it's here!" to those with one;
   once this browser has opened it (`prulights.wrapped.seen.<year>`) it offers to watch again, without the sticker. Its purple sticker (`.sticker-pulse`, the `wrapped` token) is
