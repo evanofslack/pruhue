@@ -30,7 +30,7 @@ ICS UIDs. Don't rename them without a migration.
 - `just e2e` installs its own chromium at the pinned `playwright-core` version (`e2e/run.sh`). Never
   `npx playwright install`: an unpinned playwright sweeps the shared browser cache. An old pin can break on
   a new Node (1.57's installer hangs on Node 26), so bump `e2e/package.json` when the install fails.
-- Ports are fixed (:8080, :3000, :8099, :8097, :8096), so run `just start` or `just e2e` in one worktree at a time.
+- Ports are fixed (:8080, :3000, :8099, :8097, :8096, :8095), so run `just start` or `just e2e` in one worktree at a time.
 
 ## Architecture
 - `backend/config`: everything read from the environment, in one `Config`.
@@ -309,6 +309,7 @@ ICS UIDs. Don't rename them without a migration.
   just enough to keep the sign above the sheet (`.story` in `index.css`). **Every slide fits a phone without scrolling**,
   390×660 and a small 375×550, with the longest names, notes, 14 colors and 24 badges (`short:`, `sideways:` variants): check
   both after any change. A computer gets the same slide in a phone-shaped card.
+  e2e `wrapped.mjs` (its own server on :8095, December 2025 seeded, its clock moved from December to February) checks the fit.
   Nights, colors, badges and lamps light one by one (`.lights`), and the nemesis keeps its color back until they have (`Slide.tells`,
   `.told`); all at once with reduced motion. The last slide is a poster of up to four facts (`factsOf`), and `lib/poster.ts` draws
   the same as a 1080×1920 png as it opens (before the tap: a phone's share sheet needs one), from the tower's svg layers without
