@@ -28,8 +28,8 @@ import { Tower } from "./Tower";
 // third goes back), swipe, the arrow keys or the buttons move through it.
 //
 // Every slide has to fit a phone without scrolling: 390 × 660, and a small one's
-// 375 × 550. The tower is cropped to its crown and sign (.story in index.css),
-// lower still on a short screen or a full slide (tight).
+// 375 × 550. The words are a sheet at the bottom, as tall as they need; the tower
+// has the rest, slid up so its sign stays in view (.story in index.css).
 
 type Palette = Map<ColorKey, Color>;
 
@@ -37,16 +37,26 @@ interface Slide {
     key: string;
     sign: string;
     bands: string[]; // the crown
-    tight?: boolean; // needs the room: no spire
     body: React.ReactNode;
 }
 
 // the crown before the story has a color: Wrapped's own violet
 const VIOLET = ["#7950f2"];
 
-function slidesOf({ name, wrapped: w, best_night }: WrappedResponse, palette: Palette): Slide[] {
+function slidesOf(
+    { name, wrapped: w, best_night }: WrappedResponse,
+    palette: Palette,
+    start: () => void,
+): Slide[] {
     const top = w.colors ? bandsOf([w.colors.top], palette) : VIOLET;
-    const out: Slide[] = [];
+    const out: Slide[] = [
+        {
+            key: "cover",
+            sign: "PRU",
+            bands: VIOLET,
+            body: <CoverSlide name={name} year={w.year} start={start} />,
+        },
+    ];
     if (w.month)
         out.push({
             key: "month",
@@ -54,29 +64,23 @@ function slidesOf({ name, wrapped: w, best_night }: WrappedResponse, palette: Pa
             bands: VIOLET,
             body: <MonthSlide month={w.month} palette={palette} />,
         });
-    if (w.prudle) {
-        const p = w.prudle;
+    if (w.colors) {
+        const { top: key, all } = w.colors;
+        const caught = w.month?.nights.filter((n) => n.seen && n.colors.includes(key)) ?? [];
         out.push({
-            key: "prudle",
-            sign: p.place ? ["1ST", "2ND", "3RD"][p.place.rank - 1] : String(p.points || p.games),
-            bands: VIOLET,
-            body: <PrudleSlide prudle={p} palette={palette} />,
-        });
-        if (p.nemesis)
-            out.push({
-                key: "nemesis",
-                sign: String(p.nemesis.times),
-                bands: bandsOf([p.nemesis.color], palette),
-                body: <NemesisSlide nemesis={p.nemesis} palette={palette} />,
-            });
-    }
-    if (w.colors)
-        out.push({
-            key: "colors",
+            key: "color",
             sign: String(w.colors.nights),
             bands: top,
-            body: <ColorsSlide colors={w.colors} palette={palette} />,
+            body: <TopColorSlide colors={w.colors} first={caught[0]?.date} palette={palette} />,
         });
+        if (all.length > 1)
+            out.push({
+                key: "colors",
+                sign: String(all.length),
+                bands: top,
+                body: <ColorsSlide colors={w.colors} palette={palette} />,
+            });
+    }
     if (w.best)
         out.push({
             key: "best",
@@ -91,27 +95,41 @@ function slidesOf({ name, wrapped: w, best_night }: WrappedResponse, palette: Pa
             bands: top,
             body: <HourSlide hour={w.hour} />,
         });
+    if (w.prudle) {
+        const p = w.prudle;
+        out.push({
+            key: "prudle",
+            sign: p.place ? ["1ST", "2ND", "3RD"][p.place.rank - 1] : String(p.points || p.games),
+            bands: top,
+            body: <PrudleSlide prudle={p} palette={palette} />,
+        });
+        if (p.nemesis)
+            out.push({
+                key: "nemesis",
+                sign: String(p.nemesis.times),
+                bands: bandsOf([p.nemesis.color], palette),
+                body: <NemesisSlide nemesis={p.nemesis} palette={palette} />,
+            });
+    }
     if (w.badges.earned.length)
         out.push({
             key: "badges",
             sign: String(w.badges.earned.length),
             bands: top,
-            tight: true,
             body: <BadgesSlide badges={w.badges} best={w.summary.best_badge} />,
         });
     out.push({
         key: "summary",
         sign: String(w.year),
         bands: w.summary.colors.length ? bandsOf(w.summary.colors, palette) : VIOLET,
-        tight: true,
-        body: <SummarySlide name={name} year={w.year} summary={w.summary} />,
+        body: <SummarySlide name={name} year={w.year} summary={w.summary} palette={palette} />,
     });
     return out;
 }
 
 export function Story({ data, palette }: { data: WrappedResponse; palette: Palette }) {
-    const slides = useMemo(() => slidesOf(data, palette), [data, palette]);
     const [at, setAt] = useState(0);
+    const slides = useMemo(() => slidesOf(data, palette, () => setAt(1)), [data, palette]);
     const router = useRouter();
     const last = slides.length - 1;
     const move = useCallback((by: number) => setAt((i) => Math.max(0, Math.min(last, i + by))), [last]);
@@ -148,7 +166,6 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
                 aria-label={`Your ${data.wrapped.year} Pruhue Wrapped, ${at + 1} of ${slides.length}`}
                 className="story"
                 data-slide={s.key}
-                data-tight={s.tight || undefined}
                 onClick={onTap}
                 onTouchStart={(e) => {
                     swiped.current = false;
@@ -167,13 +184,15 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
                 }}
             >
                 <div className="story-tower">
-                    <Tower
-                        bands={s.bands}
-                        night={`${data.wrapped.year}-12-16`}
-                        sign={s.sign}
-                        title={`The Prudential Tower, its windows spelling ${s.sign}`}
-                        className="story-art"
-                    />
+                    <div className="story-view">
+                        <Tower
+                            bands={s.bands}
+                            night={`${data.wrapped.year}-12-16`}
+                            sign={s.sign}
+                            title={`The Prudential Tower, its windows spelling ${s.sign}`}
+                            className="story-art"
+                        />
+                    </div>
                     <div aria-hidden className="absolute inset-x-3 top-2 z-10 flex gap-1">
                         {slides.map((x, i) => (
                             <span
@@ -200,12 +219,11 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
                     <div key={s.key} aria-live="polite" className="story-body">
                         {s.body}
                     </div>
-                    <nav aria-label="Slides" className="flex shrink-0 items-center justify-between px-2">
-                        <button
-                            type="button"
-                            onClick={() => move(-1)}
-                            className={`${quiet} ${at === 0 ? "invisible" : ""}`}
-                        >
+                    <nav
+                        aria-label="Slides"
+                        className={`shrink-0 items-center justify-between px-2 ${at === 0 ? "hidden" : "flex"}`}
+                    >
+                        <button type="button" onClick={() => move(-1)} className={quiet}>
                             <IconChevronLeft size={20} aria-hidden /> Back
                         </button>
                         {at < last ? (
@@ -224,9 +242,13 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
     );
 }
 
-// The words' three sizes: what the slide is about, its one big line, the rest.
+// The words' sizes: what the slide is about, its one big line (huge when there's
+// little else), the rest.
 const Label = ({ children }: { children: React.ReactNode }) => (
     <p className="text-lg text-muted">{children}</p>
+);
+const Huge = ({ children }: { children: React.ReactNode }) => (
+    <h1 className="text-4xl leading-tight font-bold text-balance short:text-3xl">{children}</h1>
 );
 const Big = ({ children }: { children: React.ReactNode }) => (
     <h1 className="text-3xl leading-tight font-bold text-balance short:text-2xl">{children}</h1>
@@ -242,17 +264,31 @@ const fillOf = (key: ColorKey, palette: Palette) => {
 
 const labelOf = (key: ColorKey, palette: Palette) => palette.get(key)?.label ?? key;
 
+function CoverSlide({ name, year, start }: { name: string; year: number; start: () => void }) {
+    return (
+        <>
+            <Label>Pruhue Wrapped {year}</Label>
+            <h1 className="max-w-full text-4xl leading-tight font-bold short:text-3xl">
+                <span className="block truncate">{name},</span> your 31 Nights
+            </h1>
+            <Button size="lg" fullWidth onClick={start} className="my-3 shrink-0 short:my-1">
+                Tap to start
+            </Button>
+        </>
+    );
+}
+
 // MonthSlide is the nights you saw, each a small window in its colors.
 function MonthSlide({ month: m, palette }: { month: Month; palette: Palette }) {
     return (
         <>
             <Big>
-                You watched the Pru {m.seen} of {m.of} nights
+                You saw the Pru {m.seen} of {m.of} nights
             </Big>
             <div
                 role="img"
                 aria-label={`${m.seen} of ${m.of} nights seen`}
-                className="grid max-h-40 min-h-20 w-full flex-1 auto-rows-fr grid-cols-8 gap-1.5"
+                className="grid w-full auto-rows-[2.25rem] grid-cols-8 gap-1.5 short:auto-rows-[1.5rem]"
             >
                 {m.nights.map((n) => (
                     <span
@@ -326,7 +362,7 @@ function NemesisSlide({ nemesis: n, palette }: { nemesis: Nemesis; palette: Pale
     return (
         <>
             <Label>Your Prudle nemesis</Label>
-            <Big>{labelOf(n.color, palette)}</Big>
+            <Huge>{labelOf(n.color, palette)}</Huge>
             <Line>
                 You guessed it {n.never ? "" : "wrong "}
                 {n.times} times.{n.never && " It was never there."}
@@ -340,39 +376,51 @@ function NemesisSlide({ nemesis: n, palette }: { nemesis: Nemesis; palette: Pale
     );
 }
 
-function ColorsSlide({ colors: c, palette }: { colors: Colors; palette: Palette }) {
+// TopColorSlide is the one color you saw most, and nothing else.
+function TopColorSlide({ colors: c, first, palette }: { colors: Colors; first?: string; palette: Palette }) {
     const label = labelOf(c.top, palette);
-    // how many of its nights you caught, when that's most of them
-    const most = c.of > 1 && 2 * c.nights > c.of && c.nights < c.of;
     return (
         <>
-            <Label>Your color is {label}</Label>
-            <Big>{COLOR_NAME[c.top] ?? label}</Big>
+            <Label>Your top color is {label}</Label>
+            <Huge>{COLOR_NAME[c.top] ?? label}</Huge>
             <Line>
-                {c.of > 1 && c.nights === c.of
-                    ? `You saw it all ${c.of} nights it was on.`
-                    : most
-                      ? `You saw it ${c.nights} of the ${c.of} nights it was on.`
-                      : `Your most-seen color: ${nightsText(c.nights)}.`}
-                {c.seen > 1 && ` You saw ${c.seen} colors in all.`}
+                {c.nights === 1
+                    ? first
+                        ? `You caught it on ${monthDayOf(first)}.`
+                        : "You caught it once."
+                    : c.nights === c.of
+                      ? `You saw it all ${c.of} nights it was on.`
+                      : 2 * c.nights > c.of
+                        ? `You saw it ${c.nights} of the ${c.of} nights it was on.`
+                        : `You saw it ${nightsText(c.nights)}.`}
             </Line>
-            {c.rarest && (
-                <div className="mt-1 flex w-full items-center gap-4 rounded-xl bg-raised p-4 text-left">
-                    <span
-                        aria-hidden
-                        className="h-14 w-10 shrink-0 rounded-sm ring-1 ring-line"
-                        style={{ background: fillOf(c.rarest.color, palette) }}
-                    />
-                    <div>
-                        <p className="text-base text-muted">Your rarest catch</p>
-                        <p className="text-xl font-bold">{labelOf(c.rarest.color, palette)}</p>
-                        <p className="text-base">
-                            {c.rarest.people === 1
-                                ? "Only you saw it this December"
-                                : `One of ${c.rarest.people} people who saw it`}
-                        </p>
-                    </div>
-                </div>
+        </>
+    );
+}
+
+// ColorsSlide is every color you saw, most seen first, and the one few others did.
+function ColorsSlide({ colors: c, palette }: { colors: Colors; palette: Palette }) {
+    const rare = c.rarest;
+    return (
+        <>
+            <Big>You saw {c.all.length} colors</Big>
+            <ul className="flex w-full flex-wrap justify-center gap-x-1 gap-y-2.5 short:gap-y-1.5">
+                {c.all.map((k) => (
+                    <li key={k} className="flex w-[19%] flex-col items-center gap-1" data-color={k}>
+                        <span
+                            aria-hidden
+                            className={`h-10 w-12 rounded-md ring-1 ring-line short:h-7 ${rare?.color === k ? "outline-3 outline-offset-2 outline-accent" : ""}`}
+                            style={{ background: fillOf(k, palette) }}
+                        />
+                        <span className="text-base leading-tight short:text-sm">{labelOf(k, palette)}</span>
+                    </li>
+                ))}
+            </ul>
+            {rare && (
+                <Line>
+                    <span className="font-bold">Rarest catch: {labelOf(rare.color, palette)}.</span>{" "}
+                    {rare.people === 1 ? "Only you saw it." : `Only ${rare.people} people saw it.`}
+                </Line>
             )}
         </>
     );
@@ -400,7 +448,7 @@ function BestSlide({ best: b, night }: { best: Best; night?: WrappedResponse["be
                     />
                 )}
                 <div className={`flex min-w-0 flex-col gap-1.5 ${photo ? "items-start" : "items-center"}`}>
-                    <Label>Your best night</Label>
+                    <Label>{b.rating > 0 ? "Your top rated night" : "A night to remember"}</Label>
                     <Big>{monthDayOf(b.date)}</Big>
                     {b.rating > 0 && (
                         <Rating
@@ -494,7 +542,7 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
             <Big>
                 You earned {b.earned.length} of {b.total} badges
             </Big>
-            <ul className="grid w-[calc(100%+1rem)] grid-cols-4 gap-1 sideways:grid-cols-5">
+            <ul className="grid w-[calc(100%+1rem)] grid-cols-4 gap-1 sideways:grid-cols-6">
                 {Object.keys(BADGES).map((k) =>
                     earned.has(k) ? (
                         <li key={k} className="flex">
@@ -523,14 +571,34 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
     );
 }
 
-function SummarySlide({ name, year, summary: s }: { name: string; year: number; summary: Summary }) {
+function SummarySlide({
+    name,
+    year,
+    summary: s,
+    palette,
+}: {
+    name: string;
+    year: number;
+    summary: Summary;
+    palette: Palette;
+}) {
     const router = useRouter();
-    const rows: [string, string][] = [];
+    const rows: [string, React.ReactNode][] = [];
     if (s.seen > 0) rows.push(["Nights", `${s.seen} of ${s.of}`]);
     if (s.average > 0) rows.push(["Average", `★ ${s.average.toFixed(1)}`]);
     if (s.played) rows.push(["Prudle", `${s.place ? `${placeText(s.place)}, ` : ""}${s.points} points`]);
-    if (s.colors.length) rows.push(["Color", COLOR_NAME[s.colors[0]] ?? s.colors[0]]);
-    if (s.best_badge) rows.push(["Best badge", badgeName(s.best_badge)]);
+    if (s.colors.length)
+        rows.push([
+            "Top color",
+            <span key="color" className="flex items-center gap-2">
+                <span
+                    aria-hidden
+                    className="h-5 w-7 rounded-sm ring-1 ring-line"
+                    style={{ background: fillOf(s.colors[0], palette) }}
+                />
+                {labelOf(s.colors[0], palette)}
+            </span>,
+        ]);
     return (
         <>
             <h1 className="flex max-w-full shrink-0 gap-2 text-3xl leading-tight font-bold short:text-2xl">

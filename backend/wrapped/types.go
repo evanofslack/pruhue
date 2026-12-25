@@ -90,11 +90,12 @@ type Colors struct {
 	Nights int                 `json:"nights"` // how many you saw it on
 	Of     int                 `json:"of"`     // how many it was on
 	Three  []schedule.ColorKey `json:"three"`  // your top three, or fewer
-	Seen   int                 `json:"seen"`   // different colors
+	All    []schedule.ColorKey `json:"all"`    // every color you saw, most seen first
 	Rarest *Rarest             `json:"rarest,omitempty"`
 }
 
-// Rarest is the color you saw that the fewest people did.
+// Rarest is the color you saw that the fewest people did, at most a third of
+// those who watched.
 type Rarest struct {
 	Color  schedule.ColorKey `json:"color"`
 	People int               `json:"people"` // with you

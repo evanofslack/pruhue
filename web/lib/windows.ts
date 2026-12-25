@@ -387,7 +387,8 @@ export function minuteOf(ms: number, night: string): number {
 }
 
 // The tower's windows can spell a word or a number, like the real building's
-// GO PATS: Pruhue Wrapped's signs. The font is 3×5, a string per row.
+// GO PATS: Pruhue Wrapped's signs. The font is 3×5 (M and W
+// are 5 wide), a string per row.
 const FONT: Record<string, string> = {
     "0": "111 101 101 101 111",
     "1": "010 110 010 010 111",
@@ -411,17 +412,17 @@ const FONT: Record<string, string> = {
     J: "001 001 001 101 010",
     K: "101 101 110 101 101",
     L: "100 100 100 100 111",
-    M: "101 111 111 101 101",
+    M: "10001 11011 10101 10001 10001",
     N: "110 101 101 101 101",
     O: "010 101 101 101 010",
-    P: "110 101 110 100 100",
+    P: "111 101 111 100 100",
     Q: "010 101 101 111 011",
-    R: "110 101 110 101 101",
+    R: "111 101 110 101 101",
     S: "011 100 010 001 110",
     T: "111 010 010 010 010",
     U: "101 101 101 101 111",
     V: "101 101 101 101 010",
-    W: "101 101 111 111 101",
+    W: "10001 10001 10101 11011 10001",
     X: "101 101 010 101 101",
     Y: "101 101 010 010 010",
     Z: "111 001 010 100 111",

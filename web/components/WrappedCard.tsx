@@ -8,9 +8,9 @@ import { useAuth } from "@/lib/auth";
 import { wrappedSeen } from "@/lib/wrapped";
 
 // WrappedCard is the way into Pruhue Wrapped, each person's December as a short
-// story (/wrapped): under tonight all through December as a teaser, then in
-// January the link, until this browser has opened it. No card in January for
-// someone with nothing to wrap. Signed out it says to sign in, since a Wrapped
+// story (/wrapped): under tonight all through December as a teaser, then the
+// link all through January. Once this browser has opened it the sticker goes and
+// it offers to watch again. No card in January for someone with nothing to wrap. Signed out it says to sign in, since a Wrapped
 // is made of what you logged and played.
 export function WrappedCard({ tonight }: { tonight: string }) {
     const { me } = useAuth();
@@ -23,13 +23,16 @@ export function WrappedCard({ tonight }: { tonight: string }) {
         if (year) setSeen(wrappedSeen(year));
     }, [year]);
     if (me === undefined || (month !== "12" && !january)) return null;
-    if (me && january && (!data?.open || !data.years.includes(data.year) || seen)) return null;
-    const card = "relative flex flex-col gap-1 rounded-xl bg-panel p-4 pt-6";
+    if (me && january && (!data?.open || !data.years.includes(data.year))) return null;
+    const again = !!me && january && seen;
+    const card = `relative flex flex-col gap-1 rounded-xl bg-panel p-4 ${again ? "" : "pt-6"}`;
     const inside = (
         <>
-            <span className="sticker-pulse pointer-events-none absolute -top-4 right-3 z-10 rounded-lg bg-wrapped px-3 py-1 text-base font-extrabold text-on-wrapped shadow-lg ring-2 ring-surface">
-                {january ? "it's here!" : "coming soon"}
-            </span>
+            {!again && (
+                <span className="sticker-pulse pointer-events-none absolute -top-4 right-3 z-10 rounded-lg bg-wrapped px-3 py-1 text-base font-extrabold text-on-wrapped shadow-lg ring-2 ring-surface">
+                    {january ? "it's here!" : "coming soon"}
+                </span>
+            )}
             <h2 className="text-2xl font-bold">Your Pruhue Wrapped</h2>
         </>
     );
@@ -38,7 +41,9 @@ export function WrappedCard({ tonight }: { tonight: string }) {
             {me && january ? (
                 <Link href="/wrapped" className={`${card} hover:bg-raised`}>
                     {inside}
-                    <p className="text-lg text-muted">Your 31 Nights is ready.</p>
+                    <p className="text-lg text-muted">
+                        {again ? "Watch your 31 Nights again." : "Your 31 Nights is ready."}
+                    </p>
                 </Link>
             ) : (
                 <div className={card}>

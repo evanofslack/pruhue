@@ -95,6 +95,8 @@ func TestWatchingBadges(t *testing.T) {
 		{"never alone", "lone_watcher", false, func(s *Season) { s.saw(1, 1); s.saw(2, 1) }},
 		{"every weekend", "weekend_warrior", true, func(s *Season) { s.saw(1, weekends...) }},
 		{"a Saturday missed", "weekend_warrior", false, func(s *Season) { s.saw(1, weekends[:7]...) }},
+		{"the last night", "grand_finale", true, func(s *Season) { s.saw(1, 31) }},
+		{"the night before the last", "grand_finale", false, func(s *Season) { s.saw(1, 30) }},
 		{"six colors", "rainbow_chaser", true, func(s *Season) { s.saw(1, 1, 2, 3, 4) }},
 		{"five colors", "rainbow_chaser", false, func(s *Season) { s.saw(1, 1, 2, 3) }},
 	} {
@@ -292,12 +294,18 @@ func TestTopColorTies(t *testing.T) {
 	s := season(map[int]keys{1: {schedule.Red}, 2: {schedule.Blue}, 3: {schedule.Red}, 4: {schedule.Green}})
 	s.saw(1, 1, 2)
 	s.saw(2, 1, 3)
+	s.saw(3, 1)
 	w := Build(s)[1]
-	if c := w.Colors; c.Top != schedule.Blue || c.Nights != 1 || c.Of != 1 || !slices.Equal(c.Three, keys{schedule.Blue, schedule.Red}) {
+	if c := w.Colors; c.Top != schedule.Blue || c.Nights != 1 || c.Of != 1 || !slices.Equal(c.Three, keys{schedule.Blue, schedule.Red}) || !slices.Equal(c.All, c.Three) {
 		t.Errorf("rarer wins = %+v", c)
 	}
 	if r := w.Colors.Rarest; r == nil || r.Color != schedule.Blue || r.People != 1 {
 		t.Errorf("rarest = %+v", r)
+	}
+	// two of three seeing it is no catch
+	s.saw(3, 2)
+	if r := Build(s)[1].Colors.Rarest; r != nil {
+		t.Errorf("two of three = %+v", r)
 	}
 	// level everywhere: spectrum order; and what everyone saw is no catch
 	s = season(map[int]keys{1: {schedule.Blue}, 2: {schedule.Red}})
@@ -435,7 +443,7 @@ func TestBestBadge(t *testing.T) {
 	if k := best(earned[:1], map[string]int{"early_bird": 3}, 3); k != "" {
 		t.Errorf("everyone's = %s", k)
 	}
-	if len(Keys) != 23 {
+	if len(Keys) != 24 {
 		t.Errorf("%d badges", len(Keys))
 	}
 }

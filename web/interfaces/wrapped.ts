@@ -107,11 +107,12 @@ export interface Colors {
   nights: number /* int */; // how many you saw it on
   of: number /* int */; // how many it was on
   three: schedule.ColorKey[]; // your top three, or fewer
-  seen: number /* int */; // different colors
+  all: schedule.ColorKey[]; // every color you saw, most seen first
   rarest?: Rarest;
 }
 /**
- * Rarest is the color you saw that the fewest people did.
+ * Rarest is the color you saw that the fewest people did, at most a third of
+ * those who watched.
  */
 export interface Rarest {
   color: schedule.ColorKey;
