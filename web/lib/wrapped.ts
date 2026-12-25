@@ -1,7 +1,5 @@
 import type { Color, ColorKey } from "@/interfaces/schedule";
 import type { Compare, Place, Summary } from "@/interfaces/wrapped";
-import { bandsOf } from "@/lib/palette";
-import { mute } from "@/lib/print";
 import { ordinal } from "@/lib/prudle";
 
 // Pruhue Wrapped's words. The server (backend/wrapped) sends only keys and
@@ -145,27 +143,19 @@ export function compareText(c: Compare): string {
 
 export const placeText = (p: Place) => (p.tied ? `Tied for ${ordinal(p.rank)}` : `${ordinal(p.rank)} place`);
 
-// Fact is one of the poster's: a big word or number and what it is. bands are
-// a color's own, drawn as a swatch beside its name.
+// Fact is one of the poster's: a big word or number and what it is.
 export interface Fact {
     key: string;
     big: string;
     small: string;
-    bands?: string[];
 }
 
-// factsOf is the last slide's facts and the shared picture's, four at most.
+// factsOf is the last slide's facts, four at most.
 export function factsOf(s: Summary, palette: Map<ColorKey, Color>): Fact[] {
     const out: Fact[] = [];
     if (s.seen > 0) out.push({ key: "nights", big: `${s.seen} of ${s.of}`, small: "nights seen" });
     const top = s.colors[0];
-    if (top)
-        out.push({
-            key: "color",
-            big: palette.get(top)?.label ?? top,
-            small: "top color",
-            bands: bandsOf([top], palette).map((c) => mute(c)),
-        });
+    if (top) out.push({ key: "color", big: palette.get(top)?.label ?? top, small: "top color" });
     if (s.average > 0) out.push({ key: "stars", big: `★ ${s.average.toFixed(1)}`, small: "average rating" });
     if (s.played)
         out.push(
@@ -176,10 +166,23 @@ export function factsOf(s: Summary, palette: Map<ColorKey, Color>): Fact[] {
     return out;
 }
 
-// shareText goes with the picture.
-export function shareText(year: number, s: Summary, site: string): string {
-    const seen = s.seen > 0 ? `: I saw the Pru ${s.seen} of ${s.of} nights` : "";
-    return `My ${year} Pruhue Wrapped${seen}\n${site}`;
+// shareText is your December for a message: only what there is to say, nobody
+// else named, the link last.
+export function shareText(year: number, s: Summary, palette: Map<ColorKey, Color>, site: string): string {
+    const facts: string[] = [];
+    if (s.average > 0) facts.push(`★ ${s.average.toFixed(1)} average`);
+    const top = s.colors[0];
+    if (top) facts.push(`top color ${(palette.get(top)?.label ?? top).toLowerCase()}`);
+    if (s.place) facts.push(`${ordinal(s.place.rank)} in Prudle`);
+    else if (s.points > 0) facts.push(`${s.points} Prudle points`);
+    return [
+        `My ${year} Pruhue Wrapped`,
+        s.seen > 0 && `I saw the Pru ${s.seen} of ${s.of} nights`,
+        facts.join(" · "),
+        site,
+    ]
+        .filter(Boolean)
+        .join("\n");
 }
 
 // clock is minutes from noon as a time: 300 is "5 PM", 312 "5:12 PM".

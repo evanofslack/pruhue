@@ -311,9 +311,9 @@ ICS UIDs. Don't rename them without a migration.
   both after any change. A computer gets the same slide in a phone-shaped card.
   e2e `wrapped.mjs` (its own server on :8095, December 2025 seeded, its clock moved from December to February) checks the fit.
   Nights, colors, badges and lamps light one by one (`.lights`), and the nemesis keeps its color back until they have (`Slide.tells`,
-  `.told`); all at once with reduced motion. The last slide is a poster of up to four facts (`factsOf`), and `lib/poster.ts` draws
-  the same as a 1080×1920 png as it opens (before the tap: a phone's share sheet needs one), from the tower's svg layers without
-  their filters (Safari); it's shared with its text, or saved where a browser can't share files. Linked from the account menu and your own page,
+  `.told`); all at once with reduced motion. The last slide is a poster of up to four facts (`factsOf`) and a
+  small Share: words only (`shareText`, the home page's link last), in the phone's share sheet or copied where there's none.
+  Linked from the account menu and your own page,
   which also shows everyone's earned badges.
   `WrappedCard.tsx`, on `/` right under tonight, says "coming soon" in December and all January "it's here!" to those with one;
   once this browser has opened it (`prulights.wrapped.seen.<year>`) it offers to watch again, without the sticker. Its purple sticker (`.sticker-pulse`, the `wrapped` token) is
