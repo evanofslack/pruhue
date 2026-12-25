@@ -238,6 +238,35 @@
     }
 }
 
+/* the tower's windows switching to a sign, a floor at a time (each has its delay) */
+@keyframes sign {
+    from {
+        opacity: var(--from);
+    }
+    to {
+        opacity: var(--to);
+    }
+}
+.sign-on {
+    --from: 0;
+    --to: 1;
+}
+.sign-off {
+    --from: 1;
+    --to: 0;
+}
+.sign-on,
+.sign-off {
+    opacity: var(--to);
+    animation: sign 30ms steps(1, end) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+    .sign-on,
+    .sign-off {
+        animation: none;
+    }
+}
+
 /* the Prudle card's "Play now!" sticker: tilted, with a little wiggle now and then */
 @keyframes sticker {
     0%,

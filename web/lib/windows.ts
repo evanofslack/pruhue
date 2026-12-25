@@ -385,3 +385,84 @@ export function minuteOf(ms: number, night: string): number {
     const days = (Date.UTC(+p.year, +p.month - 1, +p.day) - Date.parse(`${night}T00:00:00Z`)) / 86_400_000;
     return days * 1440 + +p.hour * 60 + +p.minute + +p.second / 60 - 720;
 }
+
+// The tower's windows can spell a word or a number, like the real building's
+// GO PATS: Pruhue Wrapped's signs. The font is 3×5, a string per row.
+const FONT: Record<string, string> = {
+    "0": "111 101 101 101 111",
+    "1": "010 110 010 010 111",
+    "2": "111 001 111 100 111",
+    "3": "111 001 111 001 111",
+    "4": "101 101 111 001 001",
+    "5": "111 100 111 001 111",
+    "6": "111 100 111 101 111",
+    "7": "111 001 001 010 010",
+    "8": "111 101 111 101 111",
+    "9": "111 101 111 001 111",
+    A: "010 101 111 101 101",
+    B: "110 101 110 101 110",
+    C: "011 100 100 100 011",
+    D: "110 101 101 101 110",
+    E: "111 100 110 100 111",
+    F: "111 100 110 100 100",
+    G: "011 100 101 101 011",
+    H: "101 101 111 101 101",
+    I: "111 010 010 010 111",
+    J: "001 001 001 101 010",
+    K: "101 101 110 101 101",
+    L: "100 100 100 100 111",
+    M: "101 111 111 101 101",
+    N: "110 101 101 101 101",
+    O: "010 101 101 101 010",
+    P: "110 101 110 100 100",
+    Q: "010 101 101 111 011",
+    R: "110 101 110 101 101",
+    S: "011 100 010 001 110",
+    T: "111 010 010 010 010",
+    U: "101 101 101 101 111",
+    V: "101 101 101 101 010",
+    W: "101 101 111 111 101",
+    X: "101 101 010 101 101",
+    Y: "101 101 010 010 010",
+    Z: "111 001 010 100 111",
+    "#": "101 111 101 111 101",
+    ".": "0 0 0 0 1",
+    " ": "0 0 0 0 0",
+};
+const SIGN = "#f3dfb4"; // the observatory's warm white, a little brighter to read
+
+// signWindows is a tower (floors top first) spelling text: for each floor the
+// windows that are lit. It starts under the top floor and stands 10 floors
+// tall, above the first mechanical floor, so nothing cuts through it; letters
+// are as wide as fit, 2–4 windows a stroke. More than 5 characters are drawn at
+// half the height, up to 10. Under it a few offices are still on, so it's a
+// building and not a scoreboard.
+export function signWindows(floors: Win[][], text: string): Light[][] {
+    const glyphs = [...text.toUpperCase()].flatMap((c) => (FONT[c] ? [FONT[c].split(" ")] : []));
+    const rows = [0, 1, 2, 3, 4].map((r) => glyphs.map((g) => g[r]).join("0"));
+    const across = floors[0]?.length ?? 0;
+    const cols = rows[0].length;
+    const wide = Math.max(1, Math.min(4, Math.floor((across - 2) / Math.max(1, cols))));
+    const tall = wide > 1 ? 2 : 1;
+    const left = Math.floor((across - cols * wide) / 2);
+    const seed = seedOf(text);
+    return floors.map((floor, f) => {
+        const lit = (w: Win, color: string, alpha: number): Light => ({
+            ...w,
+            group: -1,
+            color,
+            alpha,
+            on: MORNING,
+            off: ROLLOVER,
+        });
+        const row = rows[Math.floor((f - 1) / tall)];
+        if (f >= 1 && row !== undefined)
+            return floor.flatMap((w, i) =>
+                row[Math.floor((i - left) / wide)] === "1" ? [lit(w, SIGN, 1)] : [],
+            );
+        if (f <= 5 * tall + 1) return [];
+        return stray(floor, f, { chance: 0.3, most: 4 }, seed, -1, OFFICE[0]).map((w) =>
+            lit(w, w.color, DIM),
+        );
+    });
+}

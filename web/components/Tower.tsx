@@ -14,6 +14,7 @@ import {
     nextChange,
     noise,
     planFor,
+    signWindows,
 } from "@/lib/windows";
 
 // Tower draws the Prudential Tower over the Back Bay skyline, its crown lit in
@@ -42,6 +43,9 @@ interface TowerProps {
     night?: string;
     // follow the clock: the windows switch as the night goes on
     live?: boolean;
+    // a number or short word its windows spell instead of the night's lights
+    // (lib/windows.ts signWindows): up to 5 characters, 10 small ones
+    sign?: string;
 }
 
 // Geometry, from the spire's tip, x from the center line (art.go).
@@ -210,10 +214,13 @@ export function Tower({
     title,
     night = "",
     live = false,
+    sign,
 }: TowerProps) {
     const plan = useMemo(() => planFor(night, ART.hood), [night]);
     const minute = useNightMinute(night, live, plan);
     const lights = useMemo(() => litAt(plan, minute), [plan, minute]);
+    // with a sign the scene keeps everyone else's lights, and the tower's are SignLights'
+    const scene = useMemo(() => (sign ? lights.filter((l) => l.group >= 0) : lights), [sign, lights]);
     const key = bands.join(",");
     const colors = useMemo(() => key.split(",").map((c) => ink(c)), [key]);
 
@@ -224,7 +231,8 @@ export function Tower({
             className={`relative overflow-hidden ${className ?? ""}`}
             style={{ background: SKIES[sky].stops[1] }}
         >
-            <Scene bands={colors} sky={sky} skyline={skyline} lights={lights} />
+            <Scene bands={colors} sky={sky} skyline={skyline} lights={scene} />
+            {sign && <SignLights sign={sign} lights={lights} opacity={SKIES[sky].windows} />}
             {/* the beacons are their own layer, so their blinking never repaints the scene */}
             <svg
                 viewBox={`0 0 ${W} ${H}`}
@@ -245,6 +253,60 @@ export function Tower({
                 ))}
             </svg>
         </div>
+    );
+}
+
+// the floors that show over the brownstones' roofs
+const SHOWN = ART.hood.floors.filter((row) => row[0].y < H - 66);
+
+// SignLights is the tower's windows spelling its sign. The floors switch one at
+// a time from the top (.sign-on, .sign-off), from the night's lights at first
+// and from the last sign after that. It's its own layer, like the beacons, so
+// switching never repaints the scene.
+function SignLights({ sign, lights, opacity }: { sign: string; lights: Light[]; opacity: number }) {
+    const [now, setNow] = useState<{ sign: string; last?: string }>({ sign });
+    if (now.sign !== sign) setNow({ sign, last: now.sign });
+    const { last } = now;
+    const from = useMemo(() => {
+        if (last) return signWindows(SHOWN, last);
+        const rows = new Map(SHOWN.map((row) => [row[0].y, [] as Light[]]));
+        for (const l of lights) if (l.group < 0) rows.get(l.y)?.push(l);
+        return [...rows.values()];
+    }, [last, lights]);
+    const to = useMemo(() => signWindows(SHOWN, sign), [sign]);
+    const draw = (rows: Light[][], name: string) =>
+        rows.map(
+            (row, f) =>
+                row.length > 0 && (
+                    <g key={`${name}-${f}`} className={name} style={{ animationDelay: `${f * 30}ms` }}>
+                        {row.map((l, i) => (
+                            <rect
+                                key={i}
+                                x={l.x}
+                                y={l.y}
+                                width={l.w}
+                                height={l.h}
+                                fill={l.color}
+                                opacity={l.alpha}
+                            />
+                        ))}
+                    </g>
+                ),
+        );
+    return (
+        <svg
+            key={sign}
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="xMidYMin slice"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            aria-hidden
+            data-sign={sign}
+        >
+            <g shapeRendering="crispEdges">
+                <g opacity={last ? 1 : opacity}>{draw(from, "sign-off")}</g>
+                {draw(to, "sign-on")}
+            </g>
+        </svg>
     );
 }
 
