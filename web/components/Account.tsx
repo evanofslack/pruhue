@@ -13,7 +13,10 @@ import {
     IconUserPlus,
     IconUserCircle,
     IconPuzzle,
+    IconSparkles,
 } from "@tabler/icons-react";
+import type { MyWrapped } from "@/interfaces/api";
+import { useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { FeedbackModal } from "./FeedbackModal";
 import { InviteModal } from "./InviteModal";
@@ -22,6 +25,7 @@ import { InviteModal } from "./InviteModal";
 export function Account() {
     const { me, signOut } = useAuth();
     const router = useRouter();
+    const { data: wrapped } = useApi<MyWrapped>(me ? "/me/wrapped" : null);
     const [inviting, setInviting] = useState(false);
     const [feedback, setFeedback] = useState(false);
 
@@ -75,6 +79,11 @@ export function Account() {
                     <Menu.Item component={Link} href="/prudle" leftSection={<IconPuzzle size={16} />}>
                         Prudle
                     </Menu.Item>
+                    {!!wrapped?.years.length && (
+                        <Menu.Item component={Link} href="/wrapped" leftSection={<IconSparkles size={16} />}>
+                            Your Wrapped
+                        </Menu.Item>
+                    )}
                     <Menu.Item component={Link} href="/settings" leftSection={<IconAdjustments size={16} />}>
                         Settings
                     </Menu.Item>
