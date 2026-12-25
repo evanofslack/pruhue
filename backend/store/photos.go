@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/evanofslack/pruhue/schedule"
+	"github.com/evanofslack/pruhue/wrapped"
 )
 
 // PhotoInfo is what a listing says about a sighting's photo.
@@ -83,4 +84,25 @@ func (s *Store) PhotoImage(ctx context.Context, v Viewer, sha string, thumb bool
 		return nil, ErrNotFound
 	}
 	return b, err
+}
+
+// SeasonPhotos is every photo of the nights from from to to that v sees, in
+// date order, for Wrapped's collages. No image data.
+func (s *Store) SeasonPhotos(ctx context.Context, v Viewer, from, to schedule.Date) ([]wrapped.Photo, error) {
+	rows, err := s.DB.QueryContext(ctx, `select p.user_id, p.date, p.sha256, p.width, p.height
+		from photos p join users u on u.id = p.user_id
+		where p.date between ? and ? and `+v.SeesPhotos("u")+` order by p.date, p.user_id`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []wrapped.Photo
+	for rows.Next() {
+		var p wrapped.Photo
+		if err := rows.Scan(&p.UserID, &p.Date, &p.SHA256, &p.Width, &p.Height); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

@@ -81,7 +81,7 @@ async function walk(p, each = async () => {}) {
     for (;;) {
         keys.push(await slide(p));
         await each(keys.at(-1));
-        if (keys.at(-1) === "summary" || keys.length > 12) return keys;
+        if (keys.at(-1) === "summary" || keys.length > 14) return keys;
         await p.keyboard.press("ArrowRight");
         await p.waitForFunction((k) => document.querySelector(".story").dataset.slide !== k, keys.at(-1));
     }
@@ -90,6 +90,29 @@ const story = async (p, url = `${URL}/wrapped`) => {
     await p.goto(url);
     await p.waitForSelector(".story");
 };
+
+// addPhotos puts a picture on some nights, each its own color
+const addPhotos = (p, dates, hue) =>
+    p.evaluate(
+        async ([dates, hue]) => {
+            for (const [i, date] of dates.entries()) {
+                const c = Object.assign(document.createElement("canvas"), { width: 600, height: 800 });
+                const g = c.getContext("2d");
+                g.fillStyle = `hsl(${hue + i * 25} 60% 45%)`;
+                g.fillRect(0, 0, 600, 800);
+                g.fillStyle = "#fff";
+                g.fillRect(240, 200, 120, 600);
+                const body = await new Promise((r) => c.toBlob(r, "image/jpeg"));
+                const res = await fetch(`/api/v1/me/sightings/${date}/photo`, {
+                    method: "PUT",
+                    body,
+                    headers: { "Content-Type": "image/jpeg" },
+                });
+                if (!res.ok) throw new Error(`photo ${date}: ${res.status} ${await res.text()}`);
+            }
+        },
+        [dates, hue],
+    );
 
 cli("seed", "-seed", "5");
 const browser = await launch();
@@ -109,9 +132,14 @@ await story(ada, `${URL}/wrapped?preview=1`);
 const early = await walk(ada);
 check("an admin's preview, no Prudle", early[0] === "cover" && early[1] === "month" && !early.includes("prudle"), early.join());
 
-// January: Logan logged and played a lot
+// January: Logan logged and played a lot, and he and Roman add photos of the
+// December nights still open
 await serve(JANUARY);
 const logan = await enter(browser, invite("-for-user", "Logan"), "", JANUARY);
+const roman = await enter(browser, invite("-for-user", "Roman"), "", JANUARY);
+const OPEN = ["2025-12-29", "2025-12-30", "2025-12-31"];
+await addPhotos(logan, OPEN, 200);
+await addPhotos(roman, OPEN, 20);
 await card(logan).waitFor();
 check("January: it's here", (await card(logan).textContent()).includes("it's here!"));
 await card(logan).locator("a").click();
@@ -132,11 +160,17 @@ const keys = await walk(logan, async (k) => {
 });
 check(
     "every slide, in order",
-    keys.join() === "cover,month,color,colors,best,hour,prudle,nemesis,badges,summary",
+    keys.join() === "cover,month,color,colors,best,photos,hour,prudle,nemesis,badges,everyone,summary",
     keys.join(),
 );
 check("nights seen", /You saw the Pru \d+ of 31 nights/.test(said.month.replace(/\s+/g, " ")), said.month);
 check("the top rated night", said.best.includes("Your top rated night"));
+check("your photos", said.photos.trim() === "You took 3 photos", said.photos);
+check(
+    "everyone's, nobody named",
+    said.everyone.replace(/\s+/g, " ").trim() === "31 Nights, 6 photos from everyone you watched with",
+    said.everyone,
+);
 check("24 badges", /of 24 badges/.test(said.badges.replace(/\s+/g, " ")));
 check("the poster has no badge", !/badge/i.test(said.summary) && said.summary.includes("top color"));
 
@@ -184,6 +218,13 @@ await card(logan).waitFor();
 const after = await card(logan).textContent();
 check("seen, the card stays without its sticker", after.includes("again") && !after.includes("it's here!"), after);
 
+let shas = [];
+await logan.route("**/photos/*/thumb.jpg", (r) => {
+    const sha = r.request().url().split("/").at(-2);
+    if (sha.startsWith("f")) return r.fulfill({ status: 200, contentType: "image/jpeg", body: "" });
+    if (!sha.startsWith("0".repeat(60))) return r.continue();
+    return r.continue({ url: `${URL}/api/v1/photos/${shas[Number(sha) % 6]}/thumb.jpg` });
+});
 // the longest there is of everything still fits, with the sign in view
 await logan.route("**/api/v1/me/wrapped/2025", async (r) => {
     const res = await r.fetch();
@@ -201,6 +242,16 @@ await logan.route("**/api/v1/me/wrapped/2025", async (r) => {
     w.hour.hour = 22;
     Object.assign(w.prudle, { points: 512, called_its: 12, place: { rank: 3, tied: true } });
     w.prudle.nemesis.times = 24;
+    // 12 and 24 pictures, the few there are over and over, and one that won't load
+    const picks = (n) =>
+        Array.from({ length: n }, (_, i) => ({
+            ...d.everyone.picks[i % 6],
+            sha256: String(i).padStart(64, "0"),
+            date: `2025-12-${String(i + 1).padStart(2, "0")}`,
+        }));
+    shas = d.everyone.picks.map((p) => p.sha256);
+    d.photos = { count: 31, picks: picks(12) };
+    d.everyone = { count: 155, picks: [...picks(24), { ...picks(1)[0], sha256: "f".repeat(64) }] };
     w.badges.earned = [
         ...["early_bird", "night_owl", "on_a_roll", "golden_streak", "completionist", "lone_watcher"],
         ...["weekend_warrior", "grand_finale", "rainbow_chaser", "five_star_night", "generous_soul", "tough_crowd"],
@@ -236,17 +287,27 @@ for (const [width, height] of [
     await logan.setViewportSize({ width, height });
     await story(logan);
     const bad = [];
+    const tiles = {};
     await walk(logan, async (k) => {
         const m = await logan.evaluate(misfits);
         if (m.length) bad.push(`${k}: ${m.slice(0, 3).join(", ")}`);
+        const imgs = logan.locator(".story-photos img");
+        if (await imgs.count()) {
+            await logan.waitForFunction(() =>
+                [...document.querySelectorAll(".story-photos img")].every((i) => i.naturalWidth > 0),
+            );
+            tiles[k] = await imgs.count();
+            const { width: size } = await imgs.first().boundingBox();
+            if (size < 36) bad.push(`${k}: ${size}px tiles`);
+        }
         await shot(logan, `wrapped-${width}x${height}-${k}`);
     });
     check(`fits ${width}×${height}`, bad.length === 0, bad.join(" | "));
+    check("all its pictures but the broken one", tiles.photos === 12 && tiles.everyone === 24, JSON.stringify(tiles));
 }
 check("no page errors", logan.errors.length === 0, logan.errors.join(" | "));
 
 // Roman saw a couple of nights: no hour to speak of
-const roman = await enter(browser, invite("-for-user", "Roman"), "", JANUARY);
 await story(roman);
 const few = await walk(roman);
 check("a light watcher skips the hour", few[0] === "cover" && few.includes("month") && !few.includes("hour"), few.join());

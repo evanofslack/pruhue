@@ -134,7 +134,7 @@ type Badge struct {
 	Count int    `json:"count"`
 }
 
-// Summary is the last slide's and the shared picture's.
+// Summary is the last slide's and the shared words'.
 type Summary struct {
 	Seen      int                 `json:"seen"`
 	Of        int                 `json:"of"`
