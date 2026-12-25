@@ -49,6 +49,9 @@ await wren.waitForSelector(`${night("2026-12-11")} [data-mark=hidden]`);
 check("later nights are hidden on the calendar", true);
 check("no colors named in the week", !(await wren.locator("#week").textContent()).includes("Red"));
 await shot(wren, "prudle-board");
+const wrapped = wren.locator("section[aria-label='Pruhue Wrapped']");
+check("Wrapped is coming soon", (await wrapped.textContent()).includes("coming soon"));
+check("signed in, no sign-in on the Wrapped card", (await wrapped.locator("a").count()) === 0);
 await wren.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
 check("no sticker on past nights while tonight waits", (await wren.locator("section[aria-label=Prudle] >> text=Play now!").count()) === 0);
 
@@ -142,6 +145,7 @@ check("signed out, tonight is a game", (await guest.locator("h1").first().textCo
 await guest.waitForSelector(`${night("2026-12-11")} [data-mark=hidden]`);
 check("signed out, later nights are hidden", (await guest.locator(`${night("2026-12-10")} [data-mark=hidden]`).count()) === 1);
 check("signed out, no colors named in the week", !(await guest.locator("#week").textContent()).includes("Red"));
+check("signed out, Wrapped asks to sign in", (await guest.locator("section[aria-label='Pruhue Wrapped'] a[href='/login?next=/']").count()) === 1);
 await guest.click('button[aria-label="Red"]');
 await guest.click(btn("Guess 1 color"));
 await guest.waitForSelector('[aria-label="Your Prudle"]');
