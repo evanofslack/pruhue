@@ -5,13 +5,23 @@ packages:
     include_files: [palette.go, schedule.go]
     type_mappings:
       time.Time: "string"
-  - path: "github.com/evanofslack/pruhue/server"
-    output_path: "../web/interfaces/api.ts"
-    include_files: [apitypes.go, authtypes.go, sightingtypes.go, prudletypes.go, devicetypes.go, devrender.go]
+  - path: "github.com/evanofslack/pruhue/wrapped"
+    output_path: "../web/interfaces/wrapped.ts"
+    include_files: [types.go]
     frontmatter: |
       import type * as schedule from "./schedule";
     type_mappings:
+      schedule.Date: "schedule.Date"
+      schedule.ColorKey: "schedule.ColorKey"
+  - path: "github.com/evanofslack/pruhue/server"
+    output_path: "../web/interfaces/api.ts"
+    include_files: [apitypes.go, authtypes.go, sightingtypes.go, prudletypes.go, wrappedtypes.go, devicetypes.go, devrender.go]
+    frontmatter: |
+      import type * as schedule from "./schedule";
+      import type * as wrapped from "./wrapped";
+    type_mappings:
       time.Time: "string"
+      wrapped.Wrapped: "wrapped.Wrapped"
       schedule.Date: "schedule.Date"
       schedule.Lighting: "schedule.Lighting"
       schedule.Color: "schedule.Color"

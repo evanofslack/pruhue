@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/evanofslack/pruhue/schedule"
 	"github.com/evanofslack/pruhue/store"
 )
 
@@ -29,6 +31,11 @@ func TestVisibilityRoutes(t *testing.T) {
 	call(t, s, "POST", "/api/v1/me/prudle/"+night+"/pass", `{}`, mom)
 	call(t, s, "POST", "/api/v1/me/prudle/"+night+"/pass", `{}`, ann)
 	call(t, s, "POST", "/api/v1/me/prudle/"+night+"/pass", `{}`, boss)
+	// Ann called an earlier night, so she has a badge as Mom does
+	if err := s.store.SavePrudleGame(ctx, store.PrudleGame{UserID: annU.ID, Date: "2026-12-10", Answer: []schedule.ColorKey{schedule.Red},
+		Guesses: [][]schedule.ColorKey{{schedule.Red}}, Status: store.PrudleWon, CreatedAt: s.now(), FinishedAt: s.now()}); err != nil {
+		t.Fatal(err)
+	}
 	// and all three finish practice round 1
 	addPast(t, s)
 	if err := s.BuildPractice(ctx); err != nil {
@@ -73,8 +80,16 @@ func TestVisibilityRoutes(t *testing.T) {
 			out["board"] = append(out["board"], x.Name)
 		}
 		for name, id := range map[string]int64{"Mom": momU.ID, "Ann": annU.ID} {
-			if call(t, s, "GET", "/api/v1/users/"+strconv.FormatInt(id, 10), "", token).Code == 200 {
+			if rec := call(t, s, "GET", "/api/v1/users/"+strconv.FormatInt(id, 10), "", token); rec.Code == 200 {
 				out["person"] = append(out["person"], name)
+			}
+			// their Wrapped's badges, once it's open, go with the page
+			december := s.now
+			s.now = func() time.Time { return december().AddDate(0, 0, 21) }
+			rec := call(t, s, "GET", "/api/v1/users/"+strconv.FormatInt(id, 10), "", token)
+			s.now = december
+			if rec.Code == 200 && len(decodeAs[Person](t, rec.Body.Bytes()).Wrapped) == 1 {
+				out["badges"] = append(out["badges"], name)
 			}
 		}
 		for _, x := range decodeAs[People](t, call(t, s, "GET", "/api/v1/people", "", token).Body.Bytes()).People {
@@ -95,6 +110,9 @@ func TestVisibilityRoutes(t *testing.T) {
 			if fmt.Sprint(got[route]) != fmt.Sprint(want[route]) {
 				t.Errorf("%s, %s on %s = %v, want %v", when, who, route, got[route], want[route])
 			}
+		}
+		if fmt.Sprint(got["badges"]) != fmt.Sprint(want["person"]) {
+			t.Errorf("%s, %s on badges = %v, want %v", when, who, got["badges"], want["person"])
 		}
 		// practice shows the same people as a December night's games
 		if fmt.Sprint(got["practice"]) != fmt.Sprint(want["prudle"]) ||
