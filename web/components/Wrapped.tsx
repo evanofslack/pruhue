@@ -16,10 +16,13 @@ import {
     badgeName,
     clock,
     compareText,
+    factsOf,
     hour12,
     nightsText,
     placeText,
+    shareText,
 } from "@/lib/wrapped";
+import { posterOf } from "@/lib/poster";
 import { ColorLamp } from "./Lamp";
 import { Tower } from "./Tower";
 
@@ -37,8 +40,18 @@ interface Slide {
     key: string;
     sign: string;
     bands: string[]; // the crown
+    // a slide that keeps something back: the crown until then, and when (ms)
+    tells?: { bands: string[]; after: number };
     body: React.ReactNode;
 }
+
+// how far apart things light up on a slide (ms), and the most lamps for a nemesis
+const STEP = 60;
+const LAMPS = 24;
+
+// lit is one of a row of things that light up one by one (.lights in index.css);
+// all at once with reduced motion.
+const lit = (i: number, step = STEP) => ({ animationDelay: `${300 + i * step}ms` });
 
 // the crown before the story has a color: Wrapped's own violet
 const VIOLET = ["#7950f2"];
@@ -108,6 +121,7 @@ function slidesOf(
                 key: "nemesis",
                 sign: String(p.nemesis.times),
                 bands: bandsOf([p.nemesis.color], palette),
+                tells: { bands: top, after: 700 + STEP * Math.min(p.nemesis.times, LAMPS) },
                 body: <NemesisSlide nemesis={p.nemesis} palette={palette} />,
             });
     }
@@ -156,6 +170,18 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
     };
 
     const s = slides[at];
+    // what a slide keeps back is told after a moment, or right away with reduced motion
+    const [told, setTold] = useState<string>();
+    const { key, tells } = s;
+    const wait = tells?.after;
+    useEffect(() => {
+        setTold(undefined);
+        if (wait === undefined) return;
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const t = setTimeout(() => setTold(key), still ? 0 : wait);
+        return () => clearTimeout(t);
+    }, [key, wait]);
+    const waiting = !!tells && told !== key;
     const quiet = "inline-flex min-h-12 items-center gap-1 rounded-md px-3 text-lg text-muted hover:text-fg";
     // over the night sky, in either look
     const corner =
@@ -166,6 +192,7 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
                 aria-label={`Your ${data.wrapped.year} Pruhue Wrapped, ${at + 1} of ${slides.length}`}
                 className="story"
                 data-slide={s.key}
+                data-waiting={waiting || undefined}
                 onClick={onTap}
                 onTouchStart={(e) => {
                     swiped.current = false;
@@ -186,7 +213,7 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
                 <div className="story-tower">
                     <div className="story-view">
                         <Tower
-                            bands={s.bands}
+                            bands={waiting ? tells.bands : s.bands}
                             night={`${data.wrapped.year}-12-16`}
                             sign={s.sign}
                             title={`The Prudential Tower, its windows spelling ${s.sign}`}
@@ -290,15 +317,22 @@ function MonthSlide({ month: m, palette }: { month: Month; palette: Palette }) {
                 aria-label={`${m.seen} of ${m.of} nights seen`}
                 className="grid w-full auto-rows-[2.25rem] grid-cols-8 gap-1.5 short:auto-rows-[1.5rem]"
             >
-                {m.nights.map((n) => (
+                {m.nights.map((n, i) => (
                     <span
                         key={n.date}
-                        className={`flex overflow-hidden rounded-sm ring-1 ring-line ${n.seen ? "" : "opacity-70"}`}
+                        className={`overflow-hidden rounded-sm ring-1 ring-line ${n.seen ? "" : "opacity-70"}`}
                     >
-                        {n.seen &&
-                            n.colors.map((k, i) => (
-                                <span key={i} className="flex-1" style={{ background: fillOf(k, palette) }} />
-                            ))}
+                        {n.seen && (
+                            <span className="lights flex h-full" style={lit(i, 40)}>
+                                {n.colors.map((k, j) => (
+                                    <span
+                                        key={j}
+                                        className="flex-1"
+                                        style={{ background: fillOf(k, palette) }}
+                                    />
+                                ))}
+                            </span>
+                        )}
                     </span>
                 ))}
             </div>
@@ -358,19 +392,25 @@ function PrudleSlide({ prudle: p, palette }: { prudle: Prudle; palette: Palette 
     );
 }
 
+// NemesisSlide says how often before which color: its name, the lamps' color and
+// the crown's come after the lamps are counted out (Slide.tells).
 function NemesisSlide({ nemesis: n, palette }: { nemesis: Nemesis; palette: Palette }) {
     return (
         <>
             <Label>Your Prudle nemesis</Label>
-            <Huge>{labelOf(n.color, palette)}</Huge>
             <Line>
                 You guessed it {n.never ? "" : "wrong "}
                 {n.times} times.{n.never && " It was never there."}
             </Line>
-            <div aria-hidden className="flex flex-wrap justify-center gap-2 pt-1">
-                {Array.from({ length: Math.min(n.times, 24) }, (_, i) => (
-                    <ColorLamp key={i} pick={{ key: n.color, mark: "miss" }} palette={palette} size={26} />
+            <div aria-hidden className="told-color flex flex-wrap justify-center gap-2 py-1">
+                {Array.from({ length: Math.min(n.times, LAMPS) }, (_, i) => (
+                    <span key={i} className="lights flex" style={lit(i)}>
+                        <ColorLamp pick={{ key: n.color, mark: "miss" }} palette={palette} size={26} />
+                    </span>
                 ))}
+            </div>
+            <div className="told">
+                <Huge>{labelOf(n.color, palette)}</Huge>
             </div>
         </>
     );
@@ -405,8 +445,13 @@ function ColorsSlide({ colors: c, palette }: { colors: Colors; palette: Palette 
         <>
             <Big>You saw {c.all.length} colors</Big>
             <ul className="flex w-full flex-wrap justify-center gap-x-1 gap-y-2.5 short:gap-y-1.5">
-                {c.all.map((k) => (
-                    <li key={k} className="flex w-[19%] flex-col items-center gap-1" data-color={k}>
+                {c.all.map((k, i) => (
+                    <li
+                        key={k}
+                        className="lights flex w-[19%] flex-col items-center gap-1"
+                        style={lit(i, 90)}
+                        data-color={k}
+                    >
                         <span
                             aria-hidden
                             className={`h-10 w-12 rounded-md ring-1 ring-line short:h-7 ${rare?.color === k ? "outline-3 outline-offset-2 outline-accent" : ""}`}
@@ -543,9 +588,9 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
                 You earned {b.earned.length} of {b.total} badges
             </Big>
             <ul className="grid w-[calc(100%+1rem)] grid-cols-4 gap-1 sideways:grid-cols-6">
-                {Object.keys(BADGES).map((k) =>
+                {Object.keys(BADGES).map((k, i) =>
                     earned.has(k) ? (
-                        <li key={k} className="flex">
+                        <li key={k} className="lights flex" style={lit(i, 40)}>
                             <button
                                 type="button"
                                 aria-pressed={picked === k}
@@ -571,10 +616,13 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
     );
 }
 
+// SummarySlide is the poster: your December in four facts, and the picture of it
+// to share. The picture is drawn as the slide opens, since a phone's share sheet
+// only opens straight from a tap.
 function SummarySlide({
     name,
     year,
-    summary: s,
+    summary,
     palette,
 }: {
     name: string;
@@ -582,42 +630,82 @@ function SummarySlide({
     summary: Summary;
     palette: Palette;
 }) {
-    const router = useRouter();
-    const rows: [string, React.ReactNode][] = [];
-    if (s.seen > 0) rows.push(["Nights", `${s.seen} of ${s.of}`]);
-    if (s.average > 0) rows.push(["Average", `★ ${s.average.toFixed(1)}`]);
-    if (s.played) rows.push(["Prudle", `${s.place ? `${placeText(s.place)}, ` : ""}${s.points} points`]);
-    if (s.colors.length)
-        rows.push([
-            "Top color",
-            <span key="color" className="flex items-center gap-2">
-                <span
-                    aria-hidden
-                    className="h-5 w-7 rounded-sm ring-1 ring-line"
-                    style={{ background: fillOf(s.colors[0], palette) }}
-                />
-                {labelOf(s.colors[0], palette)}
-            </span>,
-        ]);
+    const facts = useMemo(() => factsOf(summary, palette), [summary, palette]);
+    const top = useRef<HTMLHeadingElement>(null);
+    const [file, setFile] = useState<File>();
+    const [state, setState] = useState<"drawing" | "ready" | "failed" | "saved">("drawing");
+    const [sheet, setSheet] = useState(true); // whether this browser can share a picture
+    const title = `${name}'s 31 Nights`;
+    useEffect(() => {
+        let gone = false;
+        const tower = top.current?.closest(".story")?.querySelector(".story-art");
+        if (!tower) return;
+        posterOf(tower, { year, title, facts, site: window.location.host })
+            .then((f) => {
+                if (gone) return;
+                setSheet(!!navigator.canShare?.({ files: [f] }));
+                setFile(f);
+                setState("ready");
+            })
+            .catch(() => !gone && setState("failed"));
+        return () => {
+            gone = true;
+        };
+    }, [year, title, facts]);
+
+    const share = async () => {
+        const text = shareText(year, summary, window.location.origin);
+        if (file && sheet) {
+            // closing the sheet is no error
+            await navigator.share({ files: [file], text }).catch(() => {});
+        } else if (file) {
+            const url = URL.createObjectURL(file);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = file.name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            setState("saved");
+        }
+    };
     return (
         <>
-            <h1 className="flex max-w-full shrink-0 gap-2 text-3xl leading-tight font-bold short:text-2xl">
-                <span className="truncate">{name}&apos;s</span> {year}
+            <h1 ref={top} className="flex max-w-full gap-2 text-3xl leading-tight font-bold short:text-2xl">
+                <span className="truncate">{name}&apos;s</span>
+                <span className="shrink-0">31 Nights</span>
             </h1>
-            <dl className="w-full">
-                {rows.map(([k, v]) => (
+            <dl className="grid w-full grid-cols-2 gap-x-3 gap-y-2.5 py-1 short:gap-y-1">
+                {facts.map((f) => (
                     <div
-                        key={k}
-                        className="story-row flex items-baseline justify-between gap-4 border-b border-line last:border-0"
+                        key={f.key}
+                        data-fact={f.key}
+                        className="flex min-w-0 flex-col-reverse last:odd:col-span-2"
                     >
-                        <dt className="text-base text-muted">{k}</dt>
-                        <dd className="min-w-0 truncate text-lg font-bold">{v}</dd>
+                        <dt className="text-base text-muted">{f.small}</dt>
+                        <dd className="flex items-center justify-center gap-2 text-3xl leading-tight font-bold short:text-2xl">
+                            {f.key === "color" && (
+                                <span
+                                    aria-hidden
+                                    className="h-6 w-6 rounded-sm ring-1 ring-line"
+                                    style={{ background: fillOf(summary.colors[0], palette) }}
+                                />
+                            )}
+                            {f.big}
+                        </dd>
                     </div>
                 ))}
             </dl>
-            <Button size="lg" fullWidth onClick={() => router.push("/")} className="shrink-0">
-                Done
-            </Button>
+            {state !== "failed" && (
+                <Button
+                    size="lg"
+                    fullWidth
+                    onClick={share}
+                    loading={state === "drawing"}
+                    className="shrink-0"
+                >
+                    {sheet ? "Share" : state === "saved" ? "Saved" : "Save the picture"}
+                </Button>
+            )}
             <p className="text-lg text-muted short:hidden">See you next December</p>
         </>
     );

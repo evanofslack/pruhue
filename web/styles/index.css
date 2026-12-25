@@ -204,6 +204,27 @@
         text-align: center;
         animation: story-in 350ms ease-out;
     }
+    /* things on a slide that light up one after another (each has its delay) */
+    .lights {
+        animation: lights 260ms ease-out backwards;
+    }
+    /* what a slide keeps back until its count is done */
+    .told,
+    .told-color {
+        transition:
+            opacity 500ms,
+            filter 500ms,
+            transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .story[data-waiting] .told {
+        opacity: 0;
+        transform: scale(0.92);
+        transition: none;
+    }
+    .story[data-waiting] .told-color {
+        filter: grayscale(1);
+        transition: none;
+    }
     /* a note can be 280 characters: as much as fits */
     .story-note {
         display: -webkit-box;
@@ -211,9 +232,6 @@
         padding-inline: 0.3em; /* the slanted end quote */
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 4;
-    }
-    .story-row {
-        padding-block: 0.3rem;
     }
     .badge-lit,
     .badge-dark {
@@ -249,9 +267,6 @@
         }
         .story-note {
             -webkit-line-clamp: 3;
-        }
-        .story-row {
-            padding-block: 0.1rem;
         }
         .badge-lit,
         .badge-dark {
@@ -292,8 +307,13 @@
         .story-view > .story-art {
             transition: none;
         }
-        .story-body {
+        .story-body,
+        .lights {
             animation: none;
+        }
+        .told,
+        .told-color {
+            transition: none;
         }
     }
 
@@ -400,6 +420,13 @@
 @media (prefers-reduced-motion: reduce) {
     .beacon {
         animation: none;
+    }
+}
+
+@keyframes lights {
+    from {
+        opacity: 0;
+        transform: scale(0.7);
     }
 }
 
