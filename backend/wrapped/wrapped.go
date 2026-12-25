@@ -443,7 +443,7 @@ func (c *crew) colors(p *person) *Colors {
 		return cmp.Or(p.colors[b]-p.colors[a], c.sightings[a]-c.sightings[b],
 			slices.Index(spectrum, a)-slices.Index(spectrum, b))
 	})
-	out := &Colors{Top: keys[0], Nights: p.colors[keys[0]], Three: slices.Clone(keys[:min(3, len(keys))]), Seen: len(keys)}
+	out := &Colors{Top: keys[0], Nights: p.colors[keys[0]], Three: slices.Clone(keys[:min(3, len(keys))]), All: keys}
 	for _, n := range c.nights {
 		if slices.Contains(n.Colors, out.Top) {
 			out.Of++
@@ -458,7 +458,7 @@ func (c *crew) colors(p *person) *Colors {
 	rare := slices.MinFunc(keys, func(a, b schedule.ColorKey) int {
 		return cmp.Or(c.saw[a]-c.saw[b], c.sightings[a]-c.sightings[b], slices.Index(spectrum, a)-slices.Index(spectrum, b))
 	})
-	if c.saw[rare] < watchers { // a color everyone saw is no catch
+	if 3*c.saw[rare] <= watchers { // a color many saw is no catch
 		out.Rarest = &Rarest{Color: rare, People: c.saw[rare]}
 	}
 	return out

@@ -11,7 +11,7 @@ import (
 // Keys are the badges, in the order the grid shows them. The web has their
 // names (web/lib/wrapped.ts).
 var Keys = []string{
-	"early_bird", "night_owl", "on_a_roll", "golden_streak", "completionist", "lone_watcher", "weekend_warrior", "rainbow_chaser",
+	"early_bird", "night_owl", "on_a_roll", "golden_streak", "completionist", "lone_watcher", "weekend_warrior", "grand_finale", "rainbow_chaser",
 	"five_star_night", "generous_soul", "tough_crowd", "poet",
 	"shutterbug", "crowd_pleaser", "hype_squad", "chatterbox", "shout_out",
 	"called_it", "hard_hat", "cold_read", "perfect_attendance", "perfect_week",
@@ -71,6 +71,8 @@ func (c *crew) badges() map[int64][]Badge {
 		earn("completionist", len(p.sightings) > 0 && len(p.sightings) == len(c.season.Nights), len(p.sightings))
 		earn("lone_watcher", lone > 0, lone)
 		earn("weekend_warrior", weekends, len(weekend))
+		last := len(c.season.Nights) - 1
+		earn("grand_finale", last >= 0 && seen[c.season.Nights[last].Date], 0)
 		earn("rainbow_chaser", len(p.colors) >= 6, len(p.colors))
 
 		earn("five_star_night", fives > 0, fives)

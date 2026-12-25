@@ -44,6 +44,7 @@ export const BADGES: Record<string, BadgeWords> = {
         why: (n) => (n === 1 ? "A night only you saw" : `${n} nights only you saw`),
     },
     weekend_warrior: { name: "Weekend Warrior", why: () => "Every Friday and Saturday" },
+    grand_finale: { name: "Grand Finale", why: () => "You saw the very last night" },
     rainbow_chaser: { name: "Rainbow Chaser", why: (n) => `${n} different colors seen` },
     five_star_night: {
         name: "Five-Star Night",
@@ -151,8 +152,8 @@ export function clock(minutes: number): string {
 
 export const hour12 = (h: number) => h % 12 || 12;
 
-// Whether this browser has opened a year's Wrapped: the home page's card goes
-// after that (the account menu and your page still link it).
+// Whether this browser has opened a year's Wrapped: the home page's card drops
+// its sticker after that.
 const SEEN = "prulights.wrapped.seen.";
 
 export function wrappedSeen(year: number): boolean {
