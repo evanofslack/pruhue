@@ -10,6 +10,10 @@ import (
 const (
 	// requestTTL is how long the request log is kept.
 	requestTTL = 30 * 24 * time.Hour
+	// auditEventTTL is how long events are kept, eventIPTTL how long with their
+	// address.
+	auditEventTTL = 365 * 24 * time.Hour
+	eventIPTTL    = 30 * 24 * time.Hour
 	// MaxRequests is the most requests kept, so a flood can't fill the disk.
 	MaxRequests = 500_000
 )
@@ -66,6 +70,30 @@ func (s *Store) AddRequests(ctx context.Context, rs []Request) error {
 	})
 }
 
+// Event is a sign-in, an account change or something an admin did. The names
+// are as they were then; an id is 0 with nobody there, or once they're removed.
+type Event struct {
+	ID          int64
+	At          time.Time
+	Kind        string
+	ActorID     int64
+	ActorName   string
+	SubjectID   int64
+	SubjectName string
+	Detail      []byte // json
+	Origin
+}
+
+// AddEvent logs an event.
+func (s *Store) AddEvent(ctx context.Context, e Event) error {
+	_, err := s.DB.ExecContext(ctx, `insert into audit_events
+		(at, kind, actor_id, actor_name, subject_id, subject_name, detail, ip, country, region, city, user_agent)
+		values (?, ?, (select id from users where id = ?), ?, (select id from users where id = ?), ?, ?, ?, ?, ?, ?, ?)`,
+		fmtTime(e.At), e.Kind, e.ActorID, e.ActorName, e.SubjectID, e.SubjectName, string(e.Detail),
+		e.IP, e.Country, e.Region, e.City, e.UserAgent)
+	return err
+}
+
 // TrimRequests keeps only the newest max requests.
 func (s *Store) TrimRequests(ctx context.Context, max int) error {
 	_, err := s.DB.ExecContext(ctx, `delete from requests where id <= (select id from requests order by id desc limit 1 offset ?)`, max)
@@ -76,6 +104,12 @@ func (s *Store) TrimRequests(ctx context.Context, max int) error {
 func (s *Store) deleteOldAudit(ctx context.Context, now time.Time) error {
 	if _, err := s.DB.ExecContext(ctx, `delete from requests where at <= ?`, fmtTime(now.Add(-requestTTL))); err != nil {
 		return fmt.Errorf("requests: %w", err)
+	}
+	if _, err := s.DB.ExecContext(ctx, `delete from audit_events where at <= ?`, fmtTime(now.Add(-auditEventTTL))); err != nil {
+		return fmt.Errorf("audit events: %w", err)
+	}
+	if _, err := s.DB.ExecContext(ctx, `update audit_events set ip = '' where at <= ? and ip <> ''`, fmtTime(now.Add(-eventIPTTL))); err != nil {
+		return fmt.Errorf("audit event addresses: %w", err)
 	}
 	return nil
 }

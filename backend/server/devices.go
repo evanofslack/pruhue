@@ -686,6 +686,7 @@ func (s *Server) claimDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("frame claimed", "device", d.ID, "user", me.ID)
+	s.did(r, AuditFrameClaimed, AuditDetail{Device: d.ID, Frame: d.Name})
 	writeJSON(w, http.StatusOK, deviceInfoOf(d))
 }
 
@@ -830,6 +831,7 @@ func (s *Server) unclaimDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("frame unclaimed", "device", d.ID, "user", d.UserID)
+	s.did(r, AuditFrameUnclaimed, AuditDetail{Device: d.ID, Frame: d.Name})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -855,7 +857,10 @@ func (s *Server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.store.DeleteDevice(r.Context(), id)
+	d, err := s.store.DeviceByID(r.Context(), id)
+	if err == nil {
+		err = s.store.DeleteDevice(r.Context(), id)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such frame")
 		return
@@ -865,6 +870,7 @@ func (s *Server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("frame deleted", "device", id, "by", userFrom(r.Context()).ID)
+	s.didTo(r, AuditFrameDeleted, ownerOf(d), AuditDetail{Device: id, Frame: d.Name})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -886,10 +892,10 @@ func (s *Server) prepareFrame(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !decode(w, r, &req) {
 		return
 	}
-	var forUser int64
+	var forUser store.User
 	if req.ForUserID != nil {
-		forUser = *req.ForUserID
-		if _, err := s.store.UserByID(r.Context(), forUser); errors.Is(err, store.ErrNotFound) {
+		var err error
+		if forUser, err = s.store.UserByID(r.Context(), *req.ForUserID); errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "no such person")
 			return
 		} else if err != nil {
@@ -897,11 +903,12 @@ func (s *Server) prepareFrame(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	cfg, err := s.PrepareFrame(r.Context(), forUser)
+	cfg, err := s.PrepareFrame(r.Context(), forUser.ID)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
+	s.didTo(r, AuditFramePrepared, forUser, AuditDetail{Device: cfg.DeviceID})
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, cfg)
 }
@@ -938,7 +945,8 @@ func (s *Server) assignFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if _, err := s.store.UserByID(ctx, req.UserID); errors.Is(err, store.ErrNotFound) {
+	to, err := s.store.UserByID(ctx, req.UserID)
+	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such person")
 		return
 	} else if err != nil {
@@ -955,6 +963,7 @@ func (s *Server) assignFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("frame given", "device", id, "user", req.UserID, "by", userFrom(ctx).ID)
+	s.didTo(r, AuditFrameGiven, to, AuditDetail{Device: id, Frame: d.Name})
 	writeJSON(w, http.StatusOK, deviceInfoOf(d))
 }
 
@@ -970,7 +979,10 @@ func (s *Server) hideFrame(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	err := s.store.SetDeviceHidden(r.Context(), id, req.Hidden)
+	d, err := s.store.DeviceByID(r.Context(), id)
+	if err == nil {
+		err = s.store.SetDeviceHidden(r.Context(), id, req.Hidden)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such frame")
 		return
@@ -980,6 +992,7 @@ func (s *Server) hideFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("frame hidden", "device", id, "hidden", req.Hidden, "by", userFrom(r.Context()).ID)
+	s.didTo(r, AuditFrameHidden, ownerOf(d), AuditDetail{Device: id, Frame: d.Name, Hidden: &req.Hidden})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -989,7 +1002,10 @@ func (s *Server) releaseFrame(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.store.ReleaseDevice(r.Context(), id)
+	d, err := s.store.DeviceByID(r.Context(), id)
+	if err == nil {
+		err = s.store.ReleaseDevice(r.Context(), id)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no frame with an owner by that id")
 		return
@@ -999,6 +1015,7 @@ func (s *Server) releaseFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("frame released", "device", id, "by", userFrom(r.Context()).ID)
+	s.didTo(r, AuditFrameReleased, ownerOf(d), AuditDetail{Device: id, Frame: d.Name})
 	w.WriteHeader(http.StatusNoContent)
 }
 

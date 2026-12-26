@@ -248,7 +248,10 @@ func (s *Server) removeComment(w http.ResponseWriter, r *http.Request, byID int6
 	if !ok {
 		return
 	}
-	err := s.store.DeleteComment(r.Context(), id, byID)
+	c, err := s.store.CommentByID(r.Context(), store.Everyone, id)
+	if err == nil {
+		err = s.store.DeleteComment(r.Context(), id, byID)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such reply")
 		return
@@ -259,6 +262,7 @@ func (s *Server) removeComment(w http.ResponseWriter, r *http.Request, byID int6
 	}
 	if byID == 0 {
 		slog.Info("reply taken down", "id", id, "by", userFrom(r.Context()).ID)
+		s.didTo(r, AuditReplyRemoved, store.User{ID: c.ByID, Name: c.ByName}, AuditDetail{Date: c.Date})
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
