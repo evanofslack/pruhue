@@ -73,20 +73,22 @@ export default function HomePage() {
                             )}
                         </Night>
                     )}
-                    <WrappedCard tonight={data.date} />
                     <Lately tonight={data.date} />
-                    {/* on a computer: the week over the calendar on the left, your
+                    {/* on a computer: Wrapped (in season), the week and the calendar on the left, your
                         side (Prudle, your nights) on the right. Signed out
                         there's no right side, so the calendar takes it. */}
                     <div className="flex flex-col gap-12 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
-                        <section
-                            id="week"
-                            aria-label="This week"
-                            className="flex min-w-0 scroll-mt-4 flex-col gap-4 lg:col-start-1 lg:row-start-1"
-                        >
-                            <h2 className="text-2xl font-bold">This week</h2>
-                            <Upcoming nights={data.upcoming} tonight={data.date} />
-                        </section>
+                        <div className="flex min-w-0 flex-col gap-12 lg:col-start-1 lg:row-start-1">
+                            <WrappedCard tonight={data.date} />
+                            <section
+                                id="week"
+                                aria-label="This week"
+                                className="flex min-w-0 scroll-mt-4 flex-col gap-4"
+                            >
+                                <h2 className="text-2xl font-bold">This week</h2>
+                                <Upcoming nights={data.upcoming} tonight={data.date} />
+                            </section>
+                        </div>
                         {me === null && (
                             <div className="min-w-0 lg:col-start-1 lg:row-start-2">
                                 <PrudleCard />

@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { wrappedSeen } from "@/lib/wrapped";
 
 // WrappedCard is the way into Pruhue Wrapped, each person's December as a short
-// story (/wrapped): under tonight all through December as a teaser, then the
+// story (/wrapped): above This week all through December as a teaser, then the
 // link all through January. Once this browser has opened it the sticker goes and
 // it offers to watch again. No card in January for someone with nothing to wrap. Signed out it says to sign in, since a Wrapped
 // is made of what you logged and played.
@@ -30,10 +30,10 @@ export function WrappedCard({ tonight }: { tonight: string }) {
         <>
             {!again && (
                 <span className="sticker-pulse pointer-events-none absolute -top-4 right-3 z-10 rounded-lg bg-wrapped px-3 py-1 text-base font-extrabold text-on-wrapped shadow-lg ring-2 ring-surface">
-                    {january ? "it's here!" : "coming soon"}
+                    {january ? "It's here!" : "Coming soon!"}
                 </span>
             )}
-            <h2 className="text-2xl font-bold">Your Pruhue Wrapped</h2>
+            <h2 className="text-2xl font-bold">Pruhue Wrapped</h2>
         </>
     );
     return (
@@ -42,14 +42,14 @@ export function WrappedCard({ tonight }: { tonight: string }) {
                 <Link href="/wrapped" className={`${card} hover:bg-raised`}>
                     {inside}
                     <p className="text-lg text-muted">
-                        {again ? "Watch your 31 Nights again." : "Your 31 Nights is ready."}
+                        {again ? "Watch your 31 nights again" : "Your 31 nights, wrapped"}
                     </p>
                 </Link>
             ) : (
                 <div className={card}>
                     {inside}
                     {me ? (
-                        <p className="text-lg text-muted">Your 31 Nights, in a few taps.</p>
+                        <p className="text-lg text-muted">Your 31 nights, wrapped</p>
                     ) : (
                         <Link
                             href={`/login?next=${january ? "/wrapped" : "/"}`}

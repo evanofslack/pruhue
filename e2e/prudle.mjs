@@ -50,7 +50,7 @@ check("later nights are hidden on the calendar", true);
 check("no colors named in the week", !(await wren.locator("#week").textContent()).includes("Red"));
 await shot(wren, "prudle-board");
 const wrapped = wren.locator("section[aria-label='Pruhue Wrapped']");
-check("Wrapped is coming soon", (await wrapped.textContent()).includes("coming soon"));
+check("Wrapped is coming soon", (await wrapped.textContent()).includes("Coming soon!"));
 check("signed in, no sign-in on the Wrapped card", (await wrapped.locator("a").count()) === 0);
 await wren.waitForSelector("section[aria-label=Prudle] a[href^='/prudle/play']");
 check("no sticker on past nights while tonight waits", (await wren.locator("section[aria-label=Prudle] >> text=Play now!").count()) === 0);

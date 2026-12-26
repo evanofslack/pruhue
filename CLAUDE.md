@@ -317,7 +317,7 @@ ICS UIDs. Don't rename them without a migration.
   small Share: words only (`shareText`, the home page's link last), in the phone's share sheet or copied where there's none.
   Linked from the account menu and your own page,
   which also shows everyone's earned badges.
-  `WrappedCard.tsx`, on `/` right under tonight, says "coming soon" in December and all January "it's here!" to those with one;
+  `WrappedCard.tsx`, on `/` right above This week (on a computer the left column, beside Prudle), says "Coming soon!" in December and all January "It's here!" to those with one;
   once this browser has opened it (`prulights.wrapped.seen.<year>`) it offers to watch again, without the sticker. Its purple sticker (`.sticker-pulse`, the `wrapped` token) is
   the one exception to one sticker per screen: it may share `/` with Play now!, never the same card.
 - Frame setup: an unclaimed frame's bundle is the welcome screen (`setup`, tonight + 6) plus `wifi`; a
