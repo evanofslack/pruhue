@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Rating } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconShare2, IconX } from "@tabler/icons-react";
 import type { WrappedResponse } from "@/interfaces/api";
 import type { Color, ColorKey } from "@/interfaces/schedule";
 import type { Badges, Best, Colors, Hour, Month, Nemesis, Prudle, Summary } from "@/interfaces/wrapped";
@@ -22,7 +22,6 @@ import {
     placeText,
     shareText,
 } from "@/lib/wrapped";
-import { posterOf } from "@/lib/poster";
 import { ColorLamp } from "./Lamp";
 import { Tower } from "./Tower";
 
@@ -616,9 +615,8 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
     );
 }
 
-// SummarySlide is the poster: your December in four facts, and the picture of it
-// to share. The picture is drawn as the slide opens, since a phone's share sheet
-// only opens straight from a tap.
+// SummarySlide is the poster: your December in four facts, and a way to tell
+// someone in words.
 function SummarySlide({
     name,
     year,
@@ -630,47 +628,10 @@ function SummarySlide({
     summary: Summary;
     palette: Palette;
 }) {
-    const facts = useMemo(() => factsOf(summary, palette), [summary, palette]);
-    const top = useRef<HTMLHeadingElement>(null);
-    const [file, setFile] = useState<File>();
-    const [state, setState] = useState<"drawing" | "ready" | "failed" | "saved">("drawing");
-    const [sheet, setSheet] = useState(true); // whether this browser can share a picture
-    const title = `${name}'s 31 Nights`;
-    useEffect(() => {
-        let gone = false;
-        const tower = top.current?.closest(".story")?.querySelector(".story-art");
-        if (!tower) return;
-        posterOf(tower, { year, title, facts, site: window.location.host })
-            .then((f) => {
-                if (gone) return;
-                setSheet(!!navigator.canShare?.({ files: [f] }));
-                setFile(f);
-                setState("ready");
-            })
-            .catch(() => !gone && setState("failed"));
-        return () => {
-            gone = true;
-        };
-    }, [year, title, facts]);
-
-    const share = async () => {
-        const text = shareText(year, summary, window.location.origin);
-        if (file && sheet) {
-            // closing the sheet is no error
-            await navigator.share({ files: [file], text }).catch(() => {});
-        } else if (file) {
-            const url = URL.createObjectURL(file);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = file.name;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 10_000);
-            setState("saved");
-        }
-    };
+    const facts = factsOf(summary, palette);
     return (
         <>
-            <h1 ref={top} className="flex max-w-full gap-2 text-3xl leading-tight font-bold short:text-2xl">
+            <h1 className="flex max-w-full gap-2 text-3xl leading-tight font-bold short:text-2xl">
                 <span className="truncate">{name}&apos;s</span>
                 <span className="shrink-0">31 Nights</span>
             </h1>
@@ -695,18 +656,43 @@ function SummarySlide({
                     </div>
                 ))}
             </dl>
-            {state !== "failed" && (
-                <Button
-                    size="lg"
-                    fullWidth
-                    onClick={share}
-                    loading={state === "drawing"}
-                    className="shrink-0"
-                >
-                    {sheet ? "Share" : state === "saved" ? "Saved" : "Save the picture"}
-                </Button>
-            )}
+            <ShareButton text={() => shareText(year, summary, palette, window.location.origin)} />
             <p className="text-lg text-muted short:hidden">See you next December</p>
         </>
+    );
+}
+
+// ShareButton opens the phone's share sheet with the words in it, or copies them
+// where there's no sheet. A plain http address can do neither, and has no button.
+function ShareButton({ text }: { text: () => string }) {
+    const [copied, setCopied] = useState(false);
+    useEffect(() => {
+        if (!copied) return;
+        const t = setTimeout(() => setCopied(false), 2500);
+        return () => clearTimeout(t);
+    }, [copied]);
+    const sheet = !!navigator.share;
+    if (!sheet && !navigator.clipboard) return null;
+    const share = async () => {
+        try {
+            if (sheet) await navigator.share({ text: text() });
+            else {
+                await navigator.clipboard.writeText(text());
+                setCopied(true);
+            }
+        } catch {
+            // closing the sheet is no error
+        }
+    };
+    return (
+        <Button
+            variant="default"
+            size="md"
+            onClick={share}
+            leftSection={<IconShare2 size={20} aria-hidden />}
+            className="h-11 shrink-0"
+        >
+            {copied ? "Copied" : "Share"}
+        </Button>
     );
 }
