@@ -122,6 +122,21 @@ await serve(DECEMBER);
 const ada = await enter(browser, invite("-admin"), "Ada", DECEMBER);
 await card(ada).waitFor();
 check("December: coming soon", (await card(ada).textContent()).includes("coming soon"));
+await shot(ada, "wrapped-card-phone");
+const box = (p, sel) => p.locator(sel).first().boundingBox();
+await ada.setViewportSize({ width: 1280, height: 800 });
+const [mine, week, side] = [
+    await card(ada).boundingBox(),
+    await box(ada, "#week"),
+    await box(ada, "section[aria-label='Prudle']"),
+];
+check(
+    "a computer: above the week, left of Prudle",
+    mine.y + mine.height < week.y && mine.width === week.width && mine.x + mine.width < side.x && mine.y === side.y,
+    JSON.stringify({ mine, week, side }),
+);
+await shot(ada, "wrapped-card-desktop");
+await ada.setViewportSize({ width: 390, height: 660 });
 await ada.goto(`${URL}/night?d=2025-12-18`);
 await ada.click(btn("I saw it"));
 await ada.waitForSelector("text=You saw it");
