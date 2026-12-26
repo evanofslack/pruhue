@@ -121,7 +121,7 @@ const browser = await launch();
 await serve(DECEMBER);
 const ada = await enter(browser, invite("-admin"), "Ada", DECEMBER);
 await card(ada).waitFor();
-check("December: coming soon", (await card(ada).textContent()).includes("coming soon"));
+check("December: coming soon", (await card(ada).textContent()).includes("Coming soon!"));
 await shot(ada, "wrapped-card-phone");
 const box = (p, sel) => p.locator(sel).first().boundingBox();
 await ada.setViewportSize({ width: 1280, height: 800 });
@@ -156,7 +156,7 @@ const OPEN = ["2025-12-29", "2025-12-30", "2025-12-31"];
 await addPhotos(logan, OPEN, 200);
 await addPhotos(roman, OPEN, 20);
 await card(logan).waitFor();
-check("January: it's here", (await card(logan).textContent()).includes("it's here!"));
+check("January: it's here", (await card(logan).textContent()).includes("It's here!"));
 await card(logan).locator("a").click();
 await logan.waitForSelector(".story");
 check("opens on the cover", (await slide(logan)) === "cover");
@@ -231,7 +231,7 @@ check(
 await logan.keyboard.press("Escape");
 await card(logan).waitFor();
 const after = await card(logan).textContent();
-check("seen, the card stays without its sticker", after.includes("again") && !after.includes("it's here!"), after);
+check("seen, the card stays without its sticker", after.includes("again") && !after.includes("It's here!"), after);
 
 let shas = [];
 await logan.route("**/photos/*/thumb.jpg", (r) => {
