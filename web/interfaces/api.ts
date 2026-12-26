@@ -1254,9 +1254,29 @@ export interface WrappedResponse {
    */
   best_night?: Sighting;
   /**
+   * Photos is your own pictures of the month, and Everyone all of those you
+   * can see. They're as they are now too, and missing when there are too few.
+   */
+  photos?: WrappedPhotos;
+  everyone?: WrappedPhotos;
+  /**
    * Final is false while late nights can still change it (and in a preview).
    */
   final: boolean;
+}
+/**
+ * WrappedPhotos is a collage: how many pictures there are, and the ones to
+ * show, in date order.
+ */
+export interface WrappedPhotos {
+  count: number /* int */;
+  picks: WrappedPhoto[];
+}
+/**
+ * WrappedPhoto is a picture of a night. It never says whose it is.
+ */
+export interface WrappedPhoto extends SightingPhoto {
+  date: schedule.Date;
 }
 /**
  * PersonWrapped is the badges someone earned one December.

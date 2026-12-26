@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Rating } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight, IconShare2, IconX } from "@tabler/icons-react";
-import type { WrappedResponse } from "@/interfaces/api";
+import type { WrappedPhotos, WrappedResponse } from "@/interfaces/api";
 import type { Color, ColorKey } from "@/interfaces/schedule";
 import type { Badges, Best, Colors, Hour, Month, Nemesis, Prudle, Summary } from "@/interfaces/wrapped";
 import { monthDayOf, weekday } from "@/lib/format";
@@ -56,8 +56,9 @@ const lit = (i: number, step = STEP) => ({ animationDelay: `${300 + i * step}ms`
 const VIOLET = ["#7950f2"];
 
 function slidesOf(
-    { name, wrapped: w, best_night }: WrappedResponse,
+    { name, wrapped: w, best_night, photos, everyone }: WrappedResponse,
     palette: Palette,
+    broken: ReadonlySet<string>,
     start: () => void,
 ): Slide[] {
     const top = w.colors ? bandsOf([w.colors.top], palette) : VIOLET;
@@ -100,6 +101,13 @@ function slidesOf(
             bands: top,
             body: <BestSlide best={w.best} night={best_night} />,
         });
+    if (photos)
+        out.push({
+            key: "photos",
+            sign: String(photos.count),
+            bands: top,
+            body: <PhotosSlide photos={photos} broken={broken} title={`You took ${photos.count} photos`} />,
+        });
     if (w.hour)
         out.push({
             key: "hour",
@@ -131,6 +139,20 @@ function slidesOf(
             bands: top,
             body: <BadgesSlide badges={w.badges} best={w.summary.best_badge} />,
         });
+    if (everyone)
+        out.push({
+            key: "everyone",
+            sign: String(everyone.count),
+            bands: top,
+            body: (
+                <PhotosSlide
+                    photos={everyone}
+                    broken={broken}
+                    title={`31 Nights, ${everyone.count} photos`}
+                    line="from everyone you watched with"
+                />
+            ),
+        });
     out.push({
         key: "summary",
         sign: String(w.year),
@@ -142,7 +164,8 @@ function slidesOf(
 
 export function Story({ data, palette }: { data: WrappedResponse; palette: Palette }) {
     const [at, setAt] = useState(0);
-    const slides = useMemo(() => slidesOf(data, palette, () => setAt(1)), [data, palette]);
+    const broken = useThumbs(data);
+    const slides = useMemo(() => slidesOf(data, palette, broken, () => setAt(1)), [data, palette, broken]);
     const router = useRouter();
     const last = slides.length - 1;
     const move = useCallback((by: number) => setAt((i) => Math.max(0, Math.min(last, i + by))), [last]);
@@ -266,6 +289,23 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
             </section>
         </main>
     );
+}
+
+// useThumbs loads the collages' pictures as the story opens, so they're there by
+// their slides, and says which ones won't load.
+function useThumbs({ photos, everyone }: WrappedResponse): ReadonlySet<string> {
+    const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+    useEffect(() => {
+        const all = new Map([...(photos?.picks ?? []), ...(everyone?.picks ?? [])].map((p) => [p.sha256, p]));
+        const images = [...all.values()].map((p) => {
+            const img = new Image();
+            img.onerror = () => setBroken((b) => new Set(b).add(p.sha256));
+            img.src = photoURL(p, "thumb");
+            return img;
+        });
+        return () => images.forEach((img) => (img.onerror = null));
+    }, [photos, everyone]);
+    return broken;
 }
 
 // The words' sizes: what the slide is about, its one big line (huge when there's
@@ -488,7 +528,7 @@ function BestSlide({ best: b, night }: { best: Best; night?: WrappedResponse["be
                         alt="Your photo of the night"
                         width={photo.width}
                         height={photo.height}
-                        className="aspect-[3/4] w-32 shrink-0 rounded-lg border border-line object-cover"
+                        className="aspect-[3/4] w-32 shrink-0 rounded-lg sideways:w-20 border border-line object-cover"
                     />
                 )}
                 <div className={`flex min-w-0 flex-col gap-1.5 ${photo ? "items-start" : "items-center"}`}>
@@ -512,6 +552,52 @@ function BestSlide({ best: b, night }: { best: Best; night?: WrappedResponse["be
                 <p className="story-note text-lg leading-snug italic">&ldquo;{night.note}&rdquo;</p>
             )}
             {b.critic && <Label>{CRITIC[b.critic]}</Label>}
+        </>
+    );
+}
+
+// how many pictures go in a row, upright and on its side
+const acrossOf = (n: number) => (n > 12 ? [6, 8] : n > 6 || n === 4 ? [4, 6] : n > 3 ? [3, 6] : [3, 3]);
+
+// PhotosSlide is a collage, yours or everyone's: nobody named, and no buttons, so
+// a tap moves on. .story-photos (index.css) keeps it to what a phone has room for.
+function PhotosSlide({
+    photos,
+    broken,
+    title,
+    line,
+}: {
+    photos: WrappedPhotos;
+    broken: ReadonlySet<string>;
+    title: string;
+    line?: string;
+}) {
+    const picks = photos.picks.filter((p) => !broken.has(p.sha256));
+    const [cols, side] = acrossOf(picks.length);
+    const style = {
+        "--cols": cols,
+        "--rows": Math.ceil(picks.length / cols),
+        "--side-cols": side,
+        "--side-rows": Math.ceil(picks.length / side),
+    } as React.CSSProperties;
+    return (
+        <>
+            <Big>{title}</Big>
+            {line && <Label>{line}</Label>}
+            {picks.length > 0 && (
+                <ul className="story-photos" style={style}>
+                    {picks.map((p, i) => (
+                        <li key={p.sha256} className="lights" style={lit(i)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element -- a members-only api image */}
+                            <img
+                                src={photoURL(p, "thumb")}
+                                alt={`The Pru on ${monthDayOf(p.date)}`}
+                                className="h-full w-full rounded-sm bg-raised object-cover ring-1 ring-line"
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
         </>
     );
 }

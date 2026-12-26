@@ -233,6 +233,27 @@
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 4;
     }
+    /* a collage: square tiles, --cols to a row and the last row centered, as big as
+       the width allows and no taller together than --room */
+    .story-photos {
+        --c: var(--cols);
+        --r: var(--rows);
+        --gap: 0.375rem;
+        --room: 17rem;
+        --most: calc((var(--room) - (var(--r) - 1) * var(--gap)) / var(--r));
+        display: flex;
+        width: 100%;
+        max-width: calc(var(--c) * var(--most) + (var(--c) - 1) * var(--gap));
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--gap);
+    }
+    .story-photos > li {
+        /* a hair under, so rounding never wraps a row early */
+        width: calc((100% - (var(--c) - 1) * var(--gap)) / var(--c) - 0.02px);
+        aspect-ratio: 1;
+        pointer-events: none; /* a tap moves on, and a long one doesn't save it */
+    }
     .badge-lit,
     .badge-dark {
         display: flex;
@@ -268,6 +289,9 @@
         .story-note {
             -webkit-line-clamp: 3;
         }
+        .story-photos {
+            --room: 12.5rem;
+        }
         .badge-lit,
         .badge-dark {
             height: 2rem;
@@ -301,6 +325,11 @@
         }
         .story-body {
             flex: 1;
+        }
+        .story-photos {
+            --c: var(--side-cols);
+            --r: var(--side-rows);
+            --room: 11.5rem;
         }
     }
     @media (prefers-reduced-motion: reduce) {

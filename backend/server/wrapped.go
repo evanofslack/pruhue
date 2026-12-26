@@ -196,6 +196,7 @@ func (s *Server) getWrapped(w http.ResponseWriter, r *http.Request) {
 	ctx, me, tonight := r.Context(), userFrom(r.Context()), schedule.Tonight(s.now())
 	var ws map[int64]wrapped.Wrapped
 	var err error
+	from, through := december(year)
 	preview := r.URL.Query().Get("preview") != ""
 	switch {
 	case preview && !me.IsAdmin:
@@ -204,7 +205,7 @@ func (s *Server) getWrapped(w http.ResponseWriter, r *http.Request) {
 	case preview:
 		// up to tonight, once your game of it is over: like the leaderboard,
 		// it would give tonight's colors away
-		through := tonight
+		through = min(through, tonight)
 		if prudle.InSeason(tonight) {
 			g, gerr := s.store.PrudleGame(ctx, me.ID, tonight)
 			if gerr != nil && !errors.Is(gerr, store.ErrNotFound) {
@@ -212,7 +213,7 @@ func (s *Server) getWrapped(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if gerr != nil || g.Status == store.PrudlePlaying {
-				through = tonight.AddDays(-1)
+				through = min(through, tonight.AddDays(-1))
 			}
 		}
 		ws, err = s.buildWrapped(ctx, year, through)
@@ -240,8 +241,31 @@ func (s *Server) getWrapped(w http.ResponseWriter, r *http.Request) {
 			out.BestNight = &x
 		}
 	}
+	// an admin's collage has what they'd see as anyone else: not the photos
+	// people chose not to share
+	v := viewerFrom(ctx)
+	v.Admin = false
+	photos, err := s.store.SeasonPhotos(ctx, v, from, through)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	out.Photos = wrappedPhotos(wrapped.PickMine(photos, me.ID))
+	out.Everyone = wrappedPhotos(wrapped.PickEveryone(photos))
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
+}
+
+func wrappedPhotos(count int, picks []wrapped.Photo) *WrappedPhotos {
+	if count == 0 {
+		return nil
+	}
+	out := &WrappedPhotos{Count: count}
+	for _, p := range picks {
+		out.Picks = append(out.Picks, WrappedPhoto{Date: p.Date,
+			SightingPhoto: SightingPhoto{SHA256: p.SHA256, Width: p.Width, Height: p.Height}})
+	}
+	return out
 }
 
 // personWrapped is the badges someone earned, newest December first. Whoever

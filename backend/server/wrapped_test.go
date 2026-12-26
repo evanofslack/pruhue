@@ -132,3 +132,102 @@ func TestWrapped(t *testing.T) {
 		t.Errorf("after removing Mom: %d kept, %v", len(ws), err)
 	}
 }
+
+func TestWrappedPhotos(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	momU, mom := person(t, s, "Mom", false)
+	dadU, dad := person(t, s, "Dad", false)
+	bossU, boss := person(t, s, "Boss", true)
+	annU, ann := personIn(t, s, "Ann", false, store.GroupPublic)
+	add := func(u store.User, days ...string) {
+		t.Helper()
+		for _, d := range days {
+			p := store.Photo{PhotoInfo: store.PhotoInfo{SHA256: u.Name + d, Width: 4, Height: 3}, Full: []byte("f"), Thumb: []byte("t")}
+			if err := s.store.SavePhoto(ctx, u.ID, schedule.Date("2026-12-"+d), p, s.now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	read := func(token, query string) WrappedResponse {
+		t.Helper()
+		rec := call(t, s, "GET", "/api/v1/me/wrapped/2026"+query, "", token)
+		if rec.Code != 200 {
+			t.Fatalf("wrapped = %d %s", rec.Code, rec.Body.String())
+		}
+		return decodeAs[WrappedResponse](t, rec.Body.Bytes())
+	}
+	// has is how many of each there are, checking the ones to show match
+	has := func(name string, w WrappedResponse, photos, everyone int) {
+		t.Helper()
+		for _, c := range []struct {
+			what string
+			got  *WrappedPhotos
+			want int
+		}{{"photos", w.Photos, photos}, {"everyone", w.Everyone, everyone}} {
+			n := 0
+			if c.got != nil {
+				if n = c.got.Count; n != len(c.got.Picks) || n == 0 {
+					t.Errorf("%s: %s = %+v", name, c.what, c.got)
+				}
+			}
+			if n != c.want {
+				t.Errorf("%s: %d %s, want %d", name, n, c.what, c.want)
+			}
+		}
+	}
+	visibility := func(token, body string) {
+		t.Helper()
+		if rec := call(t, s, "PUT", "/api/v1/me/visibility", body, token); rec.Code != 200 {
+			t.Fatalf("visibility %s = %d", body, rec.Code)
+		}
+	}
+
+	add(momU, "02", "05", "12")
+	add(dadU, "02", "06", "07", "12")
+	add(bossU, "03")
+	add(annU, "01", "04", "08", "09")
+
+	// a preview stops the night before tonight until its game is over
+	has("preview, tonight unplayed", read(boss, "?preview=1"), 0, 6)
+	call(t, s, "POST", "/api/v1/me/prudle/2026-12-12/pass", "{}", boss)
+	has("preview, tonight played", read(boss, "?preview=1"), 0, 8)
+
+	s.now = func() time.Time { return time.Date(2027, 1, 5, 20, 0, 0, 0, schedule.Boston) }
+	w := read(mom, "")
+	has("Mom", w, 3, 8)
+	if p := w.Photos.Picks[0]; p.Date != "2026-12-02" || p.SHA256 != "Mom02" || p.Width != 4 {
+		t.Errorf("Mom's first = %+v", p)
+	}
+	has("Dad", read(dad, ""), 4, 8)
+	has("an admin, without Ann's", read(boss, ""), 0, 8)
+	has("Ann", read(ann, ""), 4, 0)
+
+	// Mom shows herself to everyone, then her photos too
+	visibility(mom, `{"open":true,"photos":false}`)
+	has("Mom, open", read(mom, ""), 3, 12)
+	has("Ann, Mom's photos unshared", read(ann, ""), 4, 0)
+	visibility(mom, `{"open":true,"photos":true}`)
+	has("Ann, Mom's photos shared", read(ann, ""), 4, 7)
+	// Ann goes private: hers are only her own
+	visibility(ann, `{"private":true}`)
+	has("Mom, Ann private", read(mom, ""), 3, 8)
+	has("Ann, private", read(ann, ""), 4, 7)
+
+	// kept from the 8th, but the photos are still as they are now
+	s.now = func() time.Time { return time.Date(2027, 1, 8, 20, 0, 0, 0, schedule.Boston) }
+	if w := read(mom, ""); !w.Final {
+		t.Error("not kept on the 8th")
+	}
+	if _, err := s.store.DeletePhotosBySHA(ctx, "Mom05"); err != nil {
+		t.Fatal(err)
+	}
+	has("Mom, one taken down", read(mom, ""), 0, 7)
+	if _, err := s.store.DeletePhotosBySHA(ctx, "Dad06"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.DeletePhotosBySHA(ctx, "Dad07"); err != nil {
+		t.Fatal(err)
+	}
+	has("Mom, too few left", read(mom, ""), 0, 0)
+}

@@ -25,8 +25,25 @@ type WrappedResponse struct {
 	// BestNight is your best night as it is now, for its note and photo; not
 	// there once you've taken it back.
 	BestNight *Sighting `json:"best_night,omitempty"`
+	// Photos is your own pictures of the month, and Everyone all of those you
+	// can see. They're as they are now too, and missing when there are too few.
+	Photos   *WrappedPhotos `json:"photos,omitempty"`
+	Everyone *WrappedPhotos `json:"everyone,omitempty"`
 	// Final is false while late nights can still change it (and in a preview).
 	Final bool `json:"final"`
+}
+
+// WrappedPhotos is a collage: how many pictures there are, and the ones to
+// show, in date order.
+type WrappedPhotos struct {
+	Count int            `json:"count"`
+	Picks []WrappedPhoto `json:"picks"`
+}
+
+// WrappedPhoto is a picture of a night. It never says whose it is.
+type WrappedPhoto struct {
+	Date          schedule.Date `json:"date"`
+	SightingPhoto `tstype:",extends"`
 }
 
 // PersonWrapped is the badges someone earned one December.

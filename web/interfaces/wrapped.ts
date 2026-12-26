@@ -156,7 +156,7 @@ export interface Badge {
   count: number /* int */;
 }
 /**
- * Summary is the last slide's and the shared picture's.
+ * Summary is the last slide's and the shared words'.
  */
 export interface Summary {
   seen: number /* int */;

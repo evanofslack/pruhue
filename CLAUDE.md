@@ -299,15 +299,17 @@ ICS UIDs. Don't rename them without a migration.
   (your years, the next to open), `GET /me/wrapped/{year}` (only ever your own; `?preview=1` for admins before it opens,
   through tonight once your Prudle is over). It opens Jan 1, is worked out live while Dec 31 can still be logged, and from
   Jan 8 is built once for everyone and kept (`wrapped` table; `POST /admin/wrapped/{year}/rebuild` to fix a bug). Your
-  Prudle place is the leaderboard as you see it. The best night's note and photo are read live, not kept. Earned badges
+  Prudle place is the leaderboard as you see it. The best night's note and photo are read live, not kept, and so
+  are the two collages (`photos`: yours, from 3; `everyone`: all you can see, from 6 by two people; picked by `wrapped/photos.go`, 12 and
+  24 at most, dealt a person at a time), which never say whose a picture is. They use the ordinary viewer rule, for admins too. Earned badges
   are on `GET /users/{id}` for whoever sees the page.
   On the web it's `/wrapped?year=` (the latest open year; `&preview=1` for admins), no chrome: `components/Wrapped.tsx`, up
-  to ten slides (cover, month, top color, every color, top rated night, hour, Prudle, nemesis, badges, poster; a missing part
+  to twelve slides (cover, month, top color, every color, top rated night, your photos, hour, Prudle, nemesis, badges, everyone's photos, poster; a missing part
   is no slide), the number of each in the tower's windows (`sign`), the crown in your top color from its slide on. Tap, swipe,
   arrow keys or Back/Next; Esc leaves. The words are all in `web/lib/wrapped.ts` (badge and color names, comparisons). The words
   are a sheet at the bottom, as tall as they need, and the scene (1.3× the width, 1× on a short screen) has the rest, slid up
   just enough to keep the sign above the sheet (`.story` in `index.css`). **Every slide fits a phone without scrolling**,
-  390×660 and a small 375×550, with the longest names, notes, 14 colors and 24 badges (`short:`, `sideways:` variants): check
+  390×660 and a small 375×550, with the longest names, notes, 14 colors, 24 badges and 24 photos (`.story-photos`) (`short:`, `sideways:` variants): check
   both after any change. A computer gets the same slide in a phone-shaped card.
   e2e `wrapped.mjs` (its own server on :8095, December 2025 seeded, its clock moved from December to February) checks the fit.
   Nights, colors, badges and lamps light one by one (`.lights`), and the nemesis keeps its color back until they have (`Slide.tells`,
