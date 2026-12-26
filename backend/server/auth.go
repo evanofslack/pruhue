@@ -118,6 +118,7 @@ func (s *Server) mountAccount(r chi.Router) {
 			s.mountAdminFeedback(r)
 			s.mountAdminPrudle(r)
 			s.mountAdminWrapped(r)
+			s.mountAdminAudit(r)
 		})
 	})
 }
