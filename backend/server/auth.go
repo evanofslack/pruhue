@@ -156,6 +156,7 @@ func (s *Server) withUser(next http.Handler) http.Handler {
 				s.setSessionCookie(w, c.Value, now)
 			}
 		}
+		noteUser(r.Context(), sess.User.ID)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, &sess.User)))
 	})
 }
@@ -272,6 +273,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, u store.User) {
 		s.internalError(w, err)
 		return
 	}
+	noteUser(r.Context(), u.ID)
 	s.setSessionCookie(w, token, now)
 	writeJSON(w, http.StatusOK, meOf(u))
 }

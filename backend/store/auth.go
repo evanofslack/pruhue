@@ -351,8 +351,8 @@ func (s *Store) DeleteSession(ctx context.Context, token string) error {
 	return err
 }
 
-// DeleteExpired removes sessions and invites past their expiry, and old
-// device events and frames no bundle lists any more.
+// DeleteExpired removes sessions and invites past their expiry, the audit log
+// past its keeping, and old device events and frames no bundle lists any more.
 func (s *Store) DeleteExpired(ctx context.Context, now time.Time) error {
 	t := fmtTime(now)
 	if _, err := s.DB.ExecContext(ctx, `delete from sessions where expires_at <= ?`, t); err != nil {
@@ -360,6 +360,9 @@ func (s *Store) DeleteExpired(ctx context.Context, now time.Time) error {
 	}
 	if _, err := s.DB.ExecContext(ctx, `delete from invites where used_at is null and expires_at <= ?`, t); err != nil {
 		return fmt.Errorf("invites: %w", err)
+	}
+	if err := s.deleteOldAudit(ctx, now); err != nil {
+		return err
 	}
 	return s.deleteOldDeviceData(ctx, now)
 }

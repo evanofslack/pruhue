@@ -38,6 +38,9 @@ var (
 	ClueFallbacks = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "prulights_clue_fallbacks_total", Help: "Nights the clue ranker gave up on, left at lights par.",
 	})
+	AuditDropped = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "prulights_audit_dropped_total", Help: "Requests left out of the audit log: the buffer was full or a write failed.",
+	})
 )
 
 func init() {
@@ -46,6 +49,7 @@ func init() {
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		ScrapeRuns, ScrapeFetches, ScrapeWarnings, ScrapeLastSuccess, ScheduleNights,
 		DeviceCheckins, DeviceBundles, ClueRankings, ClueFallbacks,
+		AuditDropped,
 	)
 	// start every series at 0 so rate() works before the first event
 	for _, r := range []string{"ok", "error"} {

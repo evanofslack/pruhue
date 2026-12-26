@@ -11,6 +11,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -184,16 +185,16 @@ func serve(ctx context.Context) error {
 			return err
 		})
 	}
-	go cleanup(ctx, st)
+	go cleanup(ctx, st, s.Now)
+	var runErr error
 	select {
-	case err := <-s.Run():
-		return err
+	case runErr = <-s.Run():
 	case <-ctx.Done():
 	}
 	slog.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return s.Shutdown(shutdownCtx)
+	return errors.Join(runErr, s.Shutdown(shutdownCtx))
 }
 
 type urlList []string
@@ -255,13 +256,19 @@ func scrapeCmd(ctx context.Context, args []string, backfill bool) error {
 	return err
 }
 
-// cleanup deletes expired sessions and invites once a day.
-func cleanup(ctx context.Context, st *store.Store) {
-	t := time.NewTicker(24 * time.Hour)
+// cleanup deletes what has expired (sessions, invites, old audit rows) once a
+// day, and keeps the request log to its size every hour.
+func cleanup(ctx context.Context, st *store.Store, now func() time.Time) {
+	t := time.NewTicker(time.Hour)
 	defer t.Stop()
-	for {
-		if err := st.DeleteExpired(ctx, time.Now()); err != nil && ctx.Err() == nil {
-			slog.Error("cleanup", "error", err)
+	for hour := 0; ; hour++ {
+		if hour%24 == 0 {
+			if err := st.DeleteExpired(ctx, now()); err != nil && ctx.Err() == nil {
+				slog.Error("cleanup", "error", err)
+			}
+		}
+		if err := st.TrimRequests(ctx, store.MaxRequests); err != nil && ctx.Err() == nil {
+			slog.Error("trim the request log", "error", err)
 		}
 		select {
 		case <-ctx.Done():

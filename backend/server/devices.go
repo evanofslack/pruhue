@@ -210,6 +210,7 @@ func (s *Server) withDevice(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "unknown frame")
 			return
 		}
+		noteDevice(r.Context(), d.ID)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, d)))
 	})
 }
@@ -229,6 +230,7 @@ func (s *Server) registerDevice(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	noteDevice(r.Context(), d.ID)
 	slog.Info("frame registered", "device", d.ID, "fw", d.Firmware)
 	writeJSON(w, http.StatusCreated, RegisterResponse{DeviceID: d.ID, Token: token, ClaimCode: d.ClaimCode, ClaimURL: s.claimURL(d.ClaimCode)})
 }

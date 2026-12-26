@@ -49,6 +49,9 @@ type Server struct {
 
 	// practiceMu builds practice rounds one pass at a time.
 	practiceMu sync.Mutex
+
+	// audit is the request log on its way to the store.
+	audit *recorder
 }
 
 // New builds the server and its routes.
@@ -59,7 +62,7 @@ func New(cfg config.Config, st *store.Store) *Server {
 	if err != nil {
 		panic(fmt.Sprintf("passkeys: bad RP_ID or RP_ORIGINS: %v", err))
 	}
-	s := &Server{cfg: cfg, store: st, router: chi.NewRouter(), now: time.Now, wa: wa}
+	s := &Server{cfg: cfg, store: st, router: chi.NewRouter(), now: time.Now, wa: wa, audit: newRecorder(st)}
 	if cfg.MovedFrom != "" {
 		if s.oldWA, err = newWebAuthn(cfg.MovedHost, []string{cfg.MovedFrom}); err != nil {
 			panic(fmt.Sprintf("passkeys: bad MOVED_FROM: %v", err))
@@ -70,8 +73,8 @@ func New(cfg config.Config, st *store.Store) *Server {
 		s.now = func() time.Time { return at.Add(time.Since(start)) }
 	}
 	s.router.Use(middleware.RequestID)
+	s.router.Use(s.record) // outside Recoverer, so a panic is recorded as the 500 it becomes
 	s.router.Use(middleware.Recoverer)
-	s.router.Use(requestLog)
 	s.mountStatus()
 	if cfg.Dev {
 		s.mountDev()
@@ -83,9 +86,11 @@ func New(cfg config.Config, st *store.Store) *Server {
 		})
 		r.Route("/device", s.mountDevice)
 		r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+			noteUnmatched(r.Context())
 			writeError(w, http.StatusNotFound, "not found")
 		})
 		r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+			noteUnmatched(r.Context())
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		})
 	})
@@ -103,12 +108,16 @@ func New(cfg config.Config, st *store.Store) *Server {
 	return s
 }
 
+// Now is the server's clock: the real one, unless DEV_NOW set it.
+func (s *Server) Now() time.Time { return s.now() }
+
 // Handler is the root handler, for tests.
 func (s *Server) Handler() http.Handler { return s.router }
 
 // Run starts listening. The channel gets the first error from either listener.
 func (s *Server) Run() <-chan error {
 	errc := make(chan error, 2)
+	s.audit.start()
 	go func() {
 		slog.Info("listening", "addr", s.http.Addr)
 		if err := s.http.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -127,13 +136,16 @@ func (s *Server) Run() <-chan error {
 }
 
 // Shutdown fails readiness, then stops accepting connections and waits for
-// in-flight requests.
+// in-flight requests, then saves what's left of the request log. The store must
+// still be open.
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.ready.Store(false)
 	if s.metrics != nil {
 		s.metrics.Shutdown(ctx)
 	}
-	return s.http.Shutdown(ctx)
+	err := s.http.Shutdown(ctx)
+	s.audit.stop()
+	return err
 }
 
 func (s *Server) mountStatus() {
@@ -185,20 +197,6 @@ func registerExtensions() {
 	mime.AddExtensionType(".css", "text/css")
 	mime.AddExtensionType(".svg", "image/svg+xml")
 	mime.AddExtensionType(".webmanifest", "application/manifest+json")
-}
-
-// requestLog logs each request through slog.
-func requestLog(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
-		start := time.Now()
-		next.ServeHTTP(ww, r)
-		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
-			return
-		}
-		slog.Debug("request", "method", r.Method, "path", r.URL.Path, "status", ww.Status(),
-			"bytes", ww.BytesWritten(), "dur", time.Since(start))
-	})
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
