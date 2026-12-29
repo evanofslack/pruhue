@@ -507,6 +507,7 @@ function Requests() {
 // RequestRow is a request: a table's row on a computer, stacked on a phone. Its
 // person, route and address filter the list.
 function RequestRow({ r, set }: { r: AuditRequest; set: (change: Params) => void }) {
+    const gone = r.status === 499; // the browser left before the answer
     return (
         <li className={`flex flex-wrap gap-x-3 gap-y-0.5 px-4 py-3 ${COLUMNS}`}>
             <span className="text-muted">{moment(r.at)}</span>
@@ -529,7 +530,12 @@ function RequestRow({ r, set }: { r: AuditRequest; set: (change: Params) => void
             >
                 {r.method} {(r.path || r.route).replace(/^\/api/, "")}
             </button>
-            <span className={r.status >= 400 ? "font-bold text-danger" : ""}>{r.status}</span>
+            <span
+                className={r.status >= 400 && !gone ? "font-bold text-danger" : ""}
+                title={gone ? "The browser left before the answer" : undefined}
+            >
+                {gone ? "left" : r.status}
+            </span>
             <span className="text-muted">{r.dur_ms} ms</span>
             <span className="w-full min-w-0 text-muted" title={r.user_agent}>
                 {r.ip && (
