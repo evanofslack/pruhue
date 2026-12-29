@@ -157,6 +157,22 @@ func TestRecordPanic(t *testing.T) {
 	}
 }
 
+// TestRecordGone: a browser that left makes the handler's query fail, which
+// isn't the server's fault. A panic still is, whoever left.
+func TestRecordGone(t *testing.T) {
+	s := newTestServer(t)
+	s.router.Get("/api/boom", func(http.ResponseWriter, *http.Request) { panic("boom") })
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, path := range []string{"/api/v1/lightings/2026-12-10/stats", "/api/boom"} {
+		s.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil).WithContext(ctx))
+	}
+	rs := logged(t, s)
+	if len(rs) != 2 || rs[0].Status != statusGone || rs[1].Status != 500 {
+		t.Errorf("logged %+v", rs)
+	}
+}
+
 func TestRecordOrigin(t *testing.T) {
 	for _, trust := range []bool{true, false} {
 		s := newTestServerWith(t, func(c *config.Config) { c.TrustProxy = trust })

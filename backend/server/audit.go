@@ -37,6 +37,10 @@ const (
 	// unmatchedRoute is a request no route took. Its path isn't kept: a
 	// mistyped address can hold a token.
 	unmatchedRoute = "(unmatched)"
+
+	// statusGone is a request whose browser left before the answer (nginx's code
+	// for it), since the 500 its cancelled queries end in isn't a fault.
+	statusGone = 499
 )
 
 // recorder holds requests until they're written.
@@ -123,6 +127,7 @@ type auditNote struct {
 	userID    int64
 	deviceID  int64
 	unmatched bool
+	returned  bool // the handler didn't panic
 }
 
 func noteFrom(ctx context.Context) *auditNote {
@@ -135,6 +140,15 @@ func noteFrom(ctx context.Context) *auditNote {
 func noteUser(ctx context.Context, id int64)   { noteFrom(ctx).userID = id }
 func noteDevice(ctx context.Context, id int64) { noteFrom(ctx).deviceID = id }
 func noteUnmatched(ctx context.Context)        { noteFrom(ctx).unmatched = true }
+
+// noteReturned goes inside Recoverer, so record can tell a panic's 500 from a
+// handler's.
+func noteReturned(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+		noteFrom(r.Context()).returned = true
+	})
+}
 
 // record logs each request through slog, and puts the /api ones in the audit
 // log.
@@ -159,6 +173,9 @@ func (s *Server) record(next http.Handler) http.Handler {
 			status := ww.Status()
 			if status == 0 {
 				status = http.StatusOK // what net/http sends for a handler that wrote nothing
+			}
+			if status == http.StatusInternalServerError && note.returned && r.Context().Err() != nil {
+				status = statusGone
 			}
 			route, path := auditRoute(chi.RouteContext(r.Context()), note)
 			s.audit.add(store.Request{At: s.now(), UserID: note.userID, DeviceID: note.deviceID,

@@ -75,6 +75,7 @@ func New(cfg config.Config, st *store.Store) *Server {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(s.record) // outside Recoverer, so a panic is recorded as the 500 it becomes
 	s.router.Use(middleware.Recoverer)
+	s.router.Use(noteReturned)
 	s.mountStatus()
 	if cfg.Dev {
 		s.mountDev()
