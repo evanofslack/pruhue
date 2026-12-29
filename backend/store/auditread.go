@@ -217,7 +217,7 @@ func (s *Store) Requests(ctx context.Context, f RequestFilter, limit int) ([]Req
 		w.add(`r.status = ?`, f.Status)
 	}
 	if f.Errors {
-		w.add(`r.status >= 400`)
+		w.add(`r.status >= 400 and r.status <> 499`) // 499: the browser left
 	}
 	if f.Before != 0 {
 		w.add(`r.id < ?`, f.Before)

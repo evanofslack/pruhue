@@ -187,7 +187,7 @@ type AuditEvent struct {
 }
 
 // AuditRequests is GET /api/v1/admin/audit/requests?user=&ip=&route=&status=&before=,
-// newest first. status is a code, or "error" for 400 and up.
+// newest first. status is a code, or "error" for 400 and up but 499 (the browser left).
 type AuditRequests struct {
 	Requests []AuditRequest `json:"requests"`
 	More     bool           `json:"more"`

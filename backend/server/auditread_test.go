@@ -155,8 +155,11 @@ func TestAuditLists(t *testing.T) {
 	if len(all.Requests) != auditPage || !all.More || all.Requests[0].Route != unmatchedRoute {
 		t.Errorf("requests: %d, more %v, %+v", len(all.Requests), all.More, all.Requests[0])
 	}
+	// a browser that left isn't an error
+	s.audit.add(store.Request{At: s.now(), Method: "GET", Route: "/gone", Status: statusGone})
+	s.audit.flush()
 	for q, want := range map[string]int{
-		"?status=error": 1, "?status=404": 1, "?ip=192.0.2.1&status=error": 1, "?ip=1.1.1.1": 0,
+		"?status=499": 1, "?status=error": 1, "?status=404": 1, "?ip=192.0.2.1&status=error": 1, "?ip=1.1.1.1": 0,
 		"?route=/api/v1/admin/users/{id}/visibility": 1, fmt.Sprintf("?user=%d", boss.ID): 1,
 	} {
 		if got := requests(q); len(got.Requests) != want {
