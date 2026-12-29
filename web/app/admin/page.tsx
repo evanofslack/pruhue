@@ -50,7 +50,12 @@ export default function AdminPage() {
                 <p className="text-lg text-muted">Admins only.</p>
             ) : (
                 <div className="flex flex-col gap-10">
-                    <h1 className="text-3xl font-bold">Admin</h1>
+                    <div className="flex items-center justify-between">
+                        <h1 className="text-3xl font-bold">Admin</h1>
+                        <Button component={Link} href="/admin/audit" variant="default">
+                            Audit log
+                        </Button>
+                    </div>
                     <People />
                     <Ideas />
                     <Reports onAccepted={() => setCorrected((n) => n + 1)} />
