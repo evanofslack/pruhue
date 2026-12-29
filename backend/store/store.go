@@ -107,11 +107,35 @@ func (s *Store) Tx(ctx context.Context, fn func(*sql.Tx) error) error {
 
 // Backup writes a consistent copy of the database to file, which must not
 // exist yet. It's safe while the server runs: sqlite's VACUUM INTO reads one
-// snapshot, WAL included.
+// snapshot, WAL included. The request log stays out of the copy, so addresses
+// don't outlive their 30 days in old backups.
 func (s *Store) Backup(ctx context.Context, file string) error {
 	if _, err := os.Stat(file); err == nil {
 		return fmt.Errorf("%s already exists", file)
 	}
-	_, err := s.DB.ExecContext(ctx, `vacuum into ?`, file)
-	return err
+	if _, err := s.DB.ExecContext(ctx, `vacuum into ?`, file); err != nil {
+		return err
+	}
+	if err := dropRequests(ctx, file); err != nil {
+		os.Remove(file) // never leave a copy that still has them
+		return fmt.Errorf("empty the copy's request log: %w", err)
+	}
+	return nil
+}
+
+// dropRequests empties the request log of a backup, and vacuums it so nothing
+// is left in free pages.
+func dropRequests(ctx context.Context, file string) error {
+	db, err := sql.Open("sqlite", "file:"+file+"?_pragma=journal_mode(DELETE)")
+	if err != nil {
+		return err
+	}
+	db.SetMaxOpenConns(1)
+	for _, q := range []string{`delete from requests`, `vacuum`} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			db.Close()
+			return err
+		}
+	}
+	return db.Close()
 }
