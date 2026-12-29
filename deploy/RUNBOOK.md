@@ -13,6 +13,11 @@ and handles HTTPS, and Cloudflare handles DNS. Data is a single SQLite file in t
      talks HTTPS to Caddy and Caddy's certificate is checked.
    - If Caddy fails to get a certificate through the proxy, switch the record to DNS-only (grey cloud) once until the
      certificate is issued, then turn the proxy back on.
+   - **Visitor location.** In Rules → Settings → Managed Transforms, turn on **Add visitor location headers**, in this
+     zone and in the old domain's while `MOVED_FROM` is served. The audit log reads the city from them.
+   - **Firewall.** The server believes Cloudflare's address and location headers (`TRUST_PROXY`), so ports 80 and 443
+     should only accept [Cloudflare's ranges](https://www.cloudflare.com/ips/). Docker's published ports go around `ufw`,
+     so check from outside: `curl -m 5 --resolve pruhue.com:443:<VPS IP> https://pruhue.com/readyz` should time out.
 3. **On the VPS:**
    ```sh
    mkdir -p ~/prulights && cd ~/prulights
@@ -46,6 +51,15 @@ It runs `pruhue backup -out FILE` in the container (sqlite's `VACUUM INTO`, a co
 server runs) and copies the result down. Don't `docker cp` the live file: it can miss writes still in the WAL.
 The scraped schedule can always be rebuilt: `pruhue backfill` for what the site shows now, and the archived
 2025 and Dec 2024 nights load themselves on the next start. Sightings, users and devices can't, so back them up.
+
+The copy leaves out the audit log's requests (addresses are only kept 30 days). Its events stay in.
+
+## Audit log
+
+`/admin/audit` shows who connects from where, account and admin events, and every api request (`plans/audit.md`).
+Requests are kept 30 days and at most 500k, events a year with their address for 30 days. No places showing up means the
+location headers aren't on, or aren't getting through Caddy. `prulights_audit_dropped_total` counts requests it had to
+leave out.
 
 ## Settings (environment variables)
 

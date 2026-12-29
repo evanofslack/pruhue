@@ -216,6 +216,16 @@ ICS UIDs. Don't rename them without a migration.
   people", all of them when the url is `#s-{id}`); a report
   shows as a flag and `Swatches`. Take-backs (Undo, Clear stars, Change, Take back) are icon buttons: a word under
   `sm`, a tooltip above, found by `aria-label` in e2e.
+- Audit log (`server/audit.go`, `store/audit.go`, plan in `plans/audit.md`; not the bell's activity): `s.record`, outside
+  `Recoverer` so a panic is a 500 (a 500 whose browser had left is kept as 499, not an error), puts every `/api` request in `requests` with its person or frame (`noteUser`,
+  `noteDevice`), full IP and Cloudflare's place (only with `TRUST_PROXY`). Rows wait in memory (1000; past that dropped and
+  counted in `prulights_audit_dropped_total`) and are written every 5 seconds, at 200, and at shutdown: the store has one
+  connection. Never stored: query strings, bodies, unmatched paths, and any path parameter not in `auditParams`
+  (`{token}`, `{code}`); `TestAuditParams` makes a new parameter choose. Sign-ins, account changes and every admin change are
+  `audit_events` (`s.did`/`s.didTo`/`s.event`, kinds in `audittypes.go`): a new admin write needs one (`TestAdminEvents`), and a
+  sentence in `web/lib/audit.ts`. Events keep names beside ids, since sqlite reuses a removed person's id. Requests are kept
+  30 days and at most 500k, out of backups; events a year, their IP 30 days. Read at `/admin/audit`
+  (`GET /admin/audit/{people,people/{id},events,requests}`, not recorded itself). e2e `audit.mjs` (:8099 has `TRUST_PROXY`).
 - Photos (`server/photos.go`, `components/Photos.tsx`): one per person per night inside `canLog`, members only.
   The browser shrinks it to a jpeg (`lib/photo.ts`, which also turns HEIC into one) and `PUT`s the raw
   `image/jpeg` body (`sameOrigin` takes json or that); the server decodes and re-encodes it (1600px + a 400px

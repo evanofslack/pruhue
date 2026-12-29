@@ -1,6 +1,6 @@
 # Audit log
 
-Status: planned 2026-12-25, nothing built.
+Status: built 2026-12-26. Before the first deploy, do section 1.
 
 Record every backend `/api` request and every notable account or admin event, with IP and rough location, and
 show them to admins at `/admin/audit`. The first question it should answer: where does this person connect from?
@@ -83,7 +83,7 @@ Under `/api/v1/admin/audit`, inside the existing `adminOnly` group. Types in a n
 - `GET /people/{id}`: visits (a new one after 30 idle minutes, worked out in Go), places, IPs, devices, other people
   on the same IPs, and their frames' requests kept apart
 - `GET /events?user=&kind=`
-- `GET /requests?user=&ip=&route=&status=` (`status=error` is 400 and up)
+- `GET /requests?user=&ip=&route=&status=` (`status=error` is 400 and up, but not 499: the browser left)
 
 A small parser turns the user agent into "Safari, iPhone" when read; the raw string is what's stored.
 
