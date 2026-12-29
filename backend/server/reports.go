@@ -217,6 +217,7 @@ func (s *Server) acceptReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("reports accepted", "date", d, "colors", b.Colors, "by", userFrom(r.Context()).ID)
+	s.did(r, AuditReportsAccepted, AuditDetail{Date: d, Colors: b.Colors})
 	writeJSON(w, http.StatusOK, OverrideInfo{Date: d, UpdatedAt: now,
 		OverrideBody: OverrideBody{Colors: o.Colors, Cause: o.Cause, CauseURL: o.CauseURL, Kind: o.Kind, Note: o.Note}})
 }
@@ -236,5 +237,6 @@ func (s *Server) dismissReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("reports dismissed", "date", d, "by", userFrom(r.Context()).ID)
+	s.did(r, AuditReportsDismissed, AuditDetail{Date: d})
 	w.WriteHeader(http.StatusNoContent)
 }

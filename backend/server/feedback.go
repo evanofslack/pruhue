@@ -50,6 +50,7 @@ func (s *Server) putName(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("renamed", "user", me.ID, "from", me.Name, "to", name)
+	s.did(r, AuditRenamed, AuditDetail{Name: name})
 	u := *me
 	u.Name = name
 	writeJSON(w, http.StatusOK, meOf(u))
@@ -66,6 +67,7 @@ func (s *Server) putVisibility(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.did(r, AuditVisibility, AuditDetail{Open: req.Open, Private: req.Private, Photos: req.Photos})
 	writeJSON(w, http.StatusOK, meOf(u))
 }
 
@@ -94,6 +96,7 @@ func (s *Server) putUserVisibility(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("visibility set by an admin", "admin", userFrom(r.Context()).ID, "user", id)
+	s.didTo(r, AuditVisibilitySet, u, AuditDetail{Open: req.Open, Private: req.Private, Photos: req.Photos})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -181,7 +184,9 @@ func (s *Server) putFeedbackDone(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	s.feedbackResult(w, s.store.SetFeedbackDone(r.Context(), id, req.Done, s.now()))
+	s.changeFeedback(w, r, id, AuditFeedbackDone, AuditDetail{Done: &req.Done}, func() error {
+		return s.store.SetFeedbackDone(r.Context(), id, req.Done, s.now())
+	})
 }
 
 func (s *Server) deleteFeedback(w http.ResponseWriter, r *http.Request) {
@@ -189,16 +194,25 @@ func (s *Server) deleteFeedback(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.feedbackResult(w, s.store.DeleteFeedback(r.Context(), id))
+	s.changeFeedback(w, r, id, AuditFeedbackDeleted, AuditDetail{}, func() error {
+		return s.store.DeleteFeedback(r.Context(), id)
+	})
 }
 
-func (s *Server) feedbackResult(w http.ResponseWriter, err error) {
+// changeFeedback makes an admin's change to an idea, and logs it with whose
+// idea it was.
+func (s *Server) changeFeedback(w http.ResponseWriter, r *http.Request, id int64, kind AuditKind, d AuditDetail, change func() error) {
+	by, err := s.store.FeedbackAuthor(r.Context(), id)
+	if err == nil {
+		err = change()
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "no such idea")
 	case err != nil:
 		s.internalError(w, err)
 	default:
+		s.didTo(r, kind, by, d)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

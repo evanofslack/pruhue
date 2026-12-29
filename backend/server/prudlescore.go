@@ -211,5 +211,6 @@ func (s *Server) putPrudleDifficulty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("prudle difficulty", "date", d, "tier", tier, "by", me.ID)
+	s.did(r, AuditPrudleTier, AuditDetail{Date: d, Tier: tier})
 	writeJSON(w, http.StatusOK, b)
 }

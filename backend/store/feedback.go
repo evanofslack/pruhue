@@ -50,6 +50,11 @@ func (s *Store) AllFeedback(ctx context.Context) ([]Feedback, error) {
 	return out, rows.Err()
 }
 
+// FeedbackAuthor is who sent an idea.
+func (s *Store) FeedbackAuthor(ctx context.Context, id int64) (User, error) {
+	return scanUser(s.DB.QueryRowContext(ctx, `select `+userCols+userFrom+`join feedback f on f.user_id = u.id where f.id = ?`, id))
+}
+
 // SetFeedbackDone marks an idea done, or not done again.
 func (s *Store) SetFeedbackDone(ctx context.Context, id int64, done bool, now time.Time) error {
 	var at any

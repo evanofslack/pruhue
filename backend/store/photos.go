@@ -59,6 +59,24 @@ func (s *Store) DeletePhoto(ctx context.Context, userID int64, date schedule.Dat
 	return n > 0, nil
 }
 
+// PhotoPosts is where a picture was posted: whose sighting, and which night.
+func (s *Store) PhotoPosts(ctx context.Context, sha string) ([]SightingKey, error) {
+	rows, err := s.DB.QueryContext(ctx, `select user_id, date from photos where sha256 = ? order by date, user_id`, sha)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SightingKey
+	for rows.Next() {
+		var k SightingKey
+		if err := rows.Scan(&k.UserID, &k.Date); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
 // DeletePhotosBySHA removes a picture wherever it was posted (an admin
 // taking one down). It reports how many there were.
 func (s *Store) DeletePhotosBySHA(ctx context.Context, sha string) (int, error) {

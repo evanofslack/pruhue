@@ -176,6 +176,11 @@ func (s *Server) servePhoto(thumb bool) http.HandlerFunc {
 
 func (s *Server) adminDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	sha := chi.URLParam(r, "sha")
+	posts, err := s.store.PhotoPosts(r.Context(), sha)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
 	n, err := s.store.DeletePhotosBySHA(r.Context(), sha)
 	if err != nil {
 		s.internalError(w, err)
@@ -186,5 +191,12 @@ func (s *Server) adminDeletePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("photo removed", "sha", sha, "by", userFrom(r.Context()).ID)
+	for _, p := range posts {
+		u, err := s.store.UserByID(r.Context(), p.UserID)
+		if err != nil {
+			slog.Error("whose photo", "user", p.UserID, "error", err)
+		}
+		s.didTo(r, AuditPhotoRemoved, u, AuditDetail{Date: p.Date})
+	}
 	w.WriteHeader(http.StatusNoContent)
 }

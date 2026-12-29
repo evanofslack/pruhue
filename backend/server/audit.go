@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -224,6 +225,35 @@ func (s *Server) origin(r *http.Request) store.Origin {
 	}
 	return o
 }
+
+// event logs something actor did, to or about subject (either can be nobody, the
+// zero User). It's written straight away, even if the browser has gone, and a
+// failure doesn't fail what was done.
+func (s *Server) event(r *http.Request, kind AuditKind, actor, subject store.User, d AuditDetail) {
+	detail, err := json.Marshal(d)
+	if err == nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), auditTimeout)
+		defer cancel()
+		err = s.store.AddEvent(ctx, store.Event{At: s.now(), Kind: string(kind), ActorID: actor.ID, ActorName: actor.Name,
+			SubjectID: subject.ID, SubjectName: subject.Name, Detail: detail, Origin: s.origin(r)})
+	}
+	if err != nil {
+		slog.Error("write an audit event", "kind", kind, "error", err)
+	}
+}
+
+// didTo is event by whoever is signed in.
+func (s *Server) didTo(r *http.Request, kind AuditKind, subject store.User, d AuditDetail) {
+	s.event(r, kind, *userFrom(r.Context()), subject, d)
+}
+
+// did is event by whoever is signed in, about nobody else.
+func (s *Server) did(r *http.Request, kind AuditKind, d AuditDetail) {
+	s.didTo(r, kind, store.User{}, d)
+}
+
+// ownerOf is a frame's owner, as an event's subject.
+func ownerOf(d store.Device) store.User { return store.User{ID: d.UserID, Name: d.Owner} }
 
 // clip is at most n characters of s, as valid utf-8.
 func clip(s string, n int) string {

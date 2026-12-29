@@ -314,5 +314,6 @@ func (s *Server) postWrappedRebuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("rebuilt wrapped", "year", year, "people", len(ws), "by", userFrom(r.Context()).ID)
+	s.did(r, AuditWrappedRebuilt, AuditDetail{Year: year})
 	w.WriteHeader(http.StatusNoContent)
 }

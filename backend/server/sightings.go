@@ -374,6 +374,7 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("removed a person", "user", u.ID, "name", u.Name, "group", u.Group, "by", me.ID)
+	s.didTo(r, AuditPersonRemoved, store.User{Name: u.Name}, AuditDetail{Group: u.Group}) // the id is gone
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -411,7 +412,10 @@ func (s *Server) putUserGroup(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	err = s.store.SetUserGroup(r.Context(), id, g.ID)
+	u, err := s.store.UserByID(r.Context(), id)
+	if err == nil {
+		err = s.store.SetUserGroup(r.Context(), id, g.ID)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such person")
 		return
@@ -421,6 +425,7 @@ func (s *Server) putUserGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("moved to a group", "user", id, "group", g.Slug)
+	s.didTo(r, AuditPersonMoved, u, AuditDetail{From: u.Group, Group: g.Slug})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -473,6 +478,7 @@ func (s *Server) putOverride(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("override saved", "date", d, "by", userFrom(r.Context()).ID)
+	s.did(r, AuditOverrideSaved, AuditDetail{Date: d, Colors: b.Colors})
 	writeJSON(w, http.StatusOK, OverrideInfo{Date: d, OverrideBody: b, UpdatedAt: s.now()})
 }
 
@@ -490,6 +496,7 @@ func (s *Server) deleteOverride(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no correction on that night")
 		return
 	}
+	s.did(r, AuditOverrideDeleted, AuditDetail{Date: d})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -523,6 +530,7 @@ func (s *Server) postScrape(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("scrape requested", "by", userFrom(r.Context()).ID)
+	s.did(r, AuditScrapeRequested, AuditDetail{})
 	go func() {
 		defer s.scraping.Store(false)
 		ctx, cancel := context.WithTimeout(context.Background(), scrapeTimeout)

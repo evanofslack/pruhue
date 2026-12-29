@@ -138,3 +138,45 @@ func TestBackupWithoutRequests(t *testing.T) {
 		t.Errorf("the live file has %d requests", n)
 	}
 }
+
+func TestEventRetention(t *testing.T) {
+	ctx := context.Background()
+	s := newTest(t)
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	day := 24 * time.Hour
+	for _, age := range []time.Duration{366 * day, 364 * day, 31 * day, 29 * day} {
+		if err := s.AddEvent(ctx, Event{At: now.Add(-age), Kind: "signed_in", ActorName: "Mom", Detail: []byte(`{}`),
+			Origin: Origin{IP: "203.0.113.77", City: "Boston"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteExpired(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, s, `select count(*) from audit_events where city = 'Boston'`); n != 3 {
+		t.Errorf("%d kept after a year, want 3", n)
+	}
+	if n := countRows(t, s, `select count(*) from audit_events where ip <> ''`); n != 1 {
+		t.Errorf("%d still have an address after 30 days, want 1", n)
+	}
+}
+
+// TestEventNames: a removed person's id leaves their events, so whoever gets it
+// next doesn't inherit them; the names stay.
+func TestEventNames(t *testing.T) {
+	ctx := context.Background()
+	s := newTest(t)
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	mom, _ := s.CreateUser(ctx, "Mom", now)
+	if err := s.AddEvent(ctx, Event{At: now, Kind: "signed_in", ActorID: mom.ID, ActorName: "Mom", SubjectID: mom.ID, SubjectName: "Mom", Detail: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, s, `select count(*) from audit_events where actor_id = ?1 and subject_id = ?1`, mom.ID); n != 1 {
+		t.Fatal("the event has no ids")
+	}
+	s.DeleteUser(ctx, mom.ID)
+	s.CreateUser(ctx, "Kid", now)
+	if n := countRows(t, s, `select count(*) from audit_events where actor_id is null and subject_id is null and actor_name = 'Mom' and subject_name = 'Mom'`); n != 1 {
+		t.Error("the event kept a removed person's id, or lost their name")
+	}
+}

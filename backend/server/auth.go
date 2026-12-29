@@ -301,6 +301,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, err)
 			return
 		}
+		if userFrom(r.Context()) != nil {
+			s.did(r, AuditSignedOut, AuditDetail{})
+		}
 	}
 	s.clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
@@ -569,6 +572,18 @@ func (s *Server) registerFinish(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 	default:
 		slog.Info("passkey added", "user", u.ID, "name", u.Name, "reinvite", cer.forUser != nil)
+		if cer.forUser != nil {
+			s.event(r, AuditPasskeyAdded, u, store.User{}, AuditDetail{})
+		} else {
+			via := "invite"
+			if cer.signup {
+				via = "public"
+				if cer.group == store.GroupFamily {
+					via = "code"
+				}
+			}
+			s.event(r, AuditSignedUp, u, store.User{}, AuditDetail{Via: via, Group: u.Group, Admin: u.IsAdmin})
+		}
 		s.signIn(w, r, u)
 	}
 }
@@ -590,15 +605,18 @@ func (s *Server) loginFinish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "that took too long, try again")
 		return
 	}
+	var tried store.User
 	found, cred, err := s.webauthn(r).FinishPasskeyLogin(func(_, handle []byte) (webauthn.User, error) {
 		u, err := s.store.UserByHandle(ctx, handle)
 		if err != nil {
 			return nil, err
 		}
+		tried = u
 		return s.loadUser(ctx, u)
 	}, cer.session, r)
 	if err != nil {
 		slog.Info("passkey sign-in failed", "error", err)
+		s.event(r, AuditSignInFailed, store.User{}, tried, AuditDetail{})
 		writeError(w, http.StatusUnauthorized, "that passkey isn't one we know")
 		return
 	}
@@ -610,7 +628,9 @@ func (s *Server) loginFinish(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	s.signIn(w, r, found.(*waUser).u)
+	u := found.(*waUser).u
+	s.event(r, AuditSignedIn, u, store.User{}, AuditDetail{})
+	s.signIn(w, r, u)
 }
 
 // postMove is the old address's "Move my account": a short invite that adds a
@@ -628,6 +648,7 @@ func (s *Server) postMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("moving to the new address", "user", me.ID, "name", me.Name)
+	s.did(r, AuditMovedDomain, AuditDetail{})
 	writeJSON(w, http.StatusCreated, InviteLink{URL: InviteURL(s.cfg.BaseURL, token), ExpiresAt: inv.ExpiresAt})
 }
 
@@ -638,8 +659,10 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	var forUser store.User
 	if req.ForUserID != nil {
-		if _, err := s.store.UserByID(r.Context(), *req.ForUserID); err != nil {
+		var err error
+		if forUser, err = s.store.UserByID(r.Context(), *req.ForUserID); err != nil {
 			writeError(w, http.StatusNotFound, "no such person")
 			return
 		}
@@ -664,5 +687,6 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	s.didTo(r, AuditInviteMade, forUser, AuditDetail{Group: req.Group, Admin: req.IsAdmin})
 	writeJSON(w, http.StatusCreated, InviteLink{URL: InviteURL(s.cfg.BaseURL, token), ExpiresAt: inv.ExpiresAt})
 }
