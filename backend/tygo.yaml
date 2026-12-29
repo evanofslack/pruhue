@@ -15,7 +15,7 @@ packages:
       schedule.ColorKey: "schedule.ColorKey"
   - path: "github.com/evanofslack/pruhue/server"
     output_path: "../web/interfaces/api.ts"
-    include_files: [apitypes.go, authtypes.go, sightingtypes.go, prudletypes.go, wrappedtypes.go, devicetypes.go, devrender.go]
+    include_files: [apitypes.go, authtypes.go, sightingtypes.go, prudletypes.go, wrappedtypes.go, devicetypes.go, audittypes.go, devrender.go]
     frontmatter: |
       import type * as schedule from "./schedule";
       import type * as wrapped from "./wrapped";

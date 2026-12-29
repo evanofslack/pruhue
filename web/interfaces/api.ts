@@ -80,6 +80,251 @@ export interface NightStatsResponse {
 }
 
 //////////
+// source: audittypes.go
+
+/**
+ * AuditKind is what an audit event says happened.
+ */
+export type AuditKind = string;
+/**
+ * Accounts: the actor is the person themselves. A failed sign-in has no
+ * actor, and the person whose passkey was tried, if any, as its subject.
+ */
+export const AuditSignedUp: AuditKind = "signed_up";
+export const AuditSignedIn: AuditKind = "signed_in";
+export const AuditSignInFailed: AuditKind = "sign_in_failed";
+export const AuditSignedOut: AuditKind = "signed_out";
+export const AuditPasskeyAdded: AuditKind = "passkey_added";
+export const AuditMovedDomain: AuditKind = "moved_domain";
+export const AuditRenamed: AuditKind = "renamed";
+export const AuditVisibility: AuditKind = "visibility";
+/**
+ * Frames, by their owner.
+ */
+export const AuditFrameClaimed: AuditKind = "frame_claimed";
+export const AuditFrameUnclaimed: AuditKind = "frame_unclaimed";
+/**
+ * Admins: the subject is the person it was done to or whose thing it was.
+ */
+export const AuditInviteMade: AuditKind = "invite_made";
+export const AuditPersonMoved: AuditKind = "person_moved";
+export const AuditVisibilitySet: AuditKind = "visibility_set";
+export const AuditPersonRemoved: AuditKind = "person_removed";
+export const AuditOverrideSaved: AuditKind = "override_saved";
+export const AuditOverrideDeleted: AuditKind = "override_deleted";
+export const AuditReportsAccepted: AuditKind = "reports_accepted";
+export const AuditReportsDismissed: AuditKind = "reports_dismissed";
+export const AuditPhotoRemoved: AuditKind = "photo_removed";
+export const AuditReplyRemoved: AuditKind = "reply_removed";
+export const AuditPrudleTier: AuditKind = "prudle_tier";
+export const AuditScrapeRequested: AuditKind = "scrape_requested";
+export const AuditWrappedRebuilt: AuditKind = "wrapped_rebuilt";
+export const AuditFeedbackDone: AuditKind = "feedback_done";
+export const AuditFeedbackDeleted: AuditKind = "feedback_deleted";
+export const AuditFramePrepared: AuditKind = "frame_prepared";
+export const AuditFrameGiven: AuditKind = "frame_given";
+export const AuditFrameReleased: AuditKind = "frame_released";
+export const AuditFrameHidden: AuditKind = "frame_hidden";
+export const AuditFrameDeleted: AuditKind = "frame_deleted";
+/**
+ * AuditDetail is the rest of an event, whatever its kind has: never a token
+ * or code, nor a note, reply or idea.
+ */
+export interface AuditDetail {
+  date?: schedule.Date; // the night it's about
+  year?: number /* int */;
+  colors?: schedule.ColorKey[];
+  tier?: string; // empty: back to the worked out one
+  via?: string; // signed_up: code, public or invite
+  group?: string;
+  from?: string; // the old group
+  name?: string; // the new name
+  admin?: boolean; // an invite that makes an admin
+  /**
+   * Device is a frame's id, Frame its name.
+   */
+  device?: number /* int64 */;
+  frame?: string;
+  /**
+   * The switches as they were set; left out when not touched.
+   */
+  open?: boolean;
+  private?: boolean;
+  photos?: boolean;
+  hidden?: boolean;
+  done?: boolean;
+}
+/**
+ * AuditPlace is roughly where a request came from, Cloudflare's guess from the
+ * address. All empty when it isn't known.
+ */
+export interface AuditPlace {
+  city?: string;
+  region?: string;
+  country?: string; // two letters
+}
+/**
+ * AuditName is a person, by name.
+ */
+export interface AuditName {
+  id: number /* int64 */;
+  name: string;
+}
+/**
+ * AuditPerson is a row of GET /api/v1/admin/audit/people: everyone, whoever
+ * was here last first. It all comes from the last 30 days' requests.
+ */
+export interface AuditPerson {
+  id: number /* int64 */;
+  name: string;
+  group: string;
+  /**
+   * LastSeen is their last request, left out with none kept.
+   */
+  last_seen?: string;
+  /**
+   * Place is where they usually are: the place with the most days.
+   */
+  place: AuditPlace;
+  /**
+   * Device is what they last used, like "Safari, iPhone".
+   */
+  device: string;
+  /**
+   * Requests is how many in the last 7 days.
+   */
+  requests: number /* int */;
+}
+/**
+ * AuditPersonDetail is GET /api/v1/admin/audit/people/{id}: where one person
+ * connects from. Their frames are kept apart, since a frame usually stays home.
+ */
+export interface AuditPersonDetail {
+  id: number /* int64 */;
+  name: string;
+  group: string;
+  /**
+   * Requests is how many are kept (30 days).
+   */
+  requests: number /* int */;
+  places: AuditPlaceUse[]; // the most days first
+  ips: AuditIP[]; // the latest first
+  devices: AuditDeviceUse[]; // the latest first
+  visits: AuditVisit[]; // the latest 50, newest first
+  frames: AuditFrame[];
+}
+/**
+ * AuditPlaceUse is a place someone was, and on how many days.
+ */
+export interface AuditPlaceUse extends AuditPlace {
+  days: number /* int */;
+  requests: number /* int */;
+  last_seen: string;
+}
+/**
+ * AuditIP is an address someone (or their frame) used.
+ */
+export interface AuditIP {
+  ip: string;
+  place: AuditPlace;
+  days: number /* int */;
+  requests: number /* int */;
+  first_seen: string;
+  last_seen: string;
+  /**
+   * Others are the other people who used it.
+   */
+  others: AuditName[];
+}
+/**
+ * AuditDeviceUse is a browser someone used.
+ */
+export interface AuditDeviceUse {
+  device: string;
+  requests: number /* int */;
+  last_seen: string;
+}
+/**
+ * AuditVisit is a run of requests with no gap of 30 minutes.
+ */
+export interface AuditVisit {
+  start: string;
+  end: string;
+  requests: number /* int */;
+  places: AuditPlace[];
+  devices: string[];
+}
+/**
+ * AuditFrame is one of someone's frames, since they claimed it.
+ */
+export interface AuditFrame {
+  id: number /* int64 */;
+  name: string;
+  requests: number /* int */;
+  last_seen?: string;
+  ips: AuditIP[];
+}
+/**
+ * AuditEvents is GET /api/v1/admin/audit/events?user=&kind=&before=, newest
+ * first. user finds events by them or about them; before is the last page's
+ * last id.
+ */
+export interface AuditEvents {
+  events: AuditEvent[];
+  more: boolean;
+}
+/**
+ * AuditEvent is one thing that happened. An id is left out when there was
+ * nobody, or they've since been removed (the name stays).
+ */
+export interface AuditEvent {
+  id: number /* int64 */;
+  at: string;
+  kind: AuditKind;
+  actor_id?: number /* int64 */;
+  actor: string;
+  subject_id?: number /* int64 */;
+  subject: string;
+  detail: AuditDetail;
+  ip: string; // empty after 30 days
+  place: AuditPlace;
+  device: string;
+  user_agent: string;
+}
+/**
+ * AuditRequests is GET /api/v1/admin/audit/requests?user=&ip=&route=&status=&before=,
+ * newest first. status is a code, or "error" for 400 and up but 499 (the browser left).
+ */
+export interface AuditRequests {
+  requests: AuditRequest[];
+  more: boolean;
+}
+/**
+ * AuditRequest is one api request.
+ */
+export interface AuditRequest {
+  id: number /* int64 */;
+  at: string;
+  /**
+   * User is who was signed in, Frame the frame that asked; at most one.
+   */
+  user_id?: number /* int64 */;
+  user: string;
+  device_id?: number /* int64 */;
+  frame: string;
+  method: string;
+  route: string;
+  path: string;
+  status: number /* int */;
+  dur_ms: number /* int64 */;
+  bytes: number /* int */;
+  ip: string;
+  place: AuditPlace;
+  device: string;
+  user_agent: string;
+}
+
+//////////
 // source: authtypes.go
 
 /**

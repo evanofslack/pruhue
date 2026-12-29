@@ -179,6 +179,9 @@ func (s *Server) record(next http.Handler) http.Handler {
 				status = statusGone
 			}
 			route, path := auditRoute(chi.RouteContext(r.Context()), note)
+			if r.Method == http.MethodGet && strings.HasPrefix(route, auditRoutes+"/") {
+				return // an admin reading the log would fill it
+			}
 			s.audit.add(store.Request{At: s.now(), UserID: note.userID, DeviceID: note.deviceID,
 				Method: truncate(r.Method, 10), Route: route, Path: path, Status: status, Duration: dur,
 				Bytes: ww.BytesWritten(), Origin: s.origin(r)})
