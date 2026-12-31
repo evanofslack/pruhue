@@ -252,7 +252,10 @@
         /* a hair under, so rounding never wraps a row early */
         width: calc((100% - (var(--c) - 1) * var(--gap)) / var(--c) - 0.02px);
         aspect-ratio: 1;
-        pointer-events: none; /* a tap moves on, and a long one doesn't save it */
+    }
+    /* the button takes the tap, so a long one doesn't offer to save the picture */
+    .story-photo > img {
+        pointer-events: none;
     }
     .badge-lit,
     .badge-dark {

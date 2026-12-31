@@ -187,7 +187,73 @@ check(
     said.everyone,
 );
 check("24 badges", /of 24 badges/.test(said.badges.replace(/\s+/g, " ")));
-check("the poster has no badge", !/badge/i.test(said.summary) && said.summary.includes("top color"));
+check("the poster has no badge", !/badge/i.test(said.summary) && said.summary.includes("most seen color"));
+
+check("the most seen color", said.color.includes("Your most seen color is "), said.color);
+
+// a picture opens over the story, which stays where it is
+const goTo = async (p, key) => {
+    await story(p);
+    while ((await slide(p)) !== key) {
+        const k = await slide(p);
+        await p.keyboard.press("ArrowRight");
+        await p.waitForFunction((k) => document.querySelector(".story").dataset.slide !== k, k);
+    }
+};
+const viewer = logan.locator("[role=dialog]");
+const picture = logan.locator(".story-photo").first();
+for (const key of ["best", "photos", "everyone"]) {
+    await goTo(logan, key);
+    await picture.waitFor({ timeout: 2000 }).catch(() => {});
+    if (!(await picture.count())) {
+        check(`${key}: has a picture`, key === "best", "none on this night");
+        continue;
+    }
+    const day = (await picture.getAttribute("aria-label")).match(/^Photo from (December \d+), larger$/)?.[1];
+    await picture.tap();
+    await viewer.locator("img").waitFor();
+    await logan.waitForFunction(() => document.querySelector("[role=dialog] img").naturalWidth === 600);
+    check(`${key}: a tap opens the picture`, (await slide(logan)) === key && !!day);
+    check(`${key}: the date and nobody's name`, (await viewer.innerText()).trim() === day, await viewer.innerText());
+    await shot(logan, `wrapped-viewer-${key}`);
+    await logan.keyboard.press("ArrowRight");
+    await logan.keyboard.press("ArrowLeft");
+    await logan.keyboard.press("ArrowLeft");
+    await viewer.locator("img").tap();
+    await viewer.locator("img").evaluate((img) => {
+        const at = (x) => [new Touch({ identifier: 1, target: img, clientX: x, clientY: 300 })];
+        img.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: at(300), changedTouches: at(300) }));
+        img.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: at(100) }));
+    });
+    check(`${key}: keys, taps and swipes in it don't move the story`, (await slide(logan)) === key && (await viewer.count()) === 1);
+    await logan.keyboard.press("Escape");
+    await viewer.waitFor({ state: "detached" });
+    check(`${key}: Esc closes only the picture`, logan.url().endsWith("/wrapped") && (await slide(logan)) === key);
+    await logan
+        .waitForFunction(() => document.activeElement?.classList.contains("story-photo"), null, { timeout: 2000 })
+        .then(() => check(`${key}: focus is back on the picture`, true))
+        .catch(() => check(`${key}: focus is back on the picture`, false));
+    await picture.tap();
+    await viewer.getByRole("button", { name: "Close" }).tap();
+    await viewer.waitFor({ state: "detached" });
+    check(`${key}: Close closes it`, (await slide(logan)) === key);
+}
+const row = await logan.locator(".story-photos").boundingBox();
+await logan.touchscreen.tap(385, row.y + row.height / 2);
+check("a tap beside the pictures goes on", (await slide(logan)) === "summary", await slide(logan));
+
+// a mouse over a badge says why, as a tap does
+await goTo(logan, "badges");
+const why = logan.locator(".story-body > p");
+const lit = logan.locator(".badge-lit");
+const lines = [];
+for (const i of [0, 1]) {
+    await lit.nth(i).hover();
+    lines.push(await why.innerText());
+    check(`hovering badge ${i + 1} says why`, lines[i].startsWith(`${await lit.nth(i).innerText()}:`), lines[i]);
+}
+await logan.mouse.move(5, 5);
+check("it stays on the last one", (await why.innerText()) === lines[1]);
 
 // without a share sheet, Share copies the words
 const words = (t) => /I saw the Pru \d+ of 31 nights\n/.test(t) && t.startsWith("My 2025 Pruhue Wrapped\n") && t.endsWith(`\n${URL}`);
