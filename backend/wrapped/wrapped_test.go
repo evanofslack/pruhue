@@ -169,6 +169,47 @@ func TestOpinionAndPeopleBadges(t *testing.T) {
 	}
 }
 
+func TestInteractions(t *testing.T) {
+	s := season(nil)
+	s.Through = day(20)
+	s.saw(1, 1, 2)
+	s.saw(2, 1)
+	s.saw(3, 1)
+	s.saw(4, 1)
+	s.Reactions = []Reaction{
+		{Owner: 1, Date: day(1), By: 2}, {Owner: 1, Date: day(1), By: 2}, {Owner: 1, Date: day(2), By: 9}, // 9 has no Wrapped
+		{Owner: 2, Date: day(1), By: 1},
+		{Owner: 1, Date: day(1), By: 1}, {Owner: 1, Date: day(21), By: 2}, {Owner: 2, Date: day(21), By: 1},
+	}
+	s.Comments = []Comment{
+		{Owner: 1, Date: day(1), By: 2}, {Owner: 1, Date: day(2), By: 9},
+		{Owner: 2, Date: day(1), By: 1}, {Owner: 2, Date: day(1), By: 1}, {Owner: 2, Date: day(1), By: 1},
+		{Owner: 1, Date: day(1), By: 1}, {Owner: 1, Date: day(1), By: 1}, {Owner: 4, Date: day(1), By: 4},
+		{Owner: 1, Date: day(21), By: 2}, {Owner: 2, Date: day(21), By: 1},
+	}
+	ws := Build(s)
+	got := ws[1].Interactions
+	if got == nil || got.ReactionsGot != 3 || got.ReactionsGiven != 1 || got.RepliesGot != 2 || got.RepliesGiven != 3 {
+		t.Fatalf("1's = %+v", got)
+	}
+	// reactions got come first
+	if c := got.Compare; c == nil || c.Stat != "reactions_received" || c.Kind != "rank" || c.Value != 1 {
+		t.Errorf("1's compare = %+v", c)
+	}
+	if got := ws[2].Interactions; got == nil || got.ReactionsGot != 1 || got.ReactionsGiven != 2 || got.RepliesGot != 3 || got.RepliesGiven != 1 {
+		t.Errorf("2's = %+v", got)
+	} else if c := got.Compare; c == nil || c.Stat != "reactions_given" {
+		t.Errorf("2's compare = %+v, want the reactions they gave: the fewest got isn't kind", c)
+	}
+	if ws[3].Interactions != nil || ws[4].Interactions != nil {
+		t.Errorf("none = %+v, only their own = %+v", ws[3].Interactions, ws[4].Interactions)
+	}
+	// the Chatterbox counts every reply they wrote, on their own nights too
+	if !has(ws[1], "chatterbox") || has(ws[2], "chatterbox") {
+		t.Error("chatterbox changed")
+	}
+}
+
 func TestPrudleBadges(t *testing.T) {
 	red, green, both := keys{schedule.Red}, keys{schedule.Green}, keys{schedule.Red, schedule.Green}
 	for _, c := range []struct {

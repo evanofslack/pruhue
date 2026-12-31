@@ -314,7 +314,7 @@ ICS UIDs. Don't rename them without a migration.
   24 at most, dealt a person at a time), which never say whose a picture is. They use the ordinary viewer rule, for admins too. Earned badges
   are on `GET /users/{id}` for whoever sees the page.
   On the web it's `/wrapped?year=` (the latest open year; `&preview=1` for admins), no chrome: `components/Wrapped.tsx`, up
-  to twelve slides (cover, month, top color, every color, top rated night, your photos, hour, Prudle, nemesis, badges, everyone's photos, poster; a missing part
+  to thirteen slides (cover, month, top color, every color, top rated night, your photos, hour, Prudle, nemesis, badges, interactions, everyone's photos, poster; a missing part
   is no slide), the number of each in the tower's windows (`sign`), the crown in your top color from its slide on. Tap, swipe,
   arrow keys or Back/Next; Esc leaves. Pictures (`PhotoButton`) open big in `PhotoViewer`: the date and Close, never whose it is. It's
   rendered outside `.story` and its Esc is `Story`'s key handler's, so nothing done in it moves or closes the story. Pointing a mouse at an
@@ -325,8 +325,10 @@ ICS UIDs. Don't rename them without a migration.
   both after any change. A computer gets the same slide in a phone-shaped card.
   e2e `wrapped.mjs` (its own server on :8095, December 2025 seeded, its clock moved from December to February) checks the fit.
   Nights, colors, badges and lamps light one by one (`.lights`), and the nemesis keeps its color back until they have (`Slide.tells`,
-  `.told`); all at once with reduced motion. The last slide is a poster of up to four facts (`factsOf`) and a
+  `.told`); all at once with reduced motion. The last slide is a poster of up to five facts (`factsOf`) and a
   small Share: words only (`shareText`, the home page's link last), in the phone's share sheet or copied where there's none.
+  Interactions are the reactions and replies between you and everyone else, counts only: yours on your own nights don't count
+  (the Chatterbox badge does count them), and a year kept before they were counted has no slide.
   Linked from the account menu and your own page,
   which also shows everyone's earned badges.
   `WrappedCard.tsx`, on `/` right above This week (on a computer the left column, beside Prudle), says "Coming soon!" in December and all January "It's here!" to those with one;

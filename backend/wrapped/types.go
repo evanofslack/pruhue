@@ -5,14 +5,16 @@ import "github.com/evanofslack/pruhue/schedule"
 // Wrapped is one person's December. A part that isn't there has nothing
 // true and kind to say, and its slide is skipped.
 type Wrapped struct {
-	Year    int     `json:"year"`
-	Month   *Month  `json:"month,omitempty"`
-	Prudle  *Prudle `json:"prudle,omitempty"`
-	Colors  *Colors `json:"colors,omitempty"`
-	Best    *Best   `json:"best,omitempty"`
-	Hour    *Hour   `json:"hour,omitempty"`
-	Badges  Badges  `json:"badges"`
-	Summary Summary `json:"summary"`
+	Year   int     `json:"year"`
+	Month  *Month  `json:"month,omitempty"`
+	Prudle *Prudle `json:"prudle,omitempty"`
+	Colors *Colors `json:"colors,omitempty"`
+	Best   *Best   `json:"best,omitempty"`
+	Hour   *Hour   `json:"hour,omitempty"`
+	Badges Badges  `json:"badges"`
+	// Interactions isn't there in a year kept before it was counted, either.
+	Interactions *Interactions `json:"interactions,omitempty"`
+	Summary      Summary       `json:"summary"`
 }
 
 // Compare is how you stand against everyone with the same stat, never naming
@@ -132,6 +134,16 @@ type Badges struct {
 type Badge struct {
 	Key   string `json:"key"`
 	Count int    `json:"count"`
+}
+
+// Interactions is the reactions and replies between you and everyone else;
+// yours on your own nights don't count.
+type Interactions struct {
+	ReactionsGot   int      `json:"reactions_got"`
+	ReactionsGiven int      `json:"reactions_given"`
+	RepliesGot     int      `json:"replies_got"`
+	RepliesGiven   int      `json:"replies_given"`
+	Compare        *Compare `json:"compare,omitempty"` // reactions
 }
 
 // Summary is the last slide's and the shared words'.

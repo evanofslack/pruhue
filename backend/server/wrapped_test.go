@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -92,6 +93,24 @@ func TestWrapped(t *testing.T) {
 	}
 	if c := code("GET", path, ""); c != 401 {
 		t.Errorf("signed out = %d", c)
+	}
+
+	// Dad likes Mom's night and says so, and she answers under it: hers there doesn't count
+	night := "/api/v1/sightings/2026-12-12/" + strconv.FormatInt(momU.ID, 10)
+	for _, c := range []struct{ method, path, body, token string }{
+		{"PUT", night + "/reactions/" + reactionKinds[0].Key, "{}", dad},
+		{"POST", night + "/comments", `{"body":"so it was"}`, dad},
+		{"POST", night + "/comments", `{"body":"told you"}`, mom},
+	} {
+		if rec := call(t, s, c.method, c.path, c.body, c.token); rec.Code >= 300 {
+			t.Fatalf("%s %s = %d %s", c.method, c.path, rec.Code, rec.Body.String())
+		}
+	}
+	if x := read(mom).Wrapped.Interactions; x == nil || x.ReactionsGot != 1 || x.RepliesGot != 1 || x.ReactionsGiven+x.RepliesGiven != 0 {
+		t.Errorf("Mom's interactions = %+v", x)
+	}
+	if x := read(dad).Wrapped.Interactions; x == nil || x.ReactionsGiven != 1 || x.RepliesGiven != 1 || x.ReactionsGot+x.RepliesGot != 0 {
+		t.Errorf("Dad's interactions = %+v", x)
 	}
 
 	// a late log still counts through the 7th

@@ -1,5 +1,5 @@
 import type { Color, ColorKey } from "@/interfaces/schedule";
-import type { Compare, Place, Summary } from "@/interfaces/wrapped";
+import type { Compare, Interactions, Place, Summary } from "@/interfaces/wrapped";
 import { ordinal } from "@/lib/prudle";
 
 // Pruhue Wrapped's words. The server (backend/wrapped) sends only keys and
@@ -143,6 +143,26 @@ export function compareText(c: Compare): string {
 
 export const placeText = (p: Place) => (p.tied ? `Tied for ${ordinal(p.rank)}` : `${ordinal(p.rank)} place`);
 
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export const totalOf = (i: Interactions) =>
+    i.reactions_got + i.reactions_given + i.replies_got + i.replies_given;
+export const interactionsText = (n: number) => countOf(n, "interaction", "interactions");
+
+// sidesOf is what happened on your nights and what you did on others', leaving
+// out what there's none of. They belong to a night, not to its photo.
+export function sidesOf(i: Interactions): { title: string; lines: string[] }[] {
+    const lines = (reactions: number, replies: number) =>
+        [
+            reactions > 0 && countOf(reactions, "reaction", "reactions"),
+            replies > 0 && countOf(replies, "reply", "replies"),
+        ].filter((x) => x !== false);
+    return [
+        { title: "On your nights", lines: lines(i.reactions_got, i.replies_got) },
+        { title: "On others' nights", lines: lines(i.reactions_given, i.replies_given) },
+    ].filter((s) => s.lines.length > 0);
+}
+
 // Fact is one of the poster's: a big word or number and what it is.
 export interface Fact {
     key: string;
@@ -150,8 +170,8 @@ export interface Fact {
     small: string;
 }
 
-// factsOf is the last slide's facts, four at most.
-export function factsOf(s: Summary, palette: Map<ColorKey, Color>): Fact[] {
+// factsOf is the last slide's facts, five at most.
+export function factsOf(s: Summary, palette: Map<ColorKey, Color>, talk?: Interactions): Fact[] {
     const out: Fact[] = [];
     if (s.seen > 0) out.push({ key: "nights", big: `${s.seen} of ${s.of}`, small: "nights seen" });
     const top = s.colors[0];
@@ -163,6 +183,7 @@ export function factsOf(s: Summary, palette: Map<ColorKey, Color>): Fact[] {
                 ? { key: "prudle", big: ordinal(s.place.rank), small: `in Prudle, ${s.points} points` }
                 : { key: "prudle", big: String(s.points), small: "Prudle points" },
         );
+    if (talk) out.push({ key: "interactions", big: String(totalOf(talk)), small: "reactions and replies" });
     return out;
 }
 

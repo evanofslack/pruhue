@@ -16,6 +16,10 @@ export interface Wrapped {
   best?: Best;
   hour?: Hour;
   badges: Badges;
+  /**
+   * Interactions isn't there in a year kept before it was counted, either.
+   */
+  interactions?: Interactions;
   summary: Summary;
 }
 /**
@@ -154,6 +158,17 @@ export interface Badges {
 export interface Badge {
   key: string;
   count: number /* int */;
+}
+/**
+ * Interactions is the reactions and replies between you and everyone else;
+ * yours on your own nights don't count.
+ */
+export interface Interactions {
+  reactions_got: number /* int */;
+  reactions_given: number /* int */;
+  replies_got: number /* int */;
+  replies_given: number /* int */;
+  compare?: Compare; // reactions
 }
 /**
  * Summary is the last slide's and the shared words'.

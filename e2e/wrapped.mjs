@@ -175,7 +175,7 @@ const keys = await walk(logan, async (k) => {
 });
 check(
     "every slide, in order",
-    keys.join() === "cover,month,color,colors,best,photos,hour,prudle,nemesis,badges,everyone,summary",
+    keys.join() === "cover,month,color,colors,best,photos,hour,prudle,nemesis,badges,interactions,everyone,summary",
     keys.join(),
 );
 check("nights seen", /You saw the Pru \d+ of 31 nights/.test(said.month.replace(/\s+/g, " ")), said.month);
@@ -187,6 +187,14 @@ check(
     said.everyone,
 );
 check("24 badges", /of 24 badges/.test(said.badges.replace(/\s+/g, " ")));
+const talk = said.interactions.replace(/\s+/g, " ").trim();
+const [total, ...parts] = talk.match(/\d+(?= (interaction|reaction|repl))/g).map(Number);
+check(
+    "interactions, adding up",
+    /^You had \d+ interactions? .*On (your|others') nights/.test(talk) && total === parts.reduce((a, b) => a + b, 0),
+    talk,
+);
+check("the poster has them too", said.summary.includes(`${total}\n`) && said.summary.includes("reactions and replies"), said.summary);
 check("the poster has no badge", !/badge/i.test(said.summary) && said.summary.includes("most seen color"));
 
 check("the most seen color", said.color.includes("Your most seen color is "), said.color);
@@ -331,6 +339,10 @@ await logan.route("**/api/v1/me/wrapped/2025", async (r) => {
             date: `2025-12-${String(i + 1).padStart(2, "0")}`,
         }));
     shas = d.everyone.picks.map((p) => p.sha256);
+    w.interactions = {
+        ...{ reactions_got: 2345, reactions_given: 1234, replies_got: 1111, replies_given: 1222 },
+        compare: { stat: "reactions_received", kind: "average", value: 0, tied: false, average: 1234.5, mine: 2345 },
+    };
     d.photos = { count: 31, picks: picks(12) };
     d.everyone = { count: 155, picks: [...picks(24), { ...picks(1)[0], sha256: "f".repeat(64) }] };
     w.badges.earned = [
@@ -392,6 +404,11 @@ check("no page errors", logan.errors.length === 0, logan.errors.join(" | "));
 await story(roman);
 const few = await walk(roman);
 check("a light watcher skips the hour", few[0] === "cover" && few.includes("month") && !few.includes("hour"), few.join());
+
+// Ada logged one night, and nobody said a thing about it
+await story(ada);
+const quiet = await walk(ada);
+check("no interactions, no slide", quiet.at(-1) === "summary" && !quiet.includes("interactions"), quiet.join());
 
 // Moe did nothing in December
 const moe = await enter(browser, invite(), "Moe", JANUARY);
