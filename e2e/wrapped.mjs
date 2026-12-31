@@ -1,10 +1,10 @@
 // Pruhue Wrapped, on its own server on :8095 with seeded people and December
 // 2025's nights (long past, so no spoilers), its clock moved on between parts:
 // in December an admin previews theirs; in January the card opens the story,
-// every slide fits a phone with the longest words there are, the words are
-// shared or copied, and the card stays; in February it goes.
+// every slide fits a phone with the longest words there are, the picture is
+// shared or saved, and the card stays; in February it goes.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { btn, check, finish, launch, open, shot } from "./lib.mjs";
@@ -266,44 +266,57 @@ for (const i of [0, 1]) {
 await logan.mouse.move(5, 5);
 check("it stays on the last one", (await why.innerText()) === lines[1]);
 
-// without a share sheet, Share copies the words
-const words = (t) => /I saw the Pru \d+ of 31 nights\n/.test(t) && t.startsWith("My 2025 Pruhue Wrapped\n") && t.endsWith(`\n${URL}`);
+// without a share sheet for pictures, the button saves the png
 const button = (name) => logan.getByRole("button", { name, exact: true });
+const sized = (png) => png.readUInt32BE(16) === 1080 && png.readUInt32BE(20) === 1920;
 await logan.addInitScript(() => {
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
-    navigator.clipboard.writeText = async (t) => void (window.copied = t);
+    Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
 });
 await story(logan);
 await logan.click(btn("Skip"));
-await button("Share").click();
-await button("Copied").waitFor();
-const copied = await logan.evaluate(() => window.copied);
-check("copies the words", words(copied), JSON.stringify(copied));
-await button("Share").waitFor();
-check("Copied is only for a moment", (await button("Copied").count()) === 0);
+await button("Save picture").waitFor();
+const [download] = await Promise.all([logan.waitForEvent("download"), button("Save picture").click()]);
+await button("Saved").waitFor();
+const png = readFileSync(await download.path());
+check(
+    "saves the picture",
+    download.suggestedFilename() === "pruhue-wrapped-2025.png" && sized(png) && png.length > 200_000, // a blank one is a few KB
+    `${png.length} bytes`,
+);
+if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, "wrapped-poster.png"), png);
+await button("Save picture").waitFor();
+check("Saved is only for a moment", (await button("Saved").count()) === 0);
 // a phone's share sheet, stood in for; the second one is closed
 await logan.addInitScript(() => {
     window.sheets = [];
     const share = async (d) => {
-        window.sheets.push(d);
+        const files = await Promise.all(
+            (d.files ?? []).map(async (f) => ({ name: f.name, type: f.type, bytes: [...new Uint8Array(await f.arrayBuffer())] })),
+        );
+        window.sheets.push({ keys: Object.keys(d), files });
         if (window.sheets.length > 1) throw new DOMException("closed", "AbortError");
     };
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(navigator, "canShare", { value: (d) => d.files?.length === 1, configurable: true });
 });
 await story(logan);
 await logan.click(btn("Skip"));
 await button("Share").click();
+await logan.waitForFunction(() => window.sheets.length === 1);
 await button("Share").click();
+await logan.waitForFunction(() => window.sheets.length === 2);
 const sheets = await logan.evaluate(() => window.sheets);
+const [shared] = sheets[0].files;
 check(
-    "shares the same words, no picture",
-    sheets.length === 2 && sheets[0].text === copied && Object.keys(sheets[0]).join() === "text",
-    JSON.stringify(sheets),
+    "shares one picture and nothing else",
+    sheets.every((x) => x.keys.join() === "files" && x.files.length === 1) &&
+        shared.type === "image/png" &&
+        shared.name === "pruhue-wrapped-2025.png" &&
+        sized(Buffer.from(shared.bytes)),
+    JSON.stringify(sheets.map((x) => [x.keys, x.files.map((f) => [f.name, f.type, f.bytes.length])])),
 );
-check(
-    "closing the sheet says nothing",
-    (await button("Share").count()) === 1 && !(await logan.evaluate(() => window.copied)),
-);
+check("closing the sheet says nothing", (await button("Share").count()) === 1 && logan.errors.length === 0, logan.errors.join(" | "));
 
 await logan.keyboard.press("Escape");
 await card(logan).waitFor();

@@ -1,5 +1,5 @@
 import type { Color, ColorKey } from "@/interfaces/schedule";
-import type { Compare, Interactions, Place, Summary } from "@/interfaces/wrapped";
+import type { Compare, Interactions, Place, Summary, Wrapped } from "@/interfaces/wrapped";
 import { ordinal } from "@/lib/prudle";
 
 // Pruhue Wrapped's words. The server (backend/wrapped) sends only keys and
@@ -193,23 +193,19 @@ export function factsOf(s: Summary, palette: Map<ColorKey, Color>, talk?: Intera
     return out;
 }
 
-// shareText is your December for a message: only what there is to say, nobody
-// else named, the link last.
-export function shareText(year: number, s: Summary, palette: Map<ColorKey, Color>, site: string): string {
-    const facts: string[] = [];
-    if (s.average > 0) facts.push(`★ ${s.average.toFixed(1)} average`);
-    const top = s.colors[0];
-    if (top) facts.push(`top color ${(palette.get(top)?.label ?? top).toLowerCase()}`);
-    if (s.place) facts.push(`${ordinal(s.place.rank)} in Prudle`);
-    else if (s.points > 0) facts.push(`${s.points} Prudle points`);
-    return [
-        `My ${year} Pruhue Wrapped`,
-        s.seen > 0 && `I saw the Pru ${s.seen} of ${s.of} nights`,
-        facts.join(" · "),
-        site,
-    ]
-        .filter(Boolean)
-        .join("\n");
+// posterFactsOf is the shared picture's, six at most: the slide's and how many
+// Prudles you won. No points and no wins is nothing to say there.
+export function posterFactsOf(w: Wrapped, palette: Map<ColorKey, Color>): Fact[] {
+    const p = w.prudle;
+    const facts = factsOf(w.summary, palette, w.interactions).filter(
+        (f) => f.key !== "prudle" || w.summary.place || w.summary.points > 0,
+    );
+    if (p && p.wins > 0) {
+        const at = facts.findIndex((f) => f.key === "interactions");
+        const won = { key: "wins", big: `${p.wins} of ${p.games}`, small: "Prudles won" };
+        facts.splice(at < 0 ? facts.length : at, 0, won);
+    }
+    return facts;
 }
 
 // clock is minutes from noon as a time: 300 is "5 PM", 312 "5:12 PM".
