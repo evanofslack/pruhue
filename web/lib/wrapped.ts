@@ -149,6 +149,12 @@ export const totalOf = (i: Interactions) =>
     i.reactions_got + i.reactions_given + i.replies_got + i.replies_given;
 export const interactionsText = (n: number) => countOf(n, "interaction", "interactions");
 
+// nightCountsText is how much was said on a night: "4 notes · 7 replies".
+export const nightCountsText = (notes: number, replies: number) =>
+    [notes > 0 && countOf(notes, "note", "notes"), replies > 0 && countOf(replies, "reply", "replies")]
+        .filter(Boolean)
+        .join(" · ");
+
 // sidesOf is what happened on your nights and what you did on others', leaving
 // out what there's none of. They belong to a night, not to its photo.
 export function sidesOf(i: Interactions): { title: string; lines: string[] }[] {

@@ -81,7 +81,7 @@ async function walk(p, each = async () => {}) {
     for (;;) {
         keys.push(await slide(p));
         await each(keys.at(-1));
-        if (keys.at(-1) === "summary" || keys.length > 14) return keys;
+        if (keys.at(-1) === "summary" || keys.length > 20) return keys;
         await p.keyboard.press("ArrowRight");
         await p.waitForFunction((k) => document.querySelector(".story").dataset.slide !== k, keys.at(-1));
     }
@@ -175,7 +175,7 @@ const keys = await walk(logan, async (k) => {
 });
 check(
     "every slide, in order",
-    keys.join() === "cover,month,color,colors,best,photos,hour,prudle,nemesis,badges,interactions,everyone,summary",
+    keys.join() === "cover,month,color,colors,best,photos,hour,prudle,nemesis,badges,interactions,everyone,seen,summary",
     keys.join(),
 );
 check("nights seen", /You saw the Pru \d+ of 31 nights/.test(said.month.replace(/\s+/g, " ")), said.month);
@@ -195,6 +195,9 @@ check(
     talk,
 );
 check("the poster has them too", said.summary.includes(`${total}\n`) && said.summary.includes("reactions and replies"), said.summary);
+const seen = said.seen.replace(/\s+/g, " ").trim();
+check("the most seen night", /^The most seen night December \d+ (for .* )?\d+ people saw it/.test(seen), seen);
+check("nobody named on it", !/Logan|Shiv|Roman|Greg|Ada/.test(seen), seen);
 check("the poster has no badge", !/badge/i.test(said.summary) && said.summary.includes("most seen color"));
 
 check("the most seen color", said.color.includes("Your most seen color is "), said.color);
@@ -248,7 +251,7 @@ for (const key of ["best", "photos", "everyone"]) {
 }
 const row = await logan.locator(".story-photos").boundingBox();
 await logan.touchscreen.tap(385, row.y + row.height / 2);
-check("a tap beside the pictures goes on", (await slide(logan)) === "summary", await slide(logan));
+check("a tap beside the pictures goes on", (await slide(logan)) === "seen", await slide(logan));
 
 // a mouse over a badge says why, as a tap does
 await goTo(logan, "badges");
@@ -308,11 +311,11 @@ const after = await card(logan).textContent();
 check("seen, the card stays without its sticker", after.includes("again") && !after.includes("It's here!"), after);
 
 let shas = [];
-await logan.route("**/photos/*/thumb.jpg", (r) => {
-    const sha = r.request().url().split("/").at(-2);
+await logan.route("**/photos/*/*.jpg", (r) => {
+    const [sha, size] = r.request().url().split("/").slice(-2);
     if (sha.startsWith("f")) return r.fulfill({ status: 200, contentType: "image/jpeg", body: "" });
     if (!sha.startsWith("0".repeat(60))) return r.continue();
-    return r.continue({ url: `${URL}/api/v1/photos/${shas[Number(sha) % 6]}/thumb.jpg` });
+    return r.continue({ url: `${URL}/api/v1/photos/${shas[Number(sha) % 6]}/${size}` });
 });
 // the longest there is of everything still fits, with the sign in view
 await logan.route("**/api/v1/me/wrapped/2025", async (r) => {
@@ -345,6 +348,11 @@ await logan.route("**/api/v1/me/wrapped/2025", async (r) => {
     };
     d.photos = { count: 31, picks: picks(12) };
     d.everyone = { count: 155, picks: [...picks(24), { ...picks(1)[0], sha256: "f".repeat(64) }] };
+    d.seen_night = {
+        ...{ date: "2025-12-24", colors: ["red", "green"], cause: w.best.cause, people: 128, average: 4.4 },
+        ...{ notes: 112, replies: 345, photos: picks(6) },
+        reactions: ["c:rainbow", "heart_eyes", "fire", "c:blue", "tree", "party"].map((key) => ({ key, count: 128 })),
+    };
     w.badges.earned = [
         ...["early_bird", "night_owl", "on_a_roll", "golden_streak", "completionist", "lone_watcher"],
         ...["weekend_warrior", "grand_finale", "rainbow_chaser", "five_star_night", "generous_soul", "tough_crowd"],
@@ -371,6 +379,13 @@ const misfits = () => {
     }
     return out;
 };
+await goTo(logan, "seen");
+await logan.locator(".story-row .story-photo").nth(2).tap();
+await logan.waitForFunction(() => document.querySelector("[role=dialog] img")?.naturalWidth === 600);
+check("the most seen night's pictures open too", (await viewer.innerText()).trim() === "December 3", await viewer.innerText());
+await logan.keyboard.press("Escape");
+await viewer.waitFor({ state: "detached" });
+check("and close back on it", (await slide(logan)) === "seen");
 for (const [width, height] of [
     [390, 660],
     [375, 550],
@@ -396,7 +411,7 @@ for (const [width, height] of [
         await shot(logan, `wrapped-${width}x${height}-${k}`);
     });
     check(`fits ${width}×${height}`, bad.length === 0, bad.join(" | "));
-    check("all its pictures but the broken one", tiles.photos === 12 && tiles.everyone === 24, JSON.stringify(tiles));
+    check("all its pictures but the broken one", tiles.photos === 12 && tiles.everyone === 24 && tiles.seen === 6, JSON.stringify(tiles));
 }
 check("no page errors", logan.errors.length === 0, logan.errors.join(" | "));
 

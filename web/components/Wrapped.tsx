@@ -4,7 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Rating } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight, IconShare2, IconX } from "@tabler/icons-react";
-import type { WrappedPhoto, WrappedPhotos, WrappedResponse } from "@/interfaces/api";
+import type {
+    ReactionKind,
+    WrappedNight,
+    WrappedPhoto,
+    WrappedPhotos,
+    WrappedResponse,
+} from "@/interfaces/api";
 import type { Color, ColorKey } from "@/interfaces/schedule";
 import type {
     Badges,
@@ -29,6 +35,7 @@ import {
     factsOf,
     hour12,
     interactionsText,
+    nightCountsText,
     nightsText,
     placeText,
     shareText,
@@ -36,6 +43,7 @@ import {
     totalOf,
 } from "@/lib/wrapped";
 import { ColorLamp } from "./Lamp";
+import { Glyph, useKinds } from "./Reactions";
 import { Tower } from "./Tower";
 
 // Pruhue Wrapped: someone's December as a story, a full screen of the tower with
@@ -69,8 +77,9 @@ const lit = (i: number, step = STEP) => ({ animationDelay: `${300 + i * step}ms`
 const VIOLET = ["#7950f2"];
 
 function slidesOf(
-    { name, wrapped: w, best_night, photos, everyone }: WrappedResponse,
+    { name, wrapped: w, best_night, photos, everyone, seen_night }: WrappedResponse,
     palette: Palette,
+    kinds: ReactionKind[],
     broken: ReadonlySet<string>,
     start: () => void,
     open: (photo: WrappedPhoto) => void,
@@ -182,6 +191,13 @@ function slidesOf(
                 />
             ),
         });
+    if (seen_night)
+        out.push({
+            key: "seen",
+            sign: String(seen_night.people),
+            bands: bandsOf(seen_night.colors, palette),
+            body: <SeenNightSlide night={seen_night} kinds={kinds} broken={broken} open={open} />,
+        });
     out.push({
         key: "summary",
         sign: String(w.year),
@@ -202,11 +218,12 @@ function slidesOf(
 export function Story({ data, palette }: { data: WrappedResponse; palette: Palette }) {
     const [at, setAt] = useState(0);
     const broken = useThumbs(data);
+    const kinds = useKinds();
     // the picture open over the story
     const [photo, setPhoto] = useState<WrappedPhoto>();
     const slides = useMemo(
-        () => slidesOf(data, palette, broken, () => setAt(1), setPhoto),
-        [data, palette, broken],
+        () => slidesOf(data, palette, kinds, broken, () => setAt(1), setPhoto),
+        [data, palette, kinds, broken],
     );
     const router = useRouter();
     const last = slides.length - 1;
@@ -339,12 +356,17 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
     );
 }
 
-// useThumbs loads the collages' pictures as the story opens, so they're there by
+// useThumbs loads the small pictures (the collages' and the most seen night's) as the story opens, so they're there by
 // their slides, and says which ones won't load.
-function useThumbs({ photos, everyone }: WrappedResponse): ReadonlySet<string> {
+function useThumbs({ photos, everyone, seen_night }: WrappedResponse): ReadonlySet<string> {
     const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
     useEffect(() => {
-        const all = new Map([...(photos?.picks ?? []), ...(everyone?.picks ?? [])].map((p) => [p.sha256, p]));
+        const picks = [
+            ...(photos?.picks ?? []),
+            ...(everyone?.picks ?? []),
+            ...(seen_night?.photos ?? []),
+        ];
+        const all = new Map(picks.map((p) => [p.sha256, p]));
         const images = [...all.values()].map((p) => {
             const img = new Image();
             img.onerror = () => setBroken((b) => new Set(b).add(p.sha256));
@@ -352,7 +374,7 @@ function useThumbs({ photos, everyone }: WrappedResponse): ReadonlySet<string> {
             return img;
         });
         return () => images.forEach((img) => (img.onerror = null));
-    }, [photos, everyone]);
+    }, [photos, everyone, seen_night]);
     return broken;
 }
 
@@ -693,7 +715,28 @@ function PhotosSlide({
     line?: string;
 }) {
     const picks = photos.picks.filter((p) => !broken.has(p.sha256));
-    const [cols, side] = acrossOf(picks.length);
+    return (
+        <>
+            <Big>{title}</Big>
+            {line && <Label>{line}</Label>}
+            <Tiles picks={picks} across={acrossOf(picks.length)} open={open} />
+        </>
+    );
+}
+
+// Tiles are pictures as squares that open, so many to a row upright and sideways.
+function Tiles({
+    picks,
+    across: [cols, side],
+    open,
+    className = "",
+}: {
+    picks: WrappedPhoto[];
+    across: number[];
+    open: (photo: WrappedPhoto) => void;
+    className?: string;
+}) {
+    if (!picks.length) return null;
     const style = {
         "--cols": cols,
         "--rows": Math.ceil(picks.length / cols),
@@ -701,23 +744,74 @@ function PhotosSlide({
         "--side-rows": Math.ceil(picks.length / side),
     } as React.CSSProperties;
     return (
+        <ul className={`story-photos ${className}`} style={style}>
+            {picks.map((p, i) => (
+                <li key={p.sha256} className="lights" style={lit(i)}>
+                    <PhotoButton
+                        photo={p}
+                        size="thumb"
+                        open={open}
+                        className="h-full w-full rounded-sm bg-raised ring-1 ring-line"
+                    />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+// SeenNightSlide is the night the most people saw and what happened on it:
+// counts, nobody named. What they wrote is on the night's page, under their names.
+function SeenNightSlide({
+    night: n,
+    kinds,
+    broken,
+    open,
+}: {
+    night: WrappedNight;
+    kinds: ReactionKind[];
+    broken: ReadonlySet<string>;
+    open: (photo: WrappedPhoto) => void;
+}) {
+    const picks = n.photos.filter((p) => !broken.has(p.sha256));
+    const chips = n.reactions.flatMap((r) => {
+        const kind = kinds.find((k) => k.key === r.key);
+        return kind ? [{ kind, count: r.count }] : [];
+    });
+    const said = nightCountsText(n.notes, n.replies);
+    return (
         <>
-            <Big>{title}</Big>
-            {line && <Label>{line}</Label>}
-            {picks.length > 0 && (
-                <ul className="story-photos" style={style}>
-                    {picks.map((p, i) => (
-                        <li key={p.sha256} className="lights" style={lit(i)}>
-                            <PhotoButton
-                                photo={p}
-                                size="thumb"
-                                open={open}
-                                className="h-full w-full rounded-sm bg-raised ring-1 ring-line"
-                            />
+            <Label>The most seen night</Label>
+            <Big>{monthDayOf(n.date)}</Big>
+            {n.cause && (
+                <p className="line-clamp-2 text-lg leading-snug text-balance short:text-base">
+                    for {n.cause}
+                </p>
+            )}
+            <Line>
+                <span className="font-bold">{n.people} people saw it</span>
+                {n.average > 0 && (
+                    <span className="whitespace-nowrap"> · ★ {n.average.toFixed(1)} average</span>
+                )}
+            </Line>
+            <Tiles picks={picks} across={[picks.length, picks.length]} open={open} className="story-row" />
+            {chips.length > 0 && (
+                <ul
+                    aria-label="Reactions"
+                    className="flex w-full flex-wrap justify-center gap-x-2.5 gap-y-1"
+                >
+                    {chips.map(({ kind, count }) => (
+                        <li
+                            key={kind.key}
+                            aria-label={`${kind.name}: ${count}`}
+                            className="flex items-center gap-1"
+                        >
+                            <Glyph kind={kind} />
+                            <span className="text-base font-bold">{count}</span>
                         </li>
                     ))}
                 </ul>
             )}
+            {said && <Label>{said}</Label>}
         </>
     );
 }

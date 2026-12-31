@@ -69,6 +69,61 @@ func (s *Store) WrappedFacts(ctx context.Context, from, to schedule.Date, out *w
 		})
 }
 
+// WrappedSeen is what v sees of each night from from to to, for the most seen
+// one: the sightings, and how many of each reaction and how many replies they
+// got. A reaction or a reply counts when v sees both whose it is and whose
+// sighting it's on, as on the night's page.
+func (s *Store) WrappedSeen(ctx context.Context, v Viewer, from, to schedule.Date) (
+	sightings []wrapped.Sighting, reactions map[schedule.Date][]wrapped.KindCount, replies map[schedule.Date]int, err error) {
+	reactions, replies = map[schedule.Date][]wrapped.KindCount{}, map[schedule.Date]int{}
+	each := func(query string, scan func(*sql.Rows) error) {
+		if err != nil {
+			return
+		}
+		var rows *sql.Rows
+		if rows, err = s.DB.QueryContext(ctx, query, from, to); err != nil {
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err = scan(rows); err != nil {
+				return
+			}
+		}
+		err = rows.Err()
+	}
+	each(`select s.user_id, s.date, coalesce(s.half_stars, 0), s.note from sightings s join users u on u.id = s.user_id
+		where s.date between ? and ? and `+v.Sees("u")+` order by s.date, s.user_id`, func(r *sql.Rows) error {
+		var x wrapped.Sighting
+		var note string
+		err := r.Scan(&x.UserID, &x.Date, &x.HalfStars, &note)
+		x.Note = strings.TrimSpace(note) != ""
+		sightings = append(sightings, x)
+		return err
+	})
+	each(`select r.date, r.emoji, count(*) from reactions r
+		join users o on o.id = r.owner_id join users u on u.id = r.user_id
+		where r.date between ? and ? and `+v.Sees("o")+` and `+v.Sees("u")+`
+		group by r.date, r.emoji order by r.date, r.emoji`, func(r *sql.Rows) error {
+		var d schedule.Date
+		var k wrapped.KindCount
+		err := r.Scan(&d, &k.Key, &k.Count)
+		reactions[d] = append(reactions[d], k)
+		return err
+	})
+	each(`select c.date, count(*) from comments c
+		join users o on o.id = c.owner_id join users u on u.id = c.user_id
+		where c.date between ? and ? and `+v.Sees("o")+` and `+v.Sees("u")+`
+		group by c.date`, func(r *sql.Rows) error {
+		var d schedule.Date
+		var n int
+		err := r.Scan(&d, &n)
+		replies[d] = n
+		return err
+	})
+	return sightings, reactions, replies, err
+}
+
 // Decembers is the years a person logged a December night, finished a Prudle or
 // has a kept Wrapped, newest first.
 func (s *Store) Decembers(ctx context.Context, userID int64) ([]int, error) {

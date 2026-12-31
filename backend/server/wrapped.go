@@ -241,8 +241,8 @@ func (s *Server) getWrapped(w http.ResponseWriter, r *http.Request) {
 			out.BestNight = &x
 		}
 	}
-	// an admin's collage has what they'd see as anyone else: not the photos
-	// people chose not to share
+	// an admin's collage and most seen night have what they'd see as anyone else:
+	// not the people or photos that chose not to be
 	v := viewerFrom(ctx)
 	v.Admin = false
 	photos, err := s.store.SeasonPhotos(ctx, v, from, through)
@@ -252,6 +252,10 @@ func (s *Server) getWrapped(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Photos = wrappedPhotos(wrapped.PickMine(photos, me.ID))
 	out.Everyone = wrappedPhotos(wrapped.PickEveryone(photos))
+	if out.SeenNight, err = s.seenNight(ctx, v, from, through, photos); err != nil {
+		s.internalError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
 }
@@ -260,12 +264,39 @@ func wrappedPhotos(count int, picks []wrapped.Photo) *WrappedPhotos {
 	if count == 0 {
 		return nil
 	}
-	out := &WrappedPhotos{Count: count}
+	return &WrappedPhotos{Count: count, Picks: photosOf(picks)}
+}
+
+func photosOf(picks []wrapped.Photo) []WrappedPhoto {
+	out := []WrappedPhoto{}
 	for _, p := range picks {
-		out.Picks = append(out.Picks, WrappedPhoto{Date: p.Date,
+		out = append(out, WrappedPhoto{Date: p.Date,
 			SightingPhoto: SightingPhoto{SHA256: p.SHA256, Width: p.Width, Height: p.Height}})
 	}
 	return out
+}
+
+// seenNight is the night the most people v sees saw, as it is now; nil when no
+// two saw the same one. photos are the season's that v sees.
+func (s *Server) seenNight(ctx context.Context, v store.Viewer, from, through schedule.Date, photos []wrapped.Photo) (*WrappedNight, error) {
+	sightings, reactions, replies, err := s.store.WrappedSeen(ctx, v, from, through)
+	if err != nil {
+		return nil, err
+	}
+	n := wrapped.PickSeen(sightings, reactions, replies, photos)
+	if n == nil {
+		return nil, nil
+	}
+	ls, err := s.lightingsBetween(ctx, n.Date, n.Date)
+	if err != nil {
+		return nil, err
+	}
+	out := &WrappedNight{Date: n.Date, Colors: ls[0].Colors, Cause: ls[0].Cause, People: n.People, Average: n.Average,
+		Notes: n.Notes, Replies: n.Replies, Reactions: []WrappedReaction{}, Photos: photosOf(n.Photos)}
+	for _, k := range n.Reactions {
+		out.Reactions = append(out.Reactions, WrappedReaction{Key: k.Key, Count: k.Count})
+	}
+	return out, nil
 }
 
 // personWrapped is the badges someone earned, newest December first. Whoever

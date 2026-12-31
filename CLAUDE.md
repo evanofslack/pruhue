@@ -311,10 +311,12 @@ ICS UIDs. Don't rename them without a migration.
   Jan 8 is built once for everyone and kept (`wrapped` table; `POST /admin/wrapped/{year}/rebuild` to fix a bug). Your
   Prudle place is the leaderboard as you see it. The best night's note and photo are read live, not kept, and so
   are the two collages (`photos`: yours, from 3; `everyone`: all you can see, from 6 by two people; picked by `wrapped/photos.go`, 12 and
-  24 at most, dealt a person at a time), which never say whose a picture is. They use the ordinary viewer rule, for admins too. Earned badges
+  24 at most, dealt a person at a time), which never say whose a picture is, and the most seen night (`seen_night`, `wrapped/seen.go`:
+  the most people, then the most reactions and replies, then the later; at least two people), counts and up to 6 photos, nobody named. They
+  count only whom you can see, by the ordinary viewer rule, for admins too (a reaction or reply needs both its author and the sighting's owner). Earned badges
   are on `GET /users/{id}` for whoever sees the page.
   On the web it's `/wrapped?year=` (the latest open year; `&preview=1` for admins), no chrome: `components/Wrapped.tsx`, up
-  to thirteen slides (cover, month, top color, every color, top rated night, your photos, hour, Prudle, nemesis, badges, interactions, everyone's photos, poster; a missing part
+  to fourteen slides (cover, month, top color, every color, top rated night, your photos, hour, Prudle, nemesis, badges, interactions, everyone's photos, most seen night, poster; a missing part
   is no slide), the number of each in the tower's windows (`sign`), the crown in your top color from its slide on. Tap, swipe,
   arrow keys or Back/Next; Esc leaves. Pictures (`PhotoButton`) open big in `PhotoViewer`: the date and Close, never whose it is. It's
   rendered outside `.story` and its Esc is `Story`'s key handler's, so nothing done in it moves or closes the story. Pointing a mouse at an

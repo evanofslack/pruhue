@@ -253,6 +253,10 @@
         width: calc((100% - (var(--c) - 1) * var(--gap)) / var(--c) - 0.02px);
         aspect-ratio: 1;
     }
+    /* one row of them, among other things on a slide */
+    .story-row {
+        --room: 4.5rem;
+    }
     /* the button takes the tap, so a long one doesn't offer to save the picture */
     .story-photo > img {
         pointer-events: none;
@@ -295,6 +299,9 @@
         .story-photos {
             --room: 12.5rem;
         }
+        .story-row {
+            --room: 3rem;
+        }
         .badge-lit,
         .badge-dark {
             height: 2rem;
@@ -333,6 +340,9 @@
             --c: var(--side-cols);
             --r: var(--side-rows);
             --room: 11.5rem;
+        }
+        .story-row {
+            --room: 3rem;
         }
     }
     @media (prefers-reduced-motion: reduce) {
