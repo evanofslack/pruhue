@@ -6,7 +6,17 @@ import { Button, Modal, Rating } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight, IconShare2, IconX } from "@tabler/icons-react";
 import type { WrappedPhoto, WrappedPhotos, WrappedResponse } from "@/interfaces/api";
 import type { Color, ColorKey } from "@/interfaces/schedule";
-import type { Badges, Best, Colors, Hour, Month, Nemesis, Prudle, Summary } from "@/interfaces/wrapped";
+import type {
+    Badges,
+    Best,
+    Colors,
+    Hour,
+    Interactions,
+    Month,
+    Nemesis,
+    Prudle,
+    Summary,
+} from "@/interfaces/wrapped";
 import { monthDayOf, weekday } from "@/lib/format";
 import { bandsOf, swatch } from "@/lib/palette";
 import { photoURL } from "@/lib/photo";
@@ -18,9 +28,12 @@ import {
     compareText,
     factsOf,
     hour12,
+    interactionsText,
     nightsText,
     placeText,
     shareText,
+    sidesOf,
+    totalOf,
 } from "@/lib/wrapped";
 import { ColorLamp } from "./Lamp";
 import { Tower } from "./Tower";
@@ -147,6 +160,13 @@ function slidesOf(
             bands: top,
             body: <BadgesSlide badges={w.badges} best={w.summary.best_badge} />,
         });
+    if (w.interactions)
+        out.push({
+            key: "interactions",
+            sign: String(totalOf(w.interactions)),
+            bands: top,
+            body: <InteractionsSlide interactions={w.interactions} />,
+        });
     if (everyone)
         out.push({
             key: "everyone",
@@ -166,7 +186,15 @@ function slidesOf(
         key: "summary",
         sign: String(w.year),
         bands: w.summary.colors.length ? bandsOf(w.summary.colors, palette) : VIOLET,
-        body: <SummarySlide name={name} year={w.year} summary={w.summary} palette={palette} />,
+        body: (
+            <SummarySlide
+                name={name}
+                year={w.year}
+                summary={w.summary}
+                talk={w.interactions}
+                palette={palette}
+            />
+        ),
     });
     return out;
 }
@@ -796,20 +824,44 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
     );
 }
 
-// SummarySlide is the poster: your December in four facts, and a way to tell
+// InteractionsSlide is how much you and everyone else talked: counts, nobody named.
+function InteractionsSlide({ interactions: i }: { interactions: Interactions }) {
+    return (
+        <>
+            <Big>You had {interactionsText(totalOf(i))}</Big>
+            <dl className="flex w-full justify-around gap-3 py-1">
+                {sidesOf(i).map((side) => (
+                    <div key={side.title} className="flex min-w-0 flex-col gap-1">
+                        <dt className="text-lg text-muted">{side.title}</dt>
+                        {side.lines.map((line) => (
+                            <dd key={line} className="text-xl leading-snug font-bold">
+                                {line}
+                            </dd>
+                        ))}
+                    </div>
+                ))}
+            </dl>
+            {i.compare && <Line>{compareText(i.compare)}</Line>}
+        </>
+    );
+}
+
+// SummarySlide is the poster: your December in a few facts, and a way to tell
 // someone in words.
 function SummarySlide({
     name,
     year,
     summary,
+    talk,
     palette,
 }: {
     name: string;
     year: number;
     summary: Summary;
+    talk?: Interactions;
     palette: Palette;
 }) {
-    const facts = factsOf(summary, palette);
+    const facts = factsOf(summary, palette, talk);
     return (
         <>
             <h1 className="flex max-w-full gap-2 text-3xl leading-tight font-bold short:text-2xl">

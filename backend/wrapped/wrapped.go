@@ -59,8 +59,10 @@ type Reaction struct {
 	By    int64
 }
 
-// Comment is a reply.
+// Comment is a reply from By under Owner's sighting of Date.
 type Comment struct {
+	Owner    int64
+	Date     schedule.Date
 	By       int64
 	Mentions bool
 }
@@ -106,7 +108,9 @@ type person struct {
 	given     int
 	received  int
 	mostOnOne int
-	replies   int
+	replies   int // all they wrote, under their own nights too
+	wrote     int // replies under others' nights
+	answered  int // replies others wrote under theirs
 	mentioned bool
 	accepted  bool
 	points    int
@@ -140,7 +144,8 @@ func Build(s Season) map[int64]Wrapped {
 	}
 	out := map[int64]Wrapped{}
 	for id, p := range c.people {
-		w := Wrapped{Year: s.Year, Month: c.month(p), Prudle: c.prudle(p), Colors: c.colors(p), Best: c.best(p), Hour: c.hour(p)}
+		w := Wrapped{Year: s.Year, Month: c.month(p), Prudle: c.prudle(p), Colors: c.colors(p), Best: c.best(p), Hour: c.hour(p),
+			Interactions: c.interactions(p)}
 		w.Badges = Badges{Earned: earned[id], Total: len(Keys), Compare: c.social(p)}
 		w.Summary = Summary{Seen: len(p.sightings), Of: len(s.Nights), Colors: []schedule.ColorKey{},
 			BestBadge: best(earned[id], holders, len(c.people))}
@@ -237,6 +242,15 @@ func gather(s Season) *crew {
 		if p := c.people[m.By]; p != nil {
 			p.replies++
 			p.mentioned = p.mentioned || m.Mentions
+		}
+		if _, ok := c.nights[m.Date]; !ok || m.By == m.Owner {
+			continue
+		}
+		if p := c.people[m.By]; p != nil {
+			p.wrote++
+		}
+		if p := c.people[m.Owner]; p != nil {
+			p.answered++
 		}
 	}
 	for _, id := range s.Accepted {
@@ -573,6 +587,18 @@ func floorDiv(a, b int) int {
 		return -((-a + b - 1) / b)
 	}
 	return a / b
+}
+
+// interactions is the reactions and replies between someone and everyone else.
+func (c *crew) interactions(p *person) *Interactions {
+	out := &Interactions{ReactionsGot: p.received, ReactionsGiven: p.given, RepliesGot: p.answered, RepliesGiven: p.wrote}
+	if *out == (Interactions{}) {
+		return nil
+	}
+	out.Compare = first(
+		c.compare(p, "reactions_received", false, count(func(p *person) int { return p.received })),
+		c.compare(p, "reactions_given", false, count(func(p *person) int { return p.given })))
+	return out
 }
 
 // social is the best thing to say about your photos, notes and reactions.

@@ -51,10 +51,10 @@ func (s *Store) WrappedFacts(ctx context.Context, from, to schedule.Date, out *w
 	}); err != nil {
 		return err
 	}
-	if err := each(`select c.user_id, exists (select 1 from comment_mentions m where m.comment_id = c.id)
+	if err := each(`select c.owner_id, c.date, c.user_id, exists (select 1 from comment_mentions m where m.comment_id = c.id)
 		from comments c where c.date between ? and ?`, func(r *sql.Rows) error {
 		var x wrapped.Comment
-		err := r.Scan(&x.By, &x.Mentions)
+		err := r.Scan(&x.Owner, &x.Date, &x.By, &x.Mentions)
 		out.Comments = append(out.Comments, x)
 		return err
 	}); err != nil {
