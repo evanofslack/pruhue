@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -249,4 +251,134 @@ func TestWrappedPhotos(t *testing.T) {
 		t.Fatal(err)
 	}
 	has("Mom, too few left", read(mom, ""), 0, 0)
+}
+
+func TestWrappedSeenNight(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	momU, mom := person(t, s, "Mom", false)
+	dadU, dad := person(t, s, "Dad", false)
+	bossU, boss := person(t, s, "Boss", true)
+	annU, ann := personIn(t, s, "Ann", false, store.GroupPublic)
+	beaU, bea := personIn(t, s, "Bea", false, store.GroupPublic)
+	do := func(method, path, body, token string) {
+		t.Helper()
+		if rec := call(t, s, method, "/api/v1"+path, body, token); rec.Code >= 300 {
+			t.Fatalf("%s %s = %d %s", method, path, rec.Code, rec.Body.String())
+		}
+	}
+	saw := func(date, body string, tokens ...string) {
+		t.Helper()
+		for _, token := range tokens {
+			do("PUT", "/me/sightings/2026-12-"+date, body, token)
+		}
+	}
+	on := func(u store.User, date string) string {
+		return "/sightings/2026-12-" + date + "/" + strconv.FormatInt(u.ID, 10)
+	}
+	photo := func(u store.User, date string) {
+		t.Helper()
+		p := store.Photo{PhotoInfo: store.PhotoInfo{SHA256: u.Name + date, Width: 4, Height: 3}, Full: []byte("f"), Thumb: []byte("t")}
+		if err := s.store.SavePhoto(ctx, u.ID, schedule.Date("2026-12-"+date), p, s.now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(token, query string) *WrappedNight {
+		t.Helper()
+		rec := call(t, s, "GET", "/api/v1/me/wrapped/2026"+query, "", token)
+		if rec.Code != 200 {
+			t.Fatalf("wrapped = %d %s", rec.Code, rec.Body.String())
+		}
+		var raw struct {
+			SeenNight json.RawMessage `json:"seen_night"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range []string{"user_id", `"name"`, "Mom\"", "Dad\"", "Boss\"", "so bright", "agreed"} {
+			if strings.Contains(string(raw.SeenNight), x) {
+				t.Errorf("the most seen night says %s: %s", x, raw.SeenNight)
+			}
+		}
+		return decodeAs[WrappedResponse](t, rec.Body.Bytes()).SeenNight
+	}
+	// is checks the night's day, people, notes, replies, photos and reactions
+	is := func(name string, n *WrappedNight, day string, people, notes, replies, photos, reactions int) {
+		t.Helper()
+		if n == nil {
+			if day != "" {
+				t.Errorf("%s: no night, want %s", name, day)
+			}
+			return
+		}
+		got := 0
+		for _, r := range n.Reactions {
+			got += r.Count
+		}
+		if n.Date != schedule.Date("2026-12-"+day) || n.People != people || n.Notes != notes || n.Replies != replies ||
+			len(n.Photos) != photos || got != reactions {
+			t.Errorf("%s: %+v", name, n)
+		}
+	}
+
+	// the 10th: Mom, Dad and Ann. Tonight, the 12th: everyone
+	saw("10", `{"rating":4,"note":"so bright"}`, mom, ann)
+	saw("10", `{"rating":5}`, dad)
+	saw("09", `{}`, mom, dad)
+	saw("11", `{}`, boss)
+	saw("12", `{}`, mom, dad, boss, ann, bea)
+	photo(momU, "10")
+	photo(dadU, "10")
+	fire := "/reactions/fire"
+	do("PUT", on(momU, "10")+fire, "{}", dad)
+	do("PUT", on(dadU, "10")+fire, "{}", mom)
+	do("PUT", on(dadU, "10")+"/reactions/moon", "{}", boss)
+	do("POST", on(momU, "10")+"/comments", `{"body":"agreed"}`, dad)
+	do("POST", on(annU, "10")+"/comments", `{"body":"agreed"}`, bea)
+
+	// a preview never gives tonight away before its game is over
+	is("preview, tonight unplayed", read(boss, "?preview=1"), "10", 2, 1, 1, 2, 3)
+	do("POST", "/me/prudle/2026-12-12/pass", "{}", boss)
+	is("preview, tonight played", read(boss, "?preview=1"), "12", 3, 0, 0, 0, 0)
+	if err := s.store.DeleteSighting(ctx, bossU.ID, "2026-12-12"); err != nil {
+		t.Fatal(err)
+	}
+	s.now = func() time.Time { return time.Date(2027, 1, 5, 20, 0, 0, 0, schedule.Boston) }
+
+	// two saw the 9th, 10th and 12th: the 10th was talked about. The family
+	// sees only the family, and so does an admin
+	is("Mom", read(mom, ""), "10", 2, 1, 1, 2, 3)
+	is("an admin", read(boss, ""), "10", 2, 1, 1, 2, 3)
+	is("Ann", read(ann, ""), "12", 2, 0, 0, 0, 0)
+	n := read(mom, "")
+	if n.Average != 4.5 || n.Reactions[0] != (WrappedReaction{Key: "fire", Count: 2}) || n.Cause == "" || len(n.Colors) == 0 {
+		t.Errorf("Mom's night = %+v", n)
+	}
+
+	// Mom shows herself but not her photos: Ann counts her, without the photo,
+	// or what Dad did there
+	do("PUT", "/me/visibility", `{"open":true,"photos":false}`, mom)
+	is("Ann, Mom open", read(ann, ""), "12", 3, 0, 0, 0, 0)
+	if err := s.store.SaveSighting(ctx, beaU.ID, "2026-12-10", 0, "", s.now()); err != nil {
+		t.Fatal(err)
+	}
+	do("PUT", on(momU, "10")+fire, "{}", ann)
+	do("PUT", on(annU, "10")+fire, "{}", bea)
+	is("Ann, the 10th as busy", read(ann, ""), "10", 3, 2, 1, 0, 2)
+	do("PUT", "/me/visibility", `{"open":true,"photos":true}`, mom)
+	is("Ann, Mom's photos shared", read(ann, ""), "10", 3, 2, 1, 1, 2)
+	is("Mom, open", read(mom, ""), "10", 4, 2, 2, 2, 5)
+
+	// Bea goes private: her sighting, reaction and reply are nobody else's to count
+	do("PUT", "/me/visibility", `{"private":true}`, bea)
+	is("Ann, Bea private", read(ann, ""), "10", 2, 2, 0, 1, 1)
+	is("Mom, Bea private", read(mom, ""), "10", 3, 2, 1, 2, 4)
+	is("an admin, Bea private", read(boss, ""), "10", 2, 1, 1, 2, 3)
+
+	// kept from the 8th, but this is still as it is now
+	s.now = func() time.Time { return time.Date(2027, 1, 8, 20, 0, 0, 0, schedule.Boston) }
+	is("Ann, kept", read(ann, ""), "10", 2, 2, 0, 1, 1)
+	do("PUT", "/me/visibility", `{"open":false}`, mom)
+	is("Ann, alone", read(ann, ""), "", 0, 0, 0, 0, 0)
+	is("Mom, kept", read(mom, ""), "10", 2, 1, 1, 2, 3)
 }

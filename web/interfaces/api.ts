@@ -1505,6 +1505,11 @@ export interface WrappedResponse {
   photos?: WrappedPhotos;
   everyone?: WrappedPhotos;
   /**
+   * SeenNight is the night the most people you can see saw, as it is now;
+   * missing when no two saw the same one.
+   */
+  seen_night?: WrappedNight;
+  /**
    * Final is false while late nights can still change it (and in a preview).
    */
   final: boolean;
@@ -1522,6 +1527,30 @@ export interface WrappedPhotos {
  */
 export interface WrappedPhoto extends SightingPhoto {
   date: schedule.Date;
+}
+/**
+ * WrappedNight is a night and what happened on it: counts only, nobody named.
+ */
+export interface WrappedNight {
+  date: schedule.Date;
+  colors: schedule.ColorKey[];
+  cause: string;
+  people: number /* int */;
+  average: number /* float64 */; // stars, 0 for none
+  notes: number /* int */;
+  replies: number /* int */;
+  /**
+   * Reactions is the most used, most first, and Photos the ones to show.
+   */
+  reactions: WrappedReaction[];
+  photos: WrappedPhoto[];
+}
+/**
+ * WrappedReaction is how many of one reaction (GET /reactions has the kinds).
+ */
+export interface WrappedReaction {
+  key: string;
+  count: number /* int */;
 }
 /**
  * PersonWrapped is the badges someone earned one December.

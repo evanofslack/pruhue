@@ -29,6 +29,9 @@ type WrappedResponse struct {
 	// can see. They're as they are now too, and missing when there are too few.
 	Photos   *WrappedPhotos `json:"photos,omitempty"`
 	Everyone *WrappedPhotos `json:"everyone,omitempty"`
+	// SeenNight is the night the most people you can see saw, as it is now;
+	// missing when no two saw the same one.
+	SeenNight *WrappedNight `json:"seen_night,omitempty"`
 	// Final is false while late nights can still change it (and in a preview).
 	Final bool `json:"final"`
 }
@@ -44,6 +47,26 @@ type WrappedPhotos struct {
 type WrappedPhoto struct {
 	Date          schedule.Date `json:"date"`
 	SightingPhoto `tstype:",extends"`
+}
+
+// WrappedNight is a night and what happened on it: counts only, nobody named.
+type WrappedNight struct {
+	Date    schedule.Date       `json:"date"`
+	Colors  []schedule.ColorKey `json:"colors"`
+	Cause   string              `json:"cause"`
+	People  int                 `json:"people"`
+	Average float64             `json:"average"` // stars, 0 for none
+	Notes   int                 `json:"notes"`
+	Replies int                 `json:"replies"`
+	// Reactions is the most used, most first, and Photos the ones to show.
+	Reactions []WrappedReaction `json:"reactions"`
+	Photos    []WrappedPhoto    `json:"photos"`
+}
+
+// WrappedReaction is how many of one reaction (GET /reactions has the kinds).
+type WrappedReaction struct {
+	Key   string `json:"key"`
+	Count int    `json:"count"`
 }
 
 // PersonWrapped is the badges someone earned one December.
