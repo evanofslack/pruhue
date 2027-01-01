@@ -316,7 +316,9 @@ ICS UIDs. Don't rename them without a migration.
   On the web it's `/wrapped?year=` (the latest open year; `&preview=1` for admins), no chrome: `components/Wrapped.tsx`, up
   to twelve slides (cover, month, top color, every color, top rated night, your photos, hour, Prudle, nemesis, badges, everyone's photos, poster; a missing part
   is no slide), the number of each in the tower's windows (`sign`), the crown in your top color from its slide on. Tap, swipe,
-  arrow keys or Back/Next; Esc leaves. The words are all in `web/lib/wrapped.ts` (badge and color names, comparisons). The words
+  arrow keys or Back/Next; Esc leaves. Pictures (`PhotoButton`) open big in `PhotoViewer`: the date and Close, never whose it is. It's
+  rendered outside `.story` and its Esc is `Story`'s key handler's, so nothing done in it moves or closes the story. Pointing a mouse at an
+  earned badge says why, as a tap does. The words are all in `web/lib/wrapped.ts` (badge and color names, comparisons). The words
   are a sheet at the bottom, as tall as they need, and the scene (1.3× the width, 1× on a short screen) has the rest, slid up
   just enough to keep the sign above the sheet (`.story` in `index.css`). **Every slide fits a phone without scrolling**,
   390×660 and a small 375×550, with the longest names, notes, 14 colors, 24 badges and 24 photos (`.story-photos`) (`short:`, `sideways:` variants): check

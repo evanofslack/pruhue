@@ -155,7 +155,7 @@ export function factsOf(s: Summary, palette: Map<ColorKey, Color>): Fact[] {
     const out: Fact[] = [];
     if (s.seen > 0) out.push({ key: "nights", big: `${s.seen} of ${s.of}`, small: "nights seen" });
     const top = s.colors[0];
-    if (top) out.push({ key: "color", big: palette.get(top)?.label ?? top, small: "top color" });
+    if (top) out.push({ key: "color", big: palette.get(top)?.label ?? top, small: "most seen color" });
     if (s.average > 0) out.push({ key: "stars", big: `★ ${s.average.toFixed(1)}`, small: "average rating" });
     if (s.played)
         out.push(

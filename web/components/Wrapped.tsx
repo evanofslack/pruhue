@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Rating } from "@mantine/core";
+import { Button, Modal, Rating } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight, IconShare2, IconX } from "@tabler/icons-react";
-import type { WrappedPhotos, WrappedResponse } from "@/interfaces/api";
+import type { WrappedPhoto, WrappedPhotos, WrappedResponse } from "@/interfaces/api";
 import type { Color, ColorKey } from "@/interfaces/schedule";
 import type { Badges, Best, Colors, Hour, Month, Nemesis, Prudle, Summary } from "@/interfaces/wrapped";
 import { monthDayOf, weekday } from "@/lib/format";
@@ -60,6 +60,7 @@ function slidesOf(
     palette: Palette,
     broken: ReadonlySet<string>,
     start: () => void,
+    open: (photo: WrappedPhoto) => void,
 ): Slide[] {
     const top = w.colors ? bandsOf([w.colors.top], palette) : VIOLET;
     const out: Slide[] = [
@@ -99,14 +100,21 @@ function slidesOf(
             key: "best",
             sign: String(w.best.rating || Number(w.best.date.slice(8))),
             bands: top,
-            body: <BestSlide best={w.best} night={best_night} />,
+            body: <BestSlide best={w.best} night={best_night} open={open} />,
         });
     if (photos)
         out.push({
             key: "photos",
             sign: String(photos.count),
             bands: top,
-            body: <PhotosSlide photos={photos} broken={broken} title={`You took ${photos.count} photos`} />,
+            body: (
+                <PhotosSlide
+                    photos={photos}
+                    broken={broken}
+                    open={open}
+                    title={`You took ${photos.count} photos`}
+                />
+            ),
         });
     if (w.hour)
         out.push({
@@ -148,6 +156,7 @@ function slidesOf(
                 <PhotosSlide
                     photos={everyone}
                     broken={broken}
+                    open={open}
                     title={`31 Nights, ${everyone.count} photos`}
                     line="from everyone you watched with"
                 />
@@ -165,22 +174,32 @@ function slidesOf(
 export function Story({ data, palette }: { data: WrappedResponse; palette: Palette }) {
     const [at, setAt] = useState(0);
     const broken = useThumbs(data);
-    const slides = useMemo(() => slidesOf(data, palette, broken, () => setAt(1)), [data, palette, broken]);
+    // the picture open over the story
+    const [photo, setPhoto] = useState<WrappedPhoto>();
+    const slides = useMemo(
+        () => slidesOf(data, palette, broken, () => setAt(1), setPhoto),
+        [data, palette, broken],
+    );
     const router = useRouter();
     const last = slides.length - 1;
     const move = useCallback((by: number) => setAt((i) => Math.max(0, Math.min(last, i + by))), [last]);
     const close = useCallback(() => router.push("/"), [router]);
 
+    // while a picture is open the keys are its own, and the story stays put
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.altKey || e.ctrlKey || e.metaKey) return;
+            if (photo) {
+                if (e.key === "Escape") setPhoto(undefined);
+                return;
+            }
             if (e.key === "ArrowRight") move(1);
             else if (e.key === "ArrowLeft") move(-1);
             else if (e.key === "Escape") close();
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [move, close]);
+    }, [move, close, photo]);
 
     // a tap moves on, or back on the left third; a swipe goes the way it drags
     const from = useRef<{ x: number; y: number }>(undefined);
@@ -287,6 +306,7 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
                     </nav>
                 </div>
             </section>
+            <PhotoViewer photo={photo} onClose={() => setPhoto(undefined)} />
         </main>
     );
 }
@@ -306,6 +326,70 @@ function useThumbs({ photos, everyone }: WrappedResponse): ReadonlySet<string> {
         return () => images.forEach((img) => (img.onerror = null));
     }, [photos, everyone]);
     return broken;
+}
+
+// PhotoViewer is one picture as big as fits, never saying whose it is. It's
+// rendered outside .story, whose taps and swipes would hear it through the
+// portal. Esc is Story's to handle: the modal closing itself first would leave
+// the same key press to close the story too.
+function PhotoViewer({ photo: p, onClose }: { photo?: WrappedPhoto; onClose: () => void }) {
+    return (
+        <Modal
+            opened={!!p}
+            onClose={onClose}
+            closeOnEscape={false}
+            fullScreen
+            title={p && monthDayOf(p.date)}
+            closeButtonProps={{ "aria-label": "Close", size: 44, iconSize: 24 }}
+            transitionProps={{ duration: 0 }}
+        >
+            {p && (
+                /* eslint-disable-next-line @next/next/no-img-element -- a members-only api image */
+                <img
+                    src={photoURL(p, "full")}
+                    alt={`The Pru on ${monthDayOf(p.date)}`}
+                    width={p.width}
+                    height={p.height}
+                    className="mx-auto h-auto max-h-[calc(100dvh-6rem)] w-auto max-w-full rounded-lg"
+                />
+            )}
+        </Modal>
+    );
+}
+
+// PhotoButton is a picture on a slide; a tap opens it in the viewer.
+function PhotoButton({
+    photo: p,
+    size,
+    open,
+    className,
+}: {
+    photo: WrappedPhoto;
+    size: "full" | "thumb";
+    open: (photo: WrappedPhoto) => void;
+    className: string;
+}) {
+    return (
+        <button
+            type="button"
+            aria-label={`Photo from ${monthDayOf(p.date)}, larger`}
+            onClick={(e) => {
+                // Safari doesn't focus a tapped button, and closing returns focus here
+                e.currentTarget.focus({ preventScroll: true });
+                open(p);
+            }}
+            className={`story-photo block overflow-hidden ${className}`}
+        >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a members-only api image */}
+            <img
+                src={photoURL(p, size)}
+                alt=""
+                width={p.width}
+                height={p.height}
+                className="h-full w-full object-cover"
+            />
+        </button>
+    );
 }
 
 // The words' sizes: what the slide is about, its one big line (huge when there's
@@ -460,7 +544,7 @@ function TopColorSlide({ colors: c, first, palette }: { colors: Colors; first?: 
     const label = labelOf(c.top, palette);
     return (
         <>
-            <Label>Your top color is {label}</Label>
+            <Label>Your most seen color is {label}</Label>
             <Huge>{COLOR_NAME[c.top] ?? label}</Huge>
             <Line>
                 {c.nights === 1
@@ -516,19 +600,25 @@ const CRITIC = {
 };
 
 // BestSlide is your top night as it is now: a photo or note you took back is gone.
-function BestSlide({ best: b, night }: { best: Best; night?: WrappedResponse["best_night"] }) {
+function BestSlide({
+    best: b,
+    night,
+    open,
+}: {
+    best: Best;
+    night?: WrappedResponse["best_night"];
+    open: (photo: WrappedPhoto) => void;
+}) {
     const photo = night?.photo;
     return (
         <>
             <div className={`flex w-full items-center gap-4 ${photo ? "text-left" : "justify-center"}`}>
                 {photo && (
-                    /* eslint-disable-next-line @next/next/no-img-element -- a members-only api image */
-                    <img
-                        src={photoURL(photo, "full")}
-                        alt="Your photo of the night"
-                        width={photo.width}
-                        height={photo.height}
-                        className="aspect-[3/4] w-32 shrink-0 rounded-lg sideways:w-20 border border-line object-cover"
+                    <PhotoButton
+                        photo={{ ...photo, date: b.date }}
+                        size="full"
+                        open={open}
+                        className="aspect-[3/4] w-32 shrink-0 rounded-lg border border-line sideways:w-20"
                     />
                 )}
                 <div className={`flex min-w-0 flex-col gap-1.5 ${photo ? "items-start" : "items-center"}`}>
@@ -559,16 +649,18 @@ function BestSlide({ best: b, night }: { best: Best; night?: WrappedResponse["be
 // how many pictures go in a row, upright and on its side
 const acrossOf = (n: number) => (n > 12 ? [6, 8] : n > 6 || n === 4 ? [4, 6] : n > 3 ? [3, 6] : [3, 3]);
 
-// PhotosSlide is a collage, yours or everyone's: nobody named, and no buttons, so
-// a tap moves on. .story-photos (index.css) keeps it to what a phone has room for.
+// PhotosSlide is a collage, yours or everyone's, nobody named: a tap on a picture
+// opens it, one beside them moves on. .story-photos (index.css) keeps it to what a phone has room for.
 function PhotosSlide({
     photos,
     broken,
+    open,
     title,
     line,
 }: {
     photos: WrappedPhotos;
     broken: ReadonlySet<string>;
+    open: (photo: WrappedPhoto) => void;
     title: string;
     line?: string;
 }) {
@@ -588,11 +680,11 @@ function PhotosSlide({
                 <ul className="story-photos" style={style}>
                     {picks.map((p, i) => (
                         <li key={p.sha256} className="lights" style={lit(i)}>
-                            {/* eslint-disable-next-line @next/next/no-img-element -- a members-only api image */}
-                            <img
-                                src={photoURL(p, "thumb")}
-                                alt={`The Pru on ${monthDayOf(p.date)}`}
-                                className="h-full w-full rounded-sm bg-raised object-cover ring-1 ring-line"
+                            <PhotoButton
+                                photo={p}
+                                size="thumb"
+                                open={open}
+                                className="h-full w-full rounded-sm bg-raised ring-1 ring-line"
                             />
                         </li>
                     ))}
@@ -663,7 +755,8 @@ function HourSlide({ hour: h }: { hour: Hour }) {
 }
 
 // BadgesSlide is the whole set as windows: the ones you earned are lit with
-// their names, the rest dark. Tap a lit one for why; your best is picked first.
+// their names, the rest dark. Tap a lit one for why, or point at it with a mouse;
+// your best is picked first.
 function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
     const earned = new Map(b.earned.map((x) => [x.key, x.count]));
     const [picked, setPicked] = useState(best || b.earned[0].key);
@@ -680,6 +773,8 @@ function BadgesSlide({ badges: b, best }: { badges: Badges; best: string }) {
                                 type="button"
                                 aria-pressed={picked === k}
                                 onClick={() => setPicked(k)}
+                                onPointerEnter={(e) => e.pointerType === "mouse" && setPicked(k)}
+                                onFocus={() => setPicked(k)}
                                 className={`badge-lit ${picked === k ? "outline-3 outline-offset-1 outline-accent" : ""}`}
                             >
                                 {badgeName(k)}
