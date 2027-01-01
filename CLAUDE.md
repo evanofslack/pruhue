@@ -328,7 +328,9 @@ ICS UIDs. Don't rename them without a migration.
   e2e `wrapped.mjs` (its own server on :8095, December 2025 seeded, its clock moved from December to February) checks the fit.
   Nights, colors, badges and lamps light one by one (`.lights`), and the nemesis keeps its color back until they have (`Slide.tells`,
   `.told`); all at once with reduced motion. The last slide is a poster of up to five facts (`factsOf`) and a
-  small Share: words only (`shareText`, the home page's link last), in the phone's share sheet or copied where there's none.
+  small Share: one 1080×1920 png and nothing beside it (no text or link), in the phone's share sheet, or saved where there's none
+  ("Save picture"). `lib/poster.ts` draws it as the slide opens, on a canvas from the slide's own tower svgs without their filters
+  (Safari drops them), always the night look, up to six facts (`posterFactsOf`: the slide's and Prudles won) and the host at the bottom, clear of the 250px Instagram covers.
   Interactions are the reactions and replies between you and everyone else, counts only: yours on your own nights don't count
   (the Chatterbox badge does count them), and a year kept before they were counted has no slide.
   Linked from the account menu and your own page,

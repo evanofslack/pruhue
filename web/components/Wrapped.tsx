@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Rating } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight, IconShare2, IconX } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconDownload, IconShare2, IconX } from "@tabler/icons-react";
 import type {
     ReactionKind,
     WrappedNight,
@@ -21,11 +21,12 @@ import type {
     Month,
     Nemesis,
     Prudle,
-    Summary,
+    Wrapped,
 } from "@/interfaces/wrapped";
 import { monthDayOf, weekday } from "@/lib/format";
 import { bandsOf, swatch } from "@/lib/palette";
 import { photoURL } from "@/lib/photo";
+import { posterOf } from "@/lib/poster";
 import {
     BADGES,
     COLOR_NAME,
@@ -38,7 +39,7 @@ import {
     nightCountsText,
     nightsText,
     placeText,
-    shareText,
+    posterFactsOf,
     sidesOf,
     totalOf,
 } from "@/lib/wrapped";
@@ -202,15 +203,7 @@ function slidesOf(
         key: "summary",
         sign: String(w.year),
         bands: w.summary.colors.length ? bandsOf(w.summary.colors, palette) : VIOLET,
-        body: (
-            <SummarySlide
-                name={name}
-                year={w.year}
-                summary={w.summary}
-                talk={w.interactions}
-                palette={palette}
-            />
-        ),
+        body: <SummarySlide name={name} wrapped={w} palette={palette} />,
     });
     return out;
 }
@@ -361,11 +354,7 @@ export function Story({ data, palette }: { data: WrappedResponse; palette: Palet
 function useThumbs({ photos, everyone, seen_night }: WrappedResponse): ReadonlySet<string> {
     const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
     useEffect(() => {
-        const picks = [
-            ...(photos?.picks ?? []),
-            ...(everyone?.picks ?? []),
-            ...(seen_night?.photos ?? []),
-        ];
+        const picks = [...(photos?.picks ?? []), ...(everyone?.picks ?? []), ...(seen_night?.photos ?? [])];
         const all = new Map(picks.map((p) => [p.sha256, p]));
         const images = [...all.values()].map((p) => {
             const img = new Image();
@@ -795,10 +784,7 @@ function SeenNightSlide({
             </Line>
             <Tiles picks={picks} across={[picks.length, picks.length]} open={open} className="story-row" />
             {chips.length > 0 && (
-                <ul
-                    aria-label="Reactions"
-                    className="flex w-full flex-wrap justify-center gap-x-2.5 gap-y-1"
-                >
+                <ul aria-label="Reactions" className="flex w-full flex-wrap justify-center gap-x-2.5 gap-y-1">
                     {chips.map(({ kind, count }) => (
                         <li
                             key={kind.key}
@@ -940,22 +926,10 @@ function InteractionsSlide({ interactions: i }: { interactions: Interactions }) 
     );
 }
 
-// SummarySlide is the poster: your December in a few facts, and a way to tell
-// someone in words.
-function SummarySlide({
-    name,
-    year,
-    summary,
-    talk,
-    palette,
-}: {
-    name: string;
-    year: number;
-    summary: Summary;
-    talk?: Interactions;
-    palette: Palette;
-}) {
-    const facts = factsOf(summary, palette, talk);
+// SummarySlide is the poster: your December in a few facts, and a picture
+// of them to share.
+function SummarySlide({ name, wrapped: w, palette }: { name: string; wrapped: Wrapped; palette: Palette }) {
+    const facts = factsOf(w.summary, palette, w.interactions);
     return (
         <>
             <h1 className="flex max-w-full gap-2 text-3xl leading-tight font-bold short:text-2xl">
@@ -975,7 +949,7 @@ function SummarySlide({
                                 <span
                                     aria-hidden
                                     className="h-6 w-6 rounded-sm ring-1 ring-line"
-                                    style={{ background: fillOf(summary.colors[0], palette) }}
+                                    style={{ background: fillOf(w.summary.colors[0], palette) }}
                                 />
                             )}
                             {f.big}
@@ -983,43 +957,75 @@ function SummarySlide({
                     </div>
                 ))}
             </dl>
-            <ShareButton text={() => shareText(year, summary, palette, window.location.origin)} />
+            <ShareButton name={name} wrapped={w} palette={palette} />
             <p className="text-lg text-muted short:hidden">See you next December</p>
         </>
     );
 }
 
-// ShareButton opens the phone's share sheet with the words in it, or copies them
-// where there's no sheet. A plain http address can do neither, and has no button.
-function ShareButton({ text }: { text: () => string }) {
-    const [copied, setCopied] = useState(false);
+// ShareButton shares the poster as a picture, and only that: no words or link
+// beside it, so Messages sends one picture. It's drawn as the slide opens, since
+// a phone's share sheet only opens straight from a tap. Where there's no sheet
+// for pictures (most computers) it saves the png; if drawing fails, no button.
+function ShareButton({ name, wrapped: w, palette }: { name: string; wrapped: Wrapped; palette: Palette }) {
+    const me = useRef<HTMLButtonElement>(null);
+    const [file, setFile] = useState<File>();
+    const [failed, setFailed] = useState(false);
+    const [saved, setSaved] = useState(false);
     useEffect(() => {
-        if (!copied) return;
-        const t = setTimeout(() => setCopied(false), 2500);
+        let gone = false;
+        const tower = me.current?.closest(".story")?.querySelector(".story-art");
+        if (!tower) return;
+        posterOf(tower, {
+            year: w.year,
+            name,
+            facts: posterFactsOf(w, palette),
+            bands: bandsOf(w.summary.colors.slice(0, 1), palette),
+            site: window.location.host,
+        }).then(
+            (f) => !gone && setFile(f),
+            () => !gone && setFailed(true),
+        );
+        return () => {
+            gone = true;
+        };
+    }, [name, w, palette]);
+    useEffect(() => {
+        if (!saved) return;
+        const t = setTimeout(() => setSaved(false), 2500);
         return () => clearTimeout(t);
-    }, [copied]);
-    const sheet = !!navigator.share;
-    if (!sheet && !navigator.clipboard) return null;
-    const share = async () => {
-        try {
-            if (sheet) await navigator.share({ text: text() });
-            else {
-                await navigator.clipboard.writeText(text());
-                setCopied(true);
-            }
-        } catch {
+    }, [saved]);
+
+    if (failed) return null;
+    const sheet = !file || !!navigator.canShare?.({ files: [file] });
+    const share = () => {
+        if (!file) return;
+        if (sheet) {
             // closing the sheet is no error
+            navigator.share({ files: [file] }).catch(() => {});
+            return;
         }
+        const url = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        setSaved(true);
     };
     return (
         <Button
+            ref={me}
             variant="default"
             size="md"
             onClick={share}
-            leftSection={<IconShare2 size={20} aria-hidden />}
+            loading={!file}
+            leftSection={
+                sheet ? <IconShare2 size={20} aria-hidden /> : <IconDownload size={20} aria-hidden />
+            }
             className="h-11 shrink-0"
         >
-            {copied ? "Copied" : "Share"}
+            {sheet ? "Share" : saved ? "Saved" : "Save picture"}
         </Button>
     );
 }
